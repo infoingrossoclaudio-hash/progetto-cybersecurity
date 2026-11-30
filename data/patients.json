@@ -1,0 +1,98 @@
+[
+  {
+    "name": "Maria Lombardi, 67",
+    "traits": "Cardiopatica cronica, in cura da 15 anni",
+    "value": 1,
+    "trust": 3,
+    "reaction": "\"Mi fidavo di voi da una vita.\"",
+    "actions": "Cambia ospedale"
+  },
+  {
+    "name": "Luca Ferri, 34",
+    "traits": "Sportivo, ricostruzione del crociato",
+    "value": 1,
+    "trust": 1,
+    "reaction": "Arrabbiato, lo scrive su Google",
+    "actions": "Cambia ospedale; recensione negativa: −1 Fatturato extra"
+  },
+  {
+    "name": "Giulia Conti, 29",
+    "traits": "Gravidanza a rischio",
+    "value": 2,
+    "trust": 2,
+    "reaction": "Ha paura per la bambina",
+    "actions": "Cambia ospedale"
+  },
+  {
+    "name": "Antonio Russo, 52",
+    "traits": "Oncologia, chemioterapia in corso",
+    "value": 3,
+    "trust": 2,
+    "reaction": "Teme che lo sappia il datore di lavoro",
+    "actions": "Cambia ospedale"
+  },
+  {
+    "name": "Sara De Luca, 41",
+    "traits": "Percorso psichiatrico",
+    "value": 3,
+    "trust": 1,
+    "reaction": "Vergogna, si sente esposta",
+    "actions": "Cambia ospedale"
+  },
+  {
+    "name": "Marco Bellini, 58",
+    "traits": "Consigliere regionale, paziente VIP",
+    "value": 3,
+    "trust": 1,
+    "reaction": "Minaccia azioni legali",
+    "actions": "Cambia ospedale; se violato, finisce sui giornali: −2 Fatturato"
+  },
+  {
+    "name": "Elena Marino, 8",
+    "traits": "Pediatria, cartella gestita dai genitori",
+    "value": 2,
+    "trust": 2,
+    "reaction": "I genitori sono furiosi",
+    "actions": "Cambia ospedale"
+  },
+  {
+    "name": "Giovanni Esposito, 75",
+    "traits": "Dialisi tre volte a settimana",
+    "value": 2,
+    "trust": 3,
+    "reaction": "Spaventato ma dipende dalla clinica",
+    "actions": "Cambia ospedale solo 2 round dopo essere arrivato a Fiducia 0"
+  },
+  {
+    "name": "Francesca Greco, 38",
+    "traits": "Sieropositiva, in terapia",
+    "value": 3,
+    "trust": 1,
+    "reaction": "Terrore che si sappia in giro",
+    "actions": "Cambia ospedale"
+  },
+  {
+    "name": "Roberto Gallo, 58",
+    "traits": "Diabete di tipo 2",
+    "value": 1,
+    "trust": 2,
+    "reaction": "Infastidito più che preoccupato",
+    "actions": "Cambia ospedale"
+  },
+  {
+    "name": "Chiara Romano, 25",
+    "traits": "Chirurgia estetica",
+    "value": 2,
+    "trust": 1,
+    "reaction": "Teme ricatti e foto diffuse",
+    "actions": "Cambia ospedale; è sensibile a K7-08 anche con Fiducia 2"
+  },
+  {
+    "name": "Paolo Ricci, 45",
+    "traits": "Tecnico di radiologia, anche paziente",
+    "value": 1,
+    "trust": 2,
+    "reaction": "Si sente tradito due volte",
+    "actions": "Cambia ospedale; se violato, il Red ottiene I-PERS"
+  }
+]

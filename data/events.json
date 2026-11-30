@@ -1,0 +1,34 @@
+[
+  {
+    "name": "Email al destinatario sbagliato (errore accidentale)",
+    "effect": "1 paziente casuale perde 1 Fiducia e serve la Notifica GDPR (0 punti al Red)."
+  },
+  {
+    "name": "Patch Tuesday",
+    "effect": "La prossima carta Patch management costa 0."
+  },
+  {
+    "name": "Nuova CVE critica pubblicata",
+    "effect": "Il Red scopre gratis 1 area a scelta."
+  },
+  {
+    "name": "Ransomware in un'altra struttura sanitaria al telegiornale",
+    "effect": "Blue riceve +2 Budget. I pazienti con Fiducia 1 subiscono +1 dal prossimo attacco Social."
+  },
+  {
+    "name": "Ferie di Natale, personale ridotto",
+    "effect": "Blue ha −1 Budget e le difese UMANO perdono 1 punto in questo round."
+  },
+  {
+    "name": "Ispezione del Garante",
+    "effect": "Il Blue perde 3 Fatturato per ogni violazione non notificata."
+  },
+  {
+    "name": "Nuovo fornitore",
+    "effect": "Compare una nuova falla coperta nell'area Fornitori."
+  },
+  {
+    "name": "Fake news virale sulla sanità privata",
+    "effect": "Tutti gli attacchi Social di questo round hanno +1 forza."
+  }
+]

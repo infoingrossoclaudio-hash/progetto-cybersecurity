@@ -1,0 +1,2521 @@
+/* =========================================================================
+   BREACH // CLINICA SANTA VENERA — PLAGUE INC. TACTICAL COMMAND UI
+   Brushed Gunmetal Chrome · Clinical Silver-White Panels · Deep Ocean Map
+   Infection Crimson (#b81d24) vs. Cure Blue (#1b75bc) · Condensed HUD Type
+   ========================================================================= */
+
+:root {
+  /* Plague Inc. Brushed Gunmetal & Clinical Chrome Palette */
+  --plague-bg: #171a1e;
+  --plague-chrome-dark: #1f2328;
+  --plague-chrome: #2a2f36;
+  --plague-chrome-light: #3b424b;
+  --plague-border: #464f59;
+  --plague-border-dark: #111417;
+
+  /* Crisp Clinical Light Stock (Plague Inc. Info Cards & News Bar) */
+  --clinical-white: #f2f5f7;
+  --clinical-silver: #e4e9ed;
+  --clinical-muted: #cfd7de;
+  --clinical-ink: #1a1e24;
+  --clinical-ink-soft: #434d57;
+
+  /* Plague Inc. Map Ocean & Landmass */
+  --map-ocean: #10202c;
+  --map-ocean-deep: #0b161f;
+
+  /* Iconic Plague Inc. Semantic Colors (Zero Neon!) */
+  --plague-red: #b81d24;
+  --plague-red-light: #d62d34;
+  --plague-red-dark: #851218;
+
+  --plague-blue: #1b75bc;
+  --plague-blue-light: #2b8fd9;
+  --plague-blue-dark: #125285;
+
+  --plague-teal: #167a70;
+  --plague-teal-light: #20998d;
+
+  --plague-amber: #c47e18;
+  --plague-amber-light: #dfa038;
+
+  /* Text Tokens (Dark Chrome Context) */
+  --text-main: #edf1f4;
+  --text-secondary: #c1cad2;
+  --text-muted: #8c98a4;
+
+  /* Compatibility Tokens for Existing Components */
+  --bg-void: var(--plague-bg);
+  --bg-base: var(--plague-chrome-dark);
+  --bg-surface: var(--plague-chrome);
+  --bg-elevated: var(--plague-chrome-light);
+  --border-subtle: #343b43;
+  --border-default: var(--plague-border);
+  --border-strong: #5a6572;
+
+  --accent-emerald: var(--plague-teal);
+  --accent-emerald-soft: #4ec4b7;
+  --accent-emerald-bg: #122e2b;
+  --accent-blue: var(--plague-blue);
+  --accent-blue-soft: #6db5ed;
+  --accent-blue-bg: #132a3d;
+  --accent-red: var(--plague-red);
+  --accent-red-soft: #eb6a70;
+  --accent-red-bg: #361518;
+  --accent-amber: var(--plague-amber);
+  --accent-amber-soft: #ebb960;
+  --accent-amber-bg: #332410;
+
+  --booth-void: var(--plague-bg);
+  --booth-dark: var(--plague-chrome-dark);
+  --booth-wall: var(--plague-bg);
+  --booth-panel: var(--plague-chrome);
+  --booth-panel-alt: var(--plague-chrome-light);
+  --booth-edge: var(--plague-border);
+  --booth-shadow: var(--plague-border-dark);
+
+  --paper-cream: var(--clinical-white);
+  --paper-aged: var(--clinical-silver);
+  --paper-pink: #f5d5d7;
+  --ink-black: var(--clinical-ink);
+  --ink-sepia: var(--clinical-ink-soft);
+  --ink-muted: #5d6975;
+
+  --stamp-green: var(--plague-teal);
+  --stamp-green-bright: #4ec4b7;
+  --stamp-red: var(--plague-red);
+  --stamp-red-bright: #eb6a70;
+  --stamp-blue: var(--plague-blue);
+  --stamp-blue-bright: #6db5ed;
+  --stamp-amber: var(--plague-amber);
+  --stamp-amber-bright: #ebb960;
+
+  --blue-neon: #6db5ed;
+  --red-neon: #eb6a70;
+  --red-amber: #ebb960;
+  --sys-green: #4ec4b7;
+  --sys-yellow: #ebb960;
+
+  /* Condensed Plague Inc. Typography */
+  --font-display: 'Barlow Condensed', 'Roboto', sans-serif;
+  --font-pixel: 'Barlow Condensed', 'Roboto', sans-serif;
+  --font-ui: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100vh;
+  background-color: var(--plague-bg);
+  color: var(--text-main);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--plague-chrome-dark);
+}
+::-webkit-scrollbar-thumb {
+  background: #4e5863;
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #677482;
+}
+
+.app-shell {
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  background:
+    radial-gradient(circle at 35% 15%, #232a32 0%, var(--plague-bg) 72%);
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell.crt-enabled::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 901;
+  background: radial-gradient(circle at center, transparent 62%, rgba(0, 0, 0, 0.28) 100%);
+}
+
+/* =========================================================================
+   ANIMATIONS
+   ========================================================================= */
+@keyframes screen-shake {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-3px, 1px); }
+  50% { transform: translate(3px, -1px); }
+  75% { transform: translate(-2px, 1px); }
+}
+
+@keyframes toast-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes rec-outline {
+  0%, 100% {
+    box-shadow: 0 0 0 2px #1b75bc, 0 6px 16px rgba(0, 0, 0, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 3px #3ea1ec, 0 8px 20px rgba(0, 0, 0, 0.55);
+  }
+}
+
+@keyframes soft-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.fx-breach-shake {
+  animation: screen-shake 0.26s ease-out 1;
+}
+
+/* =========================================================================
+   BRUSHED GUNMETAL PANELS & CLINICAL CONTAINERS
+   ========================================================================= */
+.pixel-box {
+  background: linear-gradient(180deg, #2d333a 0%, #23282e 100%);
+  border: 1px solid var(--plague-border);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.36);
+  color: var(--text-main);
+}
+
+.pixel-box-blue {
+  background: linear-gradient(180deg, #29323b 0%, #20272f 100%);
+  border: 1px solid var(--plague-border);
+  border-top: 3px solid var(--plague-blue);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 12px rgba(0, 0, 0, 0.38);
+  color: var(--text-main);
+}
+
+.pixel-box-red {
+  background: linear-gradient(180deg, #32292b 0%, #262022 100%);
+  border: 1px solid var(--plague-border);
+  border-top: 3px solid var(--plague-red);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 12px rgba(0, 0, 0, 0.38);
+  color: var(--text-main);
+}
+
+.pixel-box-green {
+  background: linear-gradient(180deg, #273332 0%, #1f2928 100%);
+  border: 1px solid var(--plague-border);
+  border-top: 3px solid var(--plague-teal);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 12px rgba(0, 0, 0, 0.38);
+  color: var(--text-main);
+}
+
+/* Clinical Light-Silver Modals / News Bulletins (Authentic Plague Inc. Popups) */
+.paper-sheet,
+.paper-sheet-news,
+.paper-sheet-blue,
+.paper-sheet-red {
+  background: var(--clinical-white);
+  color: var(--clinical-ink);
+  border: 2px solid #2b3138;
+  border-top: 5px solid var(--plague-red);
+  border-radius: 3px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+}
+
+.paper-sheet-blue {
+  border-top-color: var(--plague-blue);
+}
+
+/* =========================================================================
+   PLAGUE INC. BRUSHED METALLIC BUTTONS
+   ========================================================================= */
+.btn-pixel,
+.pixel-btn,
+.stamp-btn {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 6px 14px;
+  background: linear-gradient(180deg, #434b54 0%, #2c3238 100%);
+  color: #f0f3f6;
+  border: 1px solid #59636e;
+  border-bottom-color: #161a1e;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 4px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: filter 0.14s ease, transform 0.1s ease;
+}
+
+.btn-pixel:hover:not(:disabled),
+.pixel-btn:hover:not(:disabled),
+.stamp-btn:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.btn-pixel:active:not(:disabled),
+.pixel-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.96);
+}
+
+.btn-pixel:disabled,
+.pixel-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.btn-blue {
+  background: linear-gradient(180deg, #2785cf 0%, #155c94 100%);
+  border-color: #48a2e6;
+  border-bottom-color: #0e3d63;
+  color: #ffffff;
+}
+
+.btn-red,
+.pixel-btn-red {
+  background: linear-gradient(180deg, #d12830 0%, #94151b 100%);
+  border-color: #e65057;
+  border-bottom-color: #5e0c10;
+  color: #ffffff;
+}
+
+.btn-green,
+.pixel-btn-green {
+  background: linear-gradient(180deg, #1f9488 0%, #13635b 100%);
+  border-color: #3cb5a9;
+  border-bottom-color: #0c403b;
+  color: #ffffff;
+}
+
+.btn-yellow,
+.pixel-btn-yellow {
+  background: linear-gradient(180deg, #d99426 0%, #9e6510 100%);
+  border-color: #ebb352;
+  border-bottom-color: #633e08;
+  color: #ffffff;
+}
+
+/* =========================================================================
+   BADGES & TAGS
+   ========================================================================= */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: 2px;
+  border: 1px solid transparent;
+}
+
+.badge-blue {
+  color: #ffffff;
+  background: var(--plague-blue-dark);
+  border-color: var(--plague-blue-light);
+}
+
+.badge-red {
+  color: #ffffff;
+  background: var(--plague-red-dark);
+  border-color: var(--plague-red-light);
+}
+
+.badge-green {
+  color: #ffffff;
+  background: #125750;
+  border-color: var(--plague-teal-light);
+}
+
+.badge-yellow,
+.badge-amber {
+  color: #ffffff;
+  background: #8a560f;
+  border-color: var(--plague-amber-light);
+}
+
+.stamp-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+.stamp-tag-green { color: #ffffff; background: var(--plague-teal); }
+.stamp-tag-red { color: #ffffff; background: var(--plague-red); }
+.stamp-tag-blue { color: #ffffff; background: var(--plague-blue); }
+.stamp-tag-amber { color: #ffffff; background: var(--plague-amber); }
+
+/* =========================================================================
+   PLAGUE INC. TOP NEWS TICKER HEADER & ROUND CLOCK
+   ========================================================================= */
+.top-hud-bar {
+  display: grid;
+  grid-template-columns: auto minmax(200px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  background: linear-gradient(180deg, #343a42 0%, #21252a 100%);
+  border-bottom: 2px solid #101316;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+
+@media (max-width: 1020px) {
+  .top-hud-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+.plague-brand-badge {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #ffffff;
+  background: linear-gradient(180deg, #cc2229 0%, #8f1318 100%);
+  padding: 3px 11px;
+  border: 1px solid #e6555c;
+  border-radius: 2px;
+  text-transform: uppercase;
+}
+
+/* Iconic Plague Inc. Breaking News Ticker Bar */
+.plague-news-ticker {
+  display: flex;
+  align-items: stretch;
+  background: var(--clinical-white);
+  border: 1px solid #14171a;
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
+  min-height: 30px;
+}
+
+.plague-news-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ffffff;
+  background: var(--plague-red);
+  flex-shrink: 0;
+}
+
+.plague-news-tag.tag-blue {
+  background: var(--plague-blue);
+}
+
+.plague-news-text {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--clinical-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plague-round-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #171a1e;
+  border: 1px solid #4d5661;
+  border-radius: 2px;
+  padding: 4px 10px;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.05em;
+}
+
+.plague-round-pips {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.plague-round-pip {
+  width: 6px;
+  height: 11px;
+  background: #313840;
+  border-radius: 1px;
+}
+
+.plague-round-pip.filled {
+  background: var(--plague-blue-light);
+}
+
+/* =========================================================================
+   PLAGUE INC. TWIN OPPOSING CURE (BLUE) vs. BREACH (RED) BARS
+   ========================================================================= */
+.plague-hud-bars {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 14px;
+  background: linear-gradient(180deg, #272c32 0%, #1d2126 100%);
+  border-bottom: 2px solid #0f1215;
+  align-items: center;
+}
+
+@media (max-width: 980px) {
+  .plague-hud-bars {
+    grid-template-columns: 1fr;
+  }
+}
+
+.plague-bar-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.plague-medallion {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 2px solid #d5dce3;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5), inset 0 2px 4px rgba(255, 255, 255, 0.25);
+}
+
+.plague-medallion-blue {
+  background: radial-gradient(circle at 35% 30%, #379be6 0%, #135991 100%);
+}
+
+.plague-medallion-red {
+  background: radial-gradient(circle at 35% 30%, #e0343c 0%, #8a1117 100%);
+}
+
+.plague-bar-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.plague-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.plague-bar-title {
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #dce3e9;
+  text-transform: uppercase;
+}
+
+.plague-bar-num {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #7cc4fa;
+  white-space: nowrap;
+}
+
+.plague-bar-num small {
+  opacity: 0.78;
+  font-weight: 500;
+}
+
+.plague-bar-num-red {
+  color: #f2797e;
+}
+
+.plague-meter-track {
+  position: relative;
+  width: 100%;
+  height: 15px;
+  background: #101317;
+  border: 1px solid #49525c;
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65);
+}
+
+.plague-meter-fill {
+  height: 100%;
+  transition: width 0.35s ease;
+}
+
+.plague-meter-fill.fill-cure {
+  background: linear-gradient(180deg, #329be8 0%, #1a73b8 55%, #12568c 100%);
+}
+
+.plague-meter-fill.fill-critical {
+  background: linear-gradient(180deg, #e0363e 0%, #b31920 100%);
+}
+
+.plague-meter-fill.fill-breach {
+  background: linear-gradient(180deg, #e0343b 0%, #b51b22 55%, #871116 100%);
+}
+
+.plague-meter-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0%,
+    transparent calc(20% - 1px),
+    rgba(0, 0, 0, 0.42) calc(20% - 1px),
+    rgba(0, 0, 0, 0.42) 20%
+  );
+}
+
+/* Center Patients Status Chip */
+.plague-patients-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 12px;
+  background: #171b20;
+  border: 1px solid #4c5661;
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--text-main);
+  min-width: 146px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.plague-patients-chip:hover {
+  border-color: var(--plague-blue-light);
+  background: #1f252c;
+}
+
+.plague-patients-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.plague-patients-lbl {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+}
+
+.plague-patients-cnt {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: #ffffff;
+}
+
+.plague-patients-pips {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+}
+
+.plague-pip {
+  height: 10px;
+  border-radius: 1px;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+}
+
+.plague-pip.pip-ok { background: var(--plague-blue-light); }
+.plague-pip.pip-warn { background: var(--plague-amber-light); }
+.plague-pip.pip-crit { background: var(--plague-red-light); }
+.plague-pip.pip-gone { background: #3b2023; border-color: #6b262b; }
+
+/* =========================================================================
+   PLAGUE INC. CLINICAL NETWORK MAP (6 INTERCONNECTED ZONES)
+   ========================================================================= */
+.plague-map-panel {
+  border: 1px solid #455360;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--map-ocean-deep);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.55);
+}
+
+.plague-map-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px;
+  background: linear-gradient(180deg, #27323d 0%, #1b242d 100%);
+  border-bottom: 1px solid #3c4b59;
+}
+
+.plague-map-heading {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #e9eff4;
+}
+
+.plague-map-stat {
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 1px 7px;
+  border-radius: 2px;
+}
+
+.plague-map-stat.stat-blue {
+  background: var(--plague-blue-dark);
+  color: #ffffff;
+  border: 1px solid var(--plague-blue-light);
+}
+
+.plague-map-stat.stat-red {
+  background: var(--plague-red-dark);
+  color: #ffffff;
+  border: 1px solid var(--plague-red-light);
+}
+
+.plague-alert-pill {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 2px 9px;
+  background: var(--plague-amber);
+  color: #ffffff;
+  border: 1px solid #f0be65;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.plague-map-canvas {
+  position: relative;
+  padding: 10px;
+  background: radial-gradient(circle at 50% 45%, #193042 0%, #0e1d29 75%, #09131c 100%);
+}
+
+.plague-map-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.plague-map-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 780px) {
+  .plague-map-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.plague-zone-card {
+  padding: 7px 9px;
+  background: rgba(21, 34, 46, 0.86);
+  border: 1px solid #3c5468;
+  border-left: 3px solid #597287;
+  border-radius: 2px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 62px;
+  backdrop-filter: blur(2px);
+}
+
+.plague-zone-card.zone-safe {
+  background: rgba(16, 48, 72, 0.88);
+  border-color: #2c80c4;
+  border-left-color: #39a1f2;
+}
+
+.plague-zone-card.zone-vuln {
+  background: rgba(68, 22, 24, 0.88);
+  border-color: #c93036;
+  border-left-color: #eb4950;
+}
+
+.plague-zone-card.zone-probed {
+  background: rgba(54, 28, 30, 0.84);
+  border-color: #9e3237;
+  border-left-color: #d62d34;
+}
+
+.plague-zone-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.plague-zone-name {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.plague-zone-sub {
+  display: block;
+  font-size: 0.65rem;
+  color: #9fb3c4;
+  margin-top: 2px;
+}
+
+.plague-zone-dot {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+}
+
+.plague-zone-dot.zone-unknown { background: #2c3b47; border-color: #637a8c; }
+.plague-zone-dot.zone-safe { background: var(--plague-blue); }
+.plague-zone-dot.zone-vuln { background: var(--plague-red); color: #ffffff; }
+.plague-zone-dot.zone-probed { background: #a32026; color: #ffffff; font-size: 0.55rem; }
+
+.plague-zone-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.z-muted {
+  color: #92a7b8;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.z-safe {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #7cc7ff;
+}
+
+.z-vuln {
+  color: #ffc58f;
+  line-height: 1.18;
+}
+
+.plague-probed-tag {
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0 5px;
+  background: var(--plague-red);
+  color: #ffffff;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* =========================================================================
+   MAIN MENU — PLAGUE INC. COMMAND TITLE SCREEN
+   ========================================================================= */
+.pp-menu-screen {
+  min-height: 100vh;
+  width: 100%;
+  background:
+    radial-gradient(circle at 50% 25%, #2a181b 0%, #15191e 55%, #0d1014 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 20px;
+  position: relative;
+}
+
+.pp-menu-frame {
+  width: min(620px, 100%);
+  background: linear-gradient(180deg, #2a2f36 0%, #1d2126 100%);
+  border: 1px solid #4c5560;
+  border-top: 4px solid var(--plague-red);
+  border-radius: 3px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+  padding: 28px 30px 24px;
+}
+
+.pp-emblem-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #3c444d;
+}
+
+.pp-stripe-bar {
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--plague-red), transparent);
+  margin: 10px 0;
+}
+
+.menu-logo {
+  margin: 8px 0 2px;
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 5vw, 3.2rem);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #ffffff;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.pp-menu-subtitle {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: #e3767b;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.menu-item {
+  width: 100%;
+  text-align: left;
+  padding: 11px 16px;
+  background: linear-gradient(180deg, #353b43 0%, #272c32 100%);
+  border: 1px solid #49525c;
+  border-left: 4px solid #59636e;
+  border-radius: 2px;
+  color: #f0f3f6;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.menu-item.active,
+.menu-item:hover {
+  background: linear-gradient(90deg, #8f141a 0%, #3a2629 100%);
+  color: #ffffff;
+  border-color: #d62d34;
+  border-left: 5px solid #ffffff;
+  transform: translateX(4px);
+}
+
+.menu-item.active .menu-item-sub,
+.menu-item:hover .menu-item-sub {
+  color: #f5d2d4;
+}
+
+.menu-item-sub {
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.pixel-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* =========================================================================
+   CARDS -> PLAGUE INC. CLINICAL LIGHT-SILVER & HEX-MEDALLION TRAIT CARDS
+   ========================================================================= */
+.ygo-card.dossier-card {
+  position: relative;
+  width: 160px;
+  min-height: 206px;
+  padding: 8px 7px 7px;
+  background: var(--clinical-white);
+  border: 1px solid #49525c;
+  border-radius: 3px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  color: var(--clinical-ink);
+  font-family: var(--font-ui);
+  cursor: pointer;
+  overflow: visible;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+/* Clean Clinical Silver Variants (Subtle Tints — High Readability!) */
+.dossier-card.paper-k1 { background: #eceff2; }
+.dossier-card.paper-k2 { background: #f2eee8; }
+.dossier-card.paper-k3 { background: #f3eceb; }
+.dossier-card.paper-k4 { background: #f4e9ea; }
+.dossier-card.paper-k5 { background: #f2eaee; }
+.dossier-card.paper-k6 { background: #eeeaf2; }
+.dossier-card.paper-k7 { background: #f5eedc; }
+.dossier-card.paper-blue-prev { background: #e9f0f5; }
+.dossier-card.paper-blue-det { background: #e9f2f0; }
+.dossier-card.paper-blue-resp { background: #f3efe6; }
+
+/* Top Classification Accent Bar */
+.dossier-hazard-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+
+.dossier-hazard-critical {
+  background: linear-gradient(90deg, #b81d24, #c47e18) !important;
+}
+
+.ygo-card.ygo-size-compact {
+  width: 136px;
+  min-height: 152px;
+  padding: 7px 6px 6px;
+  gap: 4px;
+}
+
+.ygo-card.ygo-size-large {
+  width: 100%;
+  min-height: 280px;
+  padding: 11px 9px 9px;
+  gap: 6px;
+  cursor: default;
+}
+
+.ygo-card.playable:hover {
+  transform: translateY(-5px);
+  z-index: 20;
+  border-color: #ffffff;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.58);
+}
+
+.ygo-card.unplayable {
+  opacity: 0.64;
+  filter: saturate(0.55);
+  cursor: default;
+}
+
+.ygo-card.recommended-glow {
+  animation: rec-outline 1.6s ease-in-out infinite;
+}
+
+.ygo-rec-ribbon {
+  position: absolute;
+  top: -10px;
+  right: 6px;
+  background: var(--plague-blue);
+  color: #ffffff;
+  border: 1px solid #ffffff;
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 2px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  z-index: 5;
+}
+
+/* Category Label & Plague Inc. DNA/Cost Bubble */
+.dossier-serial-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+
+.dossier-serial-code {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ygo-size-large .dossier-serial-code {
+  font-size: 0.82rem;
+}
+
+.dossier-clinic-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 2px;
+  background: var(--plague-blue);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.dossier-cost-ticket {
+  flex-shrink: 0;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #ffffff;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.ygo-size-large .dossier-cost-ticket {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 0.76rem;
+}
+
+.dossier-cost-unit {
+  font-size: 0.58rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.dossier-cost-ticket.cost-red {
+  background: linear-gradient(180deg, #d62d34 0%, #94151b 100%);
+}
+
+.dossier-cost-ticket.cost-blue {
+  background: linear-gradient(180deg, #2b8fd9 0%, #155c94 100%);
+}
+
+.dossier-cost-ticket.cost-discounted {
+  background: linear-gradient(180deg, #20998d 0%, #126159 100%);
+}
+
+/* Bold Colored Plague Inc. Title Strip */
+.dossier-title-bar {
+  border-radius: 2px;
+  padding: 4px 6px;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.ygo-size-compact .dossier-title-bar {
+  min-height: 24px;
+  padding: 3px 5px;
+}
+
+.ygo-size-large .dossier-title-bar {
+  padding: 5px 8px;
+  min-height: 34px;
+}
+
+.ygo-name {
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  line-height: 1.12;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.ygo-size-compact .ygo-name {
+  font-size: 0.8rem;
+}
+
+.ygo-size-large .ygo-name {
+  font-size: 1.04rem;
+  -webkit-line-clamp: 3;
+}
+
+/* Metadata Row */
+.dossier-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 0;
+}
+
+.dossier-phase-label {
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--clinical-ink-soft);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.ygo-size-large .dossier-phase-label {
+  font-size: 0.76rem;
+}
+
+.dossier-kc-gauge {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.dossier-kc-pip {
+  width: 7px;
+  height: 5px;
+  border-radius: 1px;
+  display: inline-block;
+  background: #c6cfd6;
+}
+
+.ygo-size-compact .dossier-kc-pip {
+  width: 5px;
+  height: 4px;
+}
+
+.ygo-size-large .dossier-kc-pip {
+  width: 9px;
+  height: 6px;
+}
+
+.dossier-kc-pip.lit-red {
+  background: var(--plague-red);
+}
+
+.dossier-kc-pip.lit-gold {
+  background: var(--plague-amber);
+}
+
+.dossier-play-pill {
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 2px;
+  letter-spacing: 0.03em;
+  color: #ffffff;
+}
+
+.dossier-play-pill.play-slot { background: var(--plague-blue); }
+.dossier-play-pill.play-instant { background: var(--plague-amber); }
+.dossier-play-pill.play-response { background: var(--plague-red); }
+
+.dossier-minphase-pill {
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--plague-red);
+  background: #f5d8da;
+  border: 1px solid var(--plague-red);
+  border-radius: 2px;
+  padding: 0 4px;
+}
+
+.ygo-dur-pill {
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--plague-teal);
+  background: #d8efec;
+  border: 1px solid var(--plague-teal);
+  border-radius: 2px;
+  padding: 0 4px;
+}
+
+/* Hexagonal Medallion Artwork Window */
+.dossier-art-box,
+.ygo-art-box {
+  position: relative;
+  width: 100%;
+  border: 1px solid #353c45;
+  border-radius: 2px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #20252b;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+/* Concise 2-Line Description on Hand Cards */
+.dossier-brief-box {
+  background: #ffffff;
+  border: 1px solid #cbd3da;
+  border-radius: 2px;
+  padding: 3px 5px;
+  font-size: 0.66rem;
+  line-height: 1.24;
+  color: var(--clinical-ink);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  min-height: 30px;
+}
+
+/* Crisp Red Lock Strip on Unplayable Cards */
+.dossier-lock-stamp {
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #ffffff;
+  background: var(--plague-red);
+  border-radius: 2px;
+  text-align: center;
+  padding: 2px 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Full Details Box (Large Inspector Card) */
+.ygo-effect-box {
+  flex: 1;
+  background: #ffffff;
+  border: 1px solid #c3ccd4;
+  border-radius: 2px;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.ygo-effect-text {
+  font-size: 0.74rem;
+  line-height: 1.36;
+  color: var(--clinical-ink);
+}
+
+.ygo-size-large .ygo-effect-text {
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.ygo-command-line {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: #e6edf3;
+  background: #1a2026;
+  padding: 5px 7px;
+  border-left: 3px solid var(--plague-red);
+  border-radius: 2px;
+  word-break: break-word;
+}
+
+.ygo-unlock-line {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #8c560d;
+  border-top: 1px solid #dce2e8;
+  padding-top: 4px;
+}
+
+.dossier-req-line {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--plague-red);
+}
+
+.dossier-blue-detail {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--plague-blue-dark);
+  border-top: 1px solid #dce2e8;
+  padding-top: 4px;
+}
+
+/* Footer: Coverage Chips & Stat Box */
+.ygo-stat-footer {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid #c4cdd5;
+}
+
+.ygo-traces-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+}
+
+.ygo-trace-chip {
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 0 5px;
+  border-radius: 2px;
+  color: #ffffff;
+}
+
+.ygo-trace-red { background: #8f1d23; }
+.ygo-trace-blue { background: #185c91; }
+.ygo-trace-yellow { background: #9c6411; }
+
+.dossier-quiet-tag {
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #5c6773;
+  border: 1px solid #b8c2cb;
+  border-radius: 2px;
+  padding: 0 4px;
+}
+
+.dossier-stat-stamp {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 2px;
+  color: #ffffff;
+}
+
+.ygo-size-large .dossier-stat-stamp {
+  font-size: 0.88rem;
+  padding: 2px 8px;
+}
+
+.dossier-stat-stamp.stamp-atk { background: var(--plague-red); }
+.dossier-stat-stamp.stamp-phase { background: #48525c; }
+.dossier-stat-stamp.stamp-def { background: var(--plague-blue); }
+.dossier-stat-stamp.stamp-supp { background: var(--plague-teal); }
+.dossier-stat-stamp.stamp-eff { background: var(--plague-amber); }
+
+/* Card Back -> Plague Inc. Classified Bio/Cure Folder */
+.ygo-card-back {
+  width: 100%;
+  min-height: 152px;
+  border: 1px solid #3c75a6;
+  border-radius: 3px;
+  padding: 6px;
+  background: linear-gradient(180deg, #1b3a54 0%, #112536 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ygo-card-back.back-red {
+  border-color: #9e272d;
+  background: linear-gradient(180deg, #471619 0%, #2b0d10 100%);
+}
+
+.ygo-card-back-inner {
+  width: 100%;
+  height: 100%;
+  min-height: 136px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 8px 6px;
+}
+
+.card-back-top-code,
+.card-back-bottom-code {
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.72);
+  letter-spacing: 0.08em;
+}
+
+.card-back-svg {
+  display: block;
+}
+
+.ygo-card-back-label {
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 2px;
+  padding: 1px 8px;
+  letter-spacing: 0.06em;
+}
+
+/* =========================================================================
+   MAIN WORKSPACE LAYOUT (TERMINAL RIGHT + FULL-LEFT LOWER TRAYS)
+   ========================================================================= */
+.duel-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.guided-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 6px 14px;
+  background: #1b1f24;
+  border-bottom: 1px solid #353c45;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.arena-two-col {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 356px;
+  gap: 12px;
+  padding: 12px 14px;
+  align-items: start;
+}
+
+.arena-two-col > * {
+  min-width: 0;
+}
+
+.arena-main-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.arena-upper-row {
+  display: grid;
+  grid-template-columns: 222px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  min-width: 0;
+}
+
+.arena-upper-row > * {
+  min-width: 0;
+}
+
+.booth-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.arena-lower-trays {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+@media (max-width: 1320px) {
+  .arena-two-col {
+    grid-template-columns: minmax(0, 1fr) 295px;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .arena-upper-row {
+    grid-template-columns: 198px minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+
+@media (max-width: 1040px) {
+  .arena-two-col {
+    grid-template-columns: minmax(0, 1fr) 252px;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .arena-upper-row {
+    grid-template-columns: 186px minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+
+@media (max-width: 780px) {
+  .arena-two-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .arena-upper-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kali-terminal {
+    height: 300px !important;
+    min-height: 260px !important;
+    position: static !important;
+  }
+}
+
+/* Compact Left Inspector Window */
+.booth-window {
+  background: linear-gradient(180deg, #2b3138 0%, #21262c 100%);
+  border: 1px solid var(--plague-border);
+  border-radius: 3px;
+  padding: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.booth-window-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #dce3ea;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 2px 2px 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid #404852;
+}
+
+/* Compact Card Sizing inside the Inspector */
+.booth-window .ygo-card.ygo-size-large {
+  min-height: 224px;
+  padding: 9px 7px 7px;
+  gap: 5px;
+}
+
+.booth-window .ygo-card.ygo-size-large .dossier-serial-code {
+  font-size: 0.7rem;
+}
+
+.booth-window .ygo-card.ygo-size-large .dossier-cost-ticket {
+  height: 19px;
+  font-size: 0.66rem;
+}
+
+.booth-window .ygo-card.ygo-size-large .dossier-title-bar {
+  padding: 3px 6px;
+  min-height: 26px;
+}
+
+.booth-window .ygo-card.ygo-size-large .ygo-name {
+  font-size: 0.9rem;
+}
+
+.booth-window .ygo-card.ygo-size-large .dossier-art-box {
+  height: 76px !important;
+}
+
+.booth-window .ygo-card.ygo-size-large .ygo-effect-box {
+  padding: 5px 6px;
+  gap: 4px;
+}
+
+.booth-window .ygo-card.ygo-size-large .ygo-effect-text {
+  font-size: 0.7rem;
+  line-height: 1.3;
+}
+
+.booth-window .ygo-card.ygo-size-large .ygo-command-line {
+  font-size: 0.58rem;
+  padding: 4px 6px;
+}
+
+.booth-window .ygo-card.ygo-size-large .dossier-stat-stamp {
+  font-size: 0.76rem;
+  padding: 1px 6px;
+}
+
+/* Center Tactical Board Frame */
+.arena-board-25d {
+  background: linear-gradient(180deg, #272c33 0%, #1d2126 100%);
+  border: 1px solid var(--plague-border);
+  border-radius: 3px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+.board-half {
+  padding: 9px 10px;
+  border-radius: 3px;
+  border: 1px solid #3c444d;
+  background: #23282e;
+}
+
+.board-half-blue {
+  border-top: 3px solid var(--plague-blue);
+}
+
+.board-half-red {
+  border-top: 3px solid var(--plague-red);
+}
+
+.slots-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.slots-row .ygo-card {
+  width: 100%;
+  min-width: 0;
+}
+
+.slot-empty {
+  min-height: 152px;
+  border: 1px dashed #4e5964;
+  border-radius: 3px;
+  background: rgba(15, 19, 24, 0.52);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #7e8b97;
+}
+
+/* Full-Left Player Hand Tray */
+.hand-fan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  background: linear-gradient(180deg, #2b3138 0%, #21262c 100%);
+  border: 1px solid var(--plague-border);
+  border-radius: 3px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36);
+  align-items: stretch;
+}
+
+.hand-fan.hand-fan-blue {
+  border-top: 3px solid var(--plague-blue);
+}
+
+.hand-fan.hand-fan-red {
+  border-top: 3px solid var(--plague-red);
+}
+
+/* Compact Hand Cards inside .hand-fan */
+.hand-fan .ygo-card.dossier-card {
+  width: 138px;
+  min-height: 168px;
+  padding: 7px 6px 6px;
+  gap: 4px;
+}
+
+.hand-fan .dossier-serial-code {
+  font-size: 0.64rem;
+}
+
+.hand-fan .dossier-cost-ticket {
+  min-width: 20px;
+  height: 18px;
+  font-size: 0.64rem;
+  padding: 0 5px;
+}
+
+.hand-fan .dossier-title-bar {
+  min-height: 24px;
+  padding: 3px 5px;
+}
+
+.hand-fan .ygo-name {
+  font-size: 0.78rem;
+}
+
+.hand-fan .dossier-art-box {
+  height: 50px !important;
+}
+
+.hand-fan .dossier-brief-box {
+  font-size: 0.61rem;
+  line-height: 1.22;
+  padding: 3px 5px;
+  min-height: 26px;
+}
+
+.hand-fan .dossier-stat-stamp {
+  font-size: 0.7rem;
+  padding: 1px 5px;
+}
+
+.hand-fan .ygo-trace-chip {
+  font-size: 0.6rem;
+  padding: 0 4px;
+}
+
+.danger-blink {
+  animation: soft-pulse 1s ease-in-out infinite;
+}
+
+/* =========================================================================
+   MODALS, MANUAL, COACH & OVERLAYS (PLAGUE INC. CLINICAL DIALOGS)
+   ========================================================================= */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 11, 14, 0.8);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 500;
+}
+
+.modal-card {
+  width: min(780px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.modal-wide {
+  width: min(1020px, 100%);
+}
+
+/* Tactical Guide Modal */
+.rulebook-cover {
+  width: min(980px, 100%);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  background: #252a30;
+  border: 1px solid #4d5661;
+  border-radius: 3px;
+  padding: 14px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.7);
+}
+
+.rulebook-cover-blue {
+  border-top: 4px solid var(--plague-blue);
+}
+
+.rulebook-cover-red {
+  border-top: 4px solid var(--plague-red);
+}
+
+.rulebook-spread {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr);
+  background: var(--clinical-white);
+  color: var(--clinical-ink);
+  border: 1px solid #1c2025;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+@media (max-width: 780px) {
+  .rulebook-spread {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rulebook-tabs {
+  background: var(--clinical-silver);
+  border-right: 1px solid #bec7d0;
+  padding: 10px 8px;
+  max-height: 62vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rulebook-tab-btn {
+  text-align: left;
+  padding: 7px 9px;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: #ffffff;
+  color: var(--clinical-ink);
+  border: 1px solid #c1cad2;
+  border-radius: 2px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rulebook-tab-btn:hover {
+  background: #f5f7f9;
+}
+
+.rulebook-tab-btn.active-blue {
+  background: var(--plague-blue);
+  color: #ffffff;
+  border-color: var(--plague-blue-dark);
+}
+
+.rulebook-tab-btn.active-red {
+  background: var(--plague-red);
+  color: #ffffff;
+  border-color: var(--plague-red-dark);
+}
+
+.rulebook-tab-btn.tab-alert {
+  background: #fcedcf;
+  border-left: 4px solid var(--plague-red);
+}
+
+.rulebook-page {
+  padding: 16px 20px;
+  max-height: 62vh;
+  overflow-y: auto;
+  background: var(--clinical-white);
+  color: var(--clinical-ink);
+}
+
+.manual-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  margin: 10px 0 16px;
+}
+
+.manual-table th,
+.manual-table td {
+  border: 1px solid #c4cdd5;
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+  color: var(--clinical-ink);
+}
+
+.manual-table th {
+  background: var(--clinical-silver);
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.tutorial-wireframe {
+  min-height: 100vh;
+  background: var(--plague-bg);
+  color: var(--text-main);
+  padding: 24px;
+}
+
+.slider-8bit {
+  width: 100%;
+  accent-color: var(--plague-blue);
+  cursor: pointer;
+}
+
+.pp-input {
+  width: 100%;
+  padding: 7px 9px;
+  background: #ffffff;
+  border: 1px solid #aeb8c2;
+  border-radius: 2px;
+  color: var(--clinical-ink);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.pp-input-dark {
+  width: 100%;
+  padding: 7px 9px;
+  background: #171b20;
+  border: 1px solid #49525c;
+  border-radius: 2px;
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+/* =========================================================================
+   DIDATTICA: COACH ADVISOR, EVENT NEWS BRIEF & REAL WORLD
+   ========================================================================= */
+.coach-panel {
+  margin: 8px 14px 0;
+  background: var(--clinical-white);
+  border: 1px solid #49525c;
+  border-left: 5px solid var(--plague-blue);
+  border-radius: 2px;
+  color: var(--clinical-ink);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.coach-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  background: transparent;
+  border: none;
+  color: var(--clinical-ink);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.coach-toggle {
+  margin-left: auto;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  color: var(--plague-blue);
+  font-weight: 700;
+}
+
+.coach-body {
+  padding: 0 14px 10px;
+  font-size: 0.78rem;
+  line-height: 1.44;
+  color: var(--clinical-ink);
+}
+
+.coach-body ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.coach-body li {
+  margin-bottom: 3px;
+}
+
+.coach-label {
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--plague-blue);
+  margin-right: 4px;
+  text-transform: uppercase;
+}
+
+.coach-real {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #cfd7de;
+  color: var(--clinical-ink-soft);
+}
+
+.event-brief {
+  background: var(--clinical-white);
+  border: 1px solid #aeb8c2;
+  border-left: 4px solid var(--plague-red);
+  border-radius: 2px;
+  padding: 10px 12px;
+  color: var(--clinical-ink);
+  font-size: 0.78rem;
+  line-height: 1.44;
+}
+
+.event-brief-title {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--clinical-ink);
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+  border-bottom: 2px solid var(--plague-red);
+}
+
+.event-brief .coach-label {
+  color: var(--plague-red);
+}
+
+.event-row {
+  margin-top: 5px;
+}
+
+.event-lesson {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid #cfd7de;
+  color: var(--clinical-ink-soft);
+}
+
+.real-box {
+  background: var(--clinical-white);
+  border: 1px solid #bec7d0;
+  border-left: 4px solid var(--plague-blue);
+  border-radius: 2px;
+  padding: 8px 10px;
+  font-size: 0.74rem;
+  line-height: 1.42;
+  color: var(--clinical-ink);
+}
+
+.real-box .coach-label {
+  color: var(--plague-blue);
+}
+
+.last-event {
+  background: var(--clinical-white);
+  border: 1px solid #bec7d0;
+  border-left: 4px solid var(--plague-red);
+  border-radius: 2px;
+  padding: 8px 10px;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--clinical-ink);
+}
+
+/* Pass Device Privacy Screen */
+.shutter-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 800;
+  background: radial-gradient(circle at center, #232a32 0%, #101317 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+/* End-of-Match Summary */
+.ledger-screen {
+  width: min(640px, 100%);
+  background: linear-gradient(180deg, #2b3138 0%, #1e2328 100%);
+  border: 1px solid #525d69;
+  border-top: 4px solid var(--plague-red);
+  border-radius: 3px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72);
+  padding: 24px;
+  color: var(--text-main);
+}
+
+.ledger-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid #3c444d;
+  font-size: 0.84rem;
+}
+
+/* Plague Inc. Pop-up Alert Toast */
+.fx-stamp-overlay {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 620;
+  pointer-events: none;
+  padding: 9px 20px;
+  border: 2px solid currentColor;
+  border-radius: 2px;
+  background: var(--clinical-white);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  animation: toast-pop 0.2s ease-out forwards;
+}
+
+.fx-citation-slip {
+  position: fixed;
+  top: 122px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 619;
+  pointer-events: none;
+  background: var(--plague-red);
+  color: #ffffff;
+  border: 1px solid #ffffff;
+  border-radius: 2px;
+  padding: 5px 16px;
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  animation: toast-pop 0.2s ease-out forwards;
+}
+
+/* Sidebar 2x2 Tabs & Accordions */
+.booth-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+
+.booth-tab-btn {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 5px 6px;
+  background: linear-gradient(180deg, #353b43 0%, #262b31 100%);
+  color: #b7c1cb;
+  border: 1px solid #48525c;
+  border-radius: 2px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.booth-tab-btn:hover {
+  color: #ffffff;
+  filter: brightness(1.1);
+}
+
+.booth-tab-btn.active {
+  background: linear-gradient(180deg, #2785cf 0%, #155c94 100%);
+  color: #ffffff;
+  border-color: #54adf0;
+}
+
+.booth-tab-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--plague-amber-light);
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+.pp-accordion-btn {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 9px;
+  background: linear-gradient(180deg, #383f47 0%, #272c32 100%);
+  color: #e4eaef;
+  border: 1px solid #4d5762;
+  border-radius: 2px;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-align: left;
+}
+
+.pp-accordion-btn:hover {
+  filter: brightness(1.1);
+}
+
+.pp-accordion-btn-paper {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 9px;
+  background: var(--clinical-silver);
+  color: var(--clinical-ink);
+  border: 1px solid #b5bfc8;
+  border-radius: 2px;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-align: left;
+}
+
+.pp-accordion-btn-paper:hover {
+  background: #d5dde4;
+}
+
+/* =========================================================================
+   KALI LINUX LIVE TERMINAL (PINNED RIGHT — FRAMED IN PLAGUE INC. CHROME)
+   ========================================================================= */
+.kali-terminal {
+  position: sticky;
+  top: 12px;
+  height: calc(100vh - 122px);
+  min-height: 520px;
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+  background: #0c0f14;
+  border: 1px solid #4d5762;
+  border-top: 4px solid var(--plague-blue);
+  border-radius: 3px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  transition: border-color 0.2s ease;
+}
+
+.kali-terminal.kali-border-red {
+  border-top-color: var(--plague-red);
+}
+
+.kali-terminal.kali-border-blue {
+  border-top-color: var(--plague-blue);
+}
+
+.kali-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 10px;
+  background: linear-gradient(180deg, #2d333b 0%, #1f242a 100%);
+  border-bottom: 1px solid #3f4852;
+  flex-shrink: 0;
+}
+
+.kali-titlebar-red {
+  border-bottom-color: #6b2226;
+}
+
+.kali-titlebar-blue {
+  border-bottom-color: #1f5380;
+}
+
+.kali-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.kali-led-red {
+  background: var(--plague-red-light);
+}
+
+.kali-led-blue {
+  background: var(--plague-blue-light);
+}
+
+.kali-title-text {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #edf1f5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kali-mode-btn {
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  background: #171b20;
+  color: #a8b3be;
+  border: 1px solid #48525c;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.kali-mode-btn:hover {
+  color: #ffffff;
+}
+
+.kali-mode-btn.active-red {
+  background: var(--plague-red);
+  color: #ffffff;
+  border-color: #e6555c;
+}
+
+.kali-mode-btn.active-blue {
+  background: var(--plague-blue);
+  color: #ffffff;
+  border-color: #54adf0;
+}
+
+.kali-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 12px 18px;
+  background: #0c0f14;
+  color: #d1d7e0;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.kali-banner {
+  color: #7d8590;
+  font-size: 0.72rem;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px dashed #242b33;
+}
+
+.kali-entry {
+  margin-bottom: 13px;
+}
+
+.kali-meta-stamp {
+  display: flex;
+  gap: 6px;
+  font-size: 0.68rem;
+  color: #6e7681;
+  margin-bottom: 3px;
+}
+
+.kali-prompt-line {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.kali-p-bracket {
+  color: #3b82f6;
+}
+
+.kali-p-user-red {
+  color: #f87171;
+}
+
+.kali-p-user-blue {
+  color: #38bdf8;
+}
+
+.kali-p-path {
+  color: #e6edf3;
+}
+
+.kali-cmd-line {
+  line-height: 1.38;
+}
+
+.kali-cmd-text {
+  color: #f0f6fc;
+  font-weight: 600;
+}
+
+.kali-out-block {
+  margin-top: 5px;
+  padding-left: 9px;
+  border-left: 2px solid #21262d;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.kali-out {
+  font-size: 0.78rem;
+  line-height: 1.44;
+}
+
+.kali-tone-plain { color: #d1d7e0; }
+.kali-tone-ok { color: #4ade80; }
+.kali-tone-warn { color: #facc15; }
+.kali-tone-err { color: #f87171; }
+.kali-tone-info { color: #38bdf8; }
+.kali-tone-dim { color: #7d8590; }
+
+@keyframes kali-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.kali-cursor {
+  color: #e6edf3;
+  animation: kali-blink 1s step-end infinite;
+}

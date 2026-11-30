@@ -1,0 +1,139 @@
+[
+  {
+    "id": "V-WEB-1",
+    "sim_id": "WEB-1",
+    "area": "WEB",
+    "severity": "Alta",
+    "name": "WordPress con plugin obsoleto e vulnerabile",
+    "found_by": "WPScan, urlscan.io, Nikto, OpenVAS",
+    "unlocks": "K4-03",
+    "closed_by": "Patch management"
+  },
+  {
+    "id": "V-WEB-2",
+    "sim_id": "WEB-2",
+    "area": "WEB",
+    "severity": "Critica",
+    "name": "Directory /backup/ esposta con un vecchio dump del database",
+    "found_by": "Dirb, Google Dorks, Nikto",
+    "unlocks": "K7-03 (scorciatoia)",
+    "closed_by": "Hardening"
+  },
+  {
+    "id": "V-WEB-3",
+    "sim_id": "WEB-3",
+    "area": "WEB",
+    "severity": "Alta",
+    "name": "Portale referti vulnerabile a SQL injection (cattiva codifica)",
+    "found_by": "Nikto, OpenVAS",
+    "unlocks": "K4-04",
+    "closed_by": "Patch management"
+  },
+  {
+    "id": "V-RETE-1",
+    "sim_id": "RETE-1",
+    "area": "RETE",
+    "severity": "Critica",
+    "name": "VPN con CVE critica non aggiornata",
+    "found_by": "Nmap -sV, Shodan",
+    "unlocks": "K2-04 → K4-02",
+    "closed_by": "Patch management"
+  },
+  {
+    "id": "V-RETE-2",
+    "sim_id": "RETE-2",
+    "area": "RETE",
+    "severity": "Alta",
+    "name": "RDP esposto su Internet, password debole",
+    "found_by": "Nmap, Shodan",
+    "unlocks": "K4-07",
+    "closed_by": "Hardening, MFA"
+  },
+  {
+    "id": "V-PERS-1",
+    "sim_id": "PERS-1",
+    "area": "PERSONE",
+    "severity": "Alta",
+    "name": "Email del personale in data breach, password riutilizzate",
+    "found_by": "Have I Been Pwned",
+    "unlocks": "K2-05",
+    "closed_by": "HIBP aziendale, Rotazione credenziali"
+  },
+  {
+    "id": "V-PERS-2",
+    "sim_id": "PERS-2",
+    "area": "PERSONE",
+    "severity": "Media",
+    "name": "L'help desk resetta le password senza verificare l'identità",
+    "found_by": "Telefonata esplorativa",
+    "unlocks": "K3-05 diventa più forte",
+    "closed_by": "Procedura di callback"
+  },
+  {
+    "id": "V-FIS-1",
+    "sim_id": "FIS-1",
+    "area": "FISICO",
+    "severity": "Media",
+    "name": "PC di reparto senza blocco schermo",
+    "found_by": "Sopralluogo",
+    "unlocks": "K4-09",
+    "closed_by": "Hardening"
+  },
+  {
+    "id": "V-FIS-2",
+    "sim_id": "FIS-2",
+    "area": "FISICO",
+    "severity": "Alta",
+    "name": "Porte USB attive con esecuzione automatica (stile Stuxnet)",
+    "found_by": "Sopralluogo",
+    "unlocks": "K4-10",
+    "closed_by": "Controllo accessi e USB"
+  },
+  {
+    "id": "V-FORN-1",
+    "sim_id": "FORN-1",
+    "area": "FORNITORI",
+    "severity": "Alta",
+    "name": "Manutentore TAC con accesso remoto sempre attivo e password condivisa",
+    "found_by": "Analisi DNS/whois + Shodan",
+    "unlocks": "K4-08",
+    "closed_by": "Gestione fornitori"
+  },
+  {
+    "id": "V-FORN-2",
+    "sim_id": "FORN-2",
+    "area": "FORNITORI",
+    "severity": "Media",
+    "name": "Account del laboratorio esterno mai disattivato",
+    "found_by": "Analisi DNS/whois",
+    "unlocks": "K4-08",
+    "closed_by": "Gestione fornitori"
+  },
+  {
+    "id": "V-IOT-1",
+    "sim_id": "IOT-1",
+    "area": "IOT",
+    "severity": "Critica",
+    "name": "PACS (archivio immagini radiologiche) esposto con credenziali di default",
+    "found_by": "Shodan, Nmap",
+    "unlocks": "K4-06",
+    "closed_by": "Hardening"
+  },
+  {
+    "id": "V-IOT-2",
+    "sim_id": "IOT-2",
+    "area": "IOT",
+    "severity": "Media",
+    "name": "Telecamere IP con password di fabbrica (admin/admin)",
+    "found_by": "Shodan, Nmap",
+    "unlocks": "K4-06, K6-03 (Mirai)",
+    "closed_by": "Hardening"
+  },
+  {
+    "id": "V-SAFE",
+    "area": "(una per area)",
+    "severity": null,
+    "name": "Configurazione sicura",
+    "copies": 6
+  }
+]

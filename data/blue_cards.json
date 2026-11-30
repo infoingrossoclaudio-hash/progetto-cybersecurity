@@ -1,0 +1,618 @@
+[
+  {
+    "id": "BP-01",
+    "name": "Patch management",
+    "family": "Prevenzione",
+    "play": "instant",
+    "cost": 2,
+    "score": null,
+    "checklist": [],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [
+      "RETE-1",
+      "WEB-1",
+      "WEB-3"
+    ],
+    "removes_clues": [],
+    "effect": "Chiude 1 falla software già scoperta."
+  },
+  {
+    "id": "BP-02",
+    "name": "Hardening",
+    "family": "Prevenzione",
+    "play": "instant",
+    "cost": 2,
+    "score": null,
+    "checklist": [],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [
+      "FIS-1",
+      "IOT-1",
+      "IOT-2",
+      "RETE-2",
+      "WEB-2"
+    ],
+    "removes_clues": [],
+    "effect": "Chiude 1 falla di configurazione scoperta."
+  },
+  {
+    "id": "BP-03",
+    "name": "MFA su VPN, EHR e social",
+    "family": "Prevenzione",
+    "play": "slot",
+    "cost": 5,
+    "score": 5,
+    "checklist": [
+      "AUTH"
+    ],
+    "duration": "permanente",
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [
+      "I-CRED"
+    ],
+    "effect": "Difende gli accessi. Fa perdere le credenziali al Red."
+  },
+  {
+    "id": "BP-04",
+    "name": "WAF",
+    "family": "Prevenzione",
+    "play": "slot",
+    "cost": 4,
+    "score": 4,
+    "checklist": [
+      "WEB"
+    ],
+    "duration": "permanente",
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Difende il sito e blocca le scansioni web del Red."
+  },
+  {
+    "id": "BP-05",
+    "name": "Firewall e segmentazione",
+    "family": "Prevenzione",
+    "play": "slot",
+    "cost": 4,
+    "score": 4,
+    "checklist": [
+      "NET"
+    ],
+    "duration": "permanente",
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Difende la rete e isola i reparti dall'amministrazione."
+  },
+  {
+    "id": "BP-06",
+    "name": "Filtro email con sandbox",
+    "family": "Prevenzione",
+    "play": "slot",
+    "cost": 3,
+    "score": 3,
+    "checklist": [
+      "MAIL"
+    ],
+    "duration": 4,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Blocca email e allegati sospetti per 4 round."
+  },
+  {
+    "id": "BP-07",
+    "name": "Formazione e simulazioni di phishing",
+    "family": "Prevenzione",
+    "play": "slot",
+    "cost": 3,
+    "score": 2,
+    "checklist": [
+      "MAIL",
+      "UMANO"
+    ],
+    "duration": 3,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Aiuta il personale a bloccare phishing e inganni (3 round)."
+  },
+  {
+    "id": "BP-08",
+    "name": "Procedura di callback all'help desk",
+    "family": "Prevenzione",
+    "play": "slot",
+    "cost": 4,
+    "score": 3,
+    "checklist": [
+      "AUTH",
+      "UMANO"
+    ],
+    "duration": "permanente",
+    "support": false,
+    "min_phase": null,
+    "closes": [
+      "PERS-2"
+    ],
+    "removes_clues": [],
+    "effect": "Difende da inganni telefonici e chiude la falla Help Desk."
+  },
+  {
+    "id": "BP-09",
+    "name": "Controllo accessi e blocco USB",
+    "family": "Prevenzione",
+    "play": "slot",
+    "cost": 4,
+    "score": 3,
+    "checklist": [
+      "END",
+      "FIS"
+    ],
+    "duration": "permanente",
+    "support": false,
+    "min_phase": null,
+    "closes": [
+      "FIS-2"
+    ],
+    "removes_clues": [
+      "I-FIS"
+    ],
+    "effect": "Blocca USB e intrusioni fisiche. Toglie l'indizio Fisico."
+  },
+  {
+    "id": "BP-10",
+    "name": "Gestione fornitori",
+    "family": "Prevenzione",
+    "play": "slot",
+    "cost": 4,
+    "score": 3,
+    "checklist": [
+      "NET"
+    ],
+    "duration": "permanente",
+    "support": false,
+    "min_phase": null,
+    "closes": [
+      "FORN-1",
+      "FORN-2"
+    ],
+    "removes_clues": [
+      "I-FORN"
+    ],
+    "effect": "Protegge la rete, chiude le falle Fornitori e toglie l'indizio."
+  },
+  {
+    "id": "BP-11",
+    "name": "Minimo privilegio / PAM",
+    "family": "Prevenzione",
+    "play": "slot",
+    "cost": 4,
+    "score": 4,
+    "checklist": [
+      "AUTH",
+      "END"
+    ],
+    "duration": "permanente",
+    "support": false,
+    "min_phase": 5,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Difende accessi e PC, ma solo contro attacchi di fase 5–7."
+  },
+  {
+    "id": "BP-12",
+    "name": "Crittografia del database",
+    "family": "Prevenzione",
+    "play": "slot",
+    "cost": 3,
+    "score": null,
+    "checklist": [],
+    "duration": "permanente",
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Dimezza i danni dei furti dati (−1 Fiducia invece di −2)."
+  },
+  {
+    "id": "BP-13",
+    "name": "Backup offline immutabili",
+    "family": "Prevenzione",
+    "play": "slot",
+    "cost": 3,
+    "score": null,
+    "checklist": [],
+    "duration": "permanente",
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Mette al sicuro i dati e abilita il Ripristino da backup."
+  },
+  {
+    "id": "BP-14",
+    "name": "Prebunking ai pazienti",
+    "family": "Prevenzione",
+    "play": "slot",
+    "cost": 4,
+    "score": 4,
+    "checklist": [
+      "SOCIAL"
+    ],
+    "duration": "permanente",
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Difende da truffe e fake news, riducendo i danni Social."
+  },
+  {
+    "id": "BD-01",
+    "name": "SIEM + SOC",
+    "family": "Rilevamento",
+    "play": "slot",
+    "cost": 5,
+    "score": null,
+    "checklist": [
+      "AUTH",
+      "DATI",
+      "END",
+      "NET",
+      "WEB"
+    ],
+    "duration": "permanente",
+    "support": true,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Dà +1 a un'altra difesa. Non difende da solo."
+  },
+  {
+    "id": "BD-02",
+    "name": "IDS di rete (Snort/Suricata)",
+    "family": "Rilevamento",
+    "play": "slot",
+    "cost": 4,
+    "score": 3,
+    "checklist": [
+      "NET"
+    ],
+    "duration": "permanente",
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Difende la rete e segnala le scansioni Nmap e OpenVAS."
+  },
+  {
+    "id": "BD-03",
+    "name": "Analisi dei log web",
+    "family": "Rilevamento",
+    "play": "slot",
+    "cost": 3,
+    "score": 3,
+    "checklist": [
+      "WEB"
+    ],
+    "duration": 4,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Difende il sito e segnala le scansioni web del Red."
+  },
+  {
+    "id": "BD-04",
+    "name": "EDR",
+    "family": "Rilevamento",
+    "play": "slot",
+    "cost": 4,
+    "score": 4,
+    "checklist": [
+      "END"
+    ],
+    "duration": 4,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Controlla i PC e blocca malware sui dispositivi (4 round)."
+  },
+  {
+    "id": "BD-05",
+    "name": "DLP sull'EHR",
+    "family": "Rilevamento",
+    "play": "slot",
+    "cost": 4,
+    "score": 5,
+    "checklist": [
+      "DATI"
+    ],
+    "duration": 4,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Protegge le cartelle cliniche da accessi anomali (4 round)."
+  },
+  {
+    "id": "BD-06",
+    "name": "Social media monitoring",
+    "family": "Rilevamento",
+    "play": "slot",
+    "cost": 4,
+    "score": 4,
+    "checklist": [
+      "SOCIAL"
+    ],
+    "duration": 4,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Scova siti clone e post falsi sui social (4 round)."
+  },
+  {
+    "id": "BD-07",
+    "name": "Vigilanza e videosorveglianza",
+    "family": "Rilevamento",
+    "play": "slot",
+    "cost": 2,
+    "score": null,
+    "checklist": [
+      "FIS"
+    ],
+    "duration": 4,
+    "support": true,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Dà +1 a una difesa contro intrusioni fisiche (4 round)."
+  },
+  {
+    "id": "BD-08",
+    "name": "Canale di segnalazione interno",
+    "family": "Rilevamento",
+    "play": "slot",
+    "cost": 2,
+    "score": null,
+    "checklist": [
+      "UMANO"
+    ],
+    "duration": "permanente",
+    "support": true,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Dà +1 a una difesa contro inganni al personale."
+  },
+  {
+    "id": "BD-09",
+    "name": "Threat Intelligence",
+    "family": "Rilevamento",
+    "play": "instant",
+    "cost": 2,
+    "score": null,
+    "checklist": [],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Guarda e riordina le prime 3 carte di un mazzo Red."
+  },
+  {
+    "id": "BD-10",
+    "name": "Have I Been Pwned",
+    "family": "Rilevamento",
+    "play": "instant",
+    "cost": 1,
+    "score": null,
+    "checklist": [],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Controlla l'area Persone e chiude eventuali password rubate."
+  },
+  {
+    "id": "BD-11",
+    "name": "Vulnerability Assessment",
+    "family": "Rilevamento",
+    "play": "instant",
+    "cost": 2,
+    "score": null,
+    "checklist": [],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Scopre 2 aree coperte della clinica."
+  },
+  {
+    "id": "BD-12",
+    "name": "Penetration Test commissionato",
+    "family": "Rilevamento",
+    "play": "instant",
+    "cost": 3,
+    "score": null,
+    "checklist": [],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Scopre 3 aree della clinica e mostra la mano del Red."
+  },
+  {
+    "id": "BD-13",
+    "name": "Cartella civetta (honeypot)",
+    "family": "Rilevamento",
+    "play": "response",
+    "cost": 3,
+    "score": 6,
+    "checklist": [
+      "DATI"
+    ],
+    "duration": null,
+    "support": false,
+    "min_phase": 7,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Solo contro obiettivi finali: se blocca, il Red scarta 1 carta."
+  },
+  {
+    "id": "BR-01",
+    "name": "Piano di risposta agli incidenti",
+    "family": "Risposta",
+    "play": "instant",
+    "cost": 2,
+    "score": null,
+    "checklist": [],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "In questo round puoi sommare 2 difese contro un attacco."
+  },
+  {
+    "id": "BR-02",
+    "name": "Isolamento dell'host",
+    "family": "Risposta",
+    "play": "response",
+    "cost": 3,
+    "score": 4,
+    "checklist": [
+      "END",
+      "NET"
+    ],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Difende PC e rete; se blocca, elimina 1 accesso (fase 4) del Red."
+  },
+  {
+    "id": "BR-03",
+    "name": "Ricostruzione incidente",
+    "family": "Risposta",
+    "play": "instant",
+    "cost": 2,
+    "score": null,
+    "checklist": [],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Elimina 1 carta Red dalla catena (forza ≤ 4, o ≤ 5 col SIEM)."
+  },
+  {
+    "id": "BR-04",
+    "name": "Rotazione delle credenziali",
+    "family": "Risposta",
+    "play": "instant",
+    "cost": 2,
+    "score": null,
+    "checklist": [],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Toglie le password al Red ed elimina 1 accesso (fase 4)."
+  },
+  {
+    "id": "BR-05",
+    "name": "Ripristino da backup",
+    "family": "Risposta",
+    "play": "instant",
+    "cost": 2,
+    "score": null,
+    "checklist": [],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Ferma subito il ransomware (richiede Backup offline attivo)."
+  },
+  {
+    "id": "BR-06",
+    "name": "Notifica al Garante (GDPR)",
+    "family": "Risposta",
+    "play": "instant",
+    "cost": 1,
+    "score": null,
+    "checklist": [],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Annulla la multa GDPR di una violazione."
+  },
+  {
+    "id": "BR-07",
+    "name": "Comunicazione verificata",
+    "family": "Risposta",
+    "play": "instant",
+    "cost": 2,
+    "score": null,
+    "checklist": [],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "+1 Fiducia a 2 pazienti e annulla la doppia estorsione."
+  },
+  {
+    "id": "BR-08",
+    "name": "Takedown del dominio sosia",
+    "family": "Risposta",
+    "play": "response",
+    "cost": 3,
+    "score": 5,
+    "checklist": [
+      "SOCIAL"
+    ],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Difende dai falsi annunci ed elimina il sito clone del Red."
+  },
+  {
+    "id": "BR-09",
+    "name": "Smentita rapida dal canale ufficiale",
+    "family": "Risposta",
+    "play": "response",
+    "cost": 2,
+    "score": 4,
+    "checklist": [
+      "SOCIAL"
+    ],
+    "duration": null,
+    "support": false,
+    "min_phase": null,
+    "closes": [],
+    "removes_clues": [],
+    "effect": "Difende i social e annulla il falso annuncio in questo round."
+  }
+]

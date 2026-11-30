@@ -1,0 +1,23 @@
+{
+  "Script kiddie": {
+    "resources": 5,
+    "win": "5 punti cartelle"
+  },
+  "Criminalità organizzata": {
+    "resources": 5,
+    "win": "7 punti oppure ransomware riuscito con Fatturato <= 10"
+  },
+  "Hacktivista": {
+    "resources": 5,
+    "win": "3 pazienti cambiano ospedale"
+  },
+  "Insider": {
+    "resources": 3,
+    "win": "5 punti"
+  },
+  "APT": {
+    "resources": 6,
+    "win": "alterazione su 2 pazienti oppure 8 punti",
+    "max_attacks": 3
+  }
+}

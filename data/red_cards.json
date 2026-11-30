@@ -1,0 +1,1286 @@
+[
+  {
+    "id": "K1-01",
+    "phase": 1,
+    "name": "Google Dorks",
+    "tool": "Google Dorks",
+    "command": "site:santavenera.lab filetype:pdf · intitle:\"index of\" site:santavenera.lab",
+    "kind": "Passiva",
+    "effect": "Trova dati sul personale e controlla file esposti sul sito.",
+    "cost": 1,
+    "score": null,
+    "traces": [],
+    "unlocks": [
+      "K2-01",
+      "K3-01"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [
+      "I-PERS"
+    ],
+    "peek": "dorks",
+    "active": false,
+    "effect_code": null
+  },
+  {
+    "id": "K1-02",
+    "phase": 1,
+    "name": "theHarvester",
+    "tool": "theHarvester",
+    "command": "theHarvester -d santavenera.lab -b all",
+    "kind": "Passiva",
+    "effect": "Raccoglie le email del personale (indizio Persone).",
+    "cost": 1,
+    "score": null,
+    "traces": [],
+    "unlocks": [
+      "K2-01",
+      "K2-06",
+      "K3-01"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [
+      "I-PERS"
+    ],
+    "peek": null,
+    "active": false,
+    "effect_code": null
+  },
+  {
+    "id": "K1-03",
+    "phase": 1,
+    "name": "OSINT sui social",
+    "tool": "OSINT sui social",
+    "command": "LinkedIn, Facebook, foto del personale in reparto",
+    "kind": "Passiva",
+    "effect": "Raccoglie info su staff e struttura (indizi Persone e Fisico).",
+    "cost": 1,
+    "score": null,
+    "traces": [],
+    "unlocks": [
+      "K2-03",
+      "K2-06"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [
+      "I-PERS",
+      "I-FIS"
+    ],
+    "peek": null,
+    "active": false,
+    "effect_code": null
+  },
+  {
+    "id": "K1-04",
+    "phase": 1,
+    "name": "Shodan",
+    "tool": "Shodan",
+    "command": "hostname:santavenera.lab · org:\"Clinica Santa Venera\" port:3389",
+    "kind": "Passiva",
+    "effect": "Esplora l'area Rete oppure l'area IoT.",
+    "cost": 1,
+    "score": null,
+    "traces": [],
+    "unlocks": [
+      "K2-04"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": [
+      "RETE|IOT"
+    ],
+    "active": false,
+    "effect_code": null
+  },
+  {
+    "id": "K1-05",
+    "phase": 1,
+    "name": "Have I Been Pwned",
+    "tool": "Have I Been Pwned",
+    "command": "ricerca delle email del dominio nei data breach",
+    "kind": "Passiva",
+    "effect": "Esplora l'area Persone cercando password rubate.",
+    "cost": 1,
+    "score": null,
+    "traces": [],
+    "unlocks": [
+      "K2-05"
+    ],
+    "requires_clues": [
+      "I-PERS"
+    ],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": [
+      "PERSONE"
+    ],
+    "active": false,
+    "effect_code": null
+  },
+  {
+    "id": "K1-06",
+    "phase": 1,
+    "name": "urlscan.io",
+    "tool": "urlscan.io",
+    "command": "scansione pubblica del sito: tecnologie, CMS, risorse esterne",
+    "kind": "Passiva",
+    "effect": "Esplora l'area Web analizzando il sito della clinica.",
+    "cost": 1,
+    "score": null,
+    "traces": [],
+    "unlocks": [
+      "K2-04"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": [
+      "WEB"
+    ],
+    "active": false,
+    "effect_code": null
+  },
+  {
+    "id": "K1-07",
+    "phase": 1,
+    "name": "IBM X-Force Exchange",
+    "tool": "IBM X-Force Exchange",
+    "command": "dettagli e reputazione di una vulnerabilità o di un IP",
+    "kind": "Passiva",
+    "effect": "Dà +1 al prossimo exploit su una falla già scoperta.",
+    "cost": 1,
+    "score": null,
+    "traces": [],
+    "unlocks": [],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null
+  },
+  {
+    "id": "K1-08",
+    "phase": 1,
+    "name": "whois + DNS",
+    "tool": "whois + DNS",
+    "command": "whois santavenera.lab · dig santavenera.lab any · sottodomini da crt.sh",
+    "kind": "Passiva",
+    "effect": "Esplora l'area Fornitori e ottiene l'indizio Fornitori.",
+    "cost": 1,
+    "score": null,
+    "traces": [],
+    "unlocks": [
+      "K4-08"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [
+      "I-FORN"
+    ],
+    "peek": [
+      "FORNITORI"
+    ],
+    "active": false,
+    "effect_code": null
+  },
+  {
+    "id": "K1-09",
+    "phase": 1,
+    "name": "Nmap",
+    "tool": "Nmap",
+    "command": "nmap -sS -sV -p- vpn.santavenera.lab",
+    "kind": "Attiva",
+    "effect": "Scansiona e scopre sia l'area Rete che l'area IoT.",
+    "cost": 1,
+    "score": null,
+    "traces": [
+      "NET"
+    ],
+    "unlocks": [
+      "K2-04"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": [
+      "RETE",
+      "IOT"
+    ],
+    "active": true,
+    "effect_code": null
+  },
+  {
+    "id": "K1-10",
+    "phase": 1,
+    "name": "Dirb",
+    "tool": "Dirb",
+    "command": "dirb https://www.santavenera.lab /usr/share/wordlists/dirb/common.txt",
+    "kind": "Attiva",
+    "effect": "Esplora l'area Web e individua subito cartelle esposte.",
+    "cost": 1,
+    "score": null,
+    "traces": [
+      "WEB"
+    ],
+    "unlocks": [
+      "K7-03",
+      "K2-04"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": [
+      "WEB"
+    ],
+    "active": true,
+    "effect_code": null
+  },
+  {
+    "id": "K1-11",
+    "phase": 1,
+    "name": "WPScan",
+    "tool": "WPScan",
+    "command": "wpscan --url https://www.santavenera.lab --enumerate vp,u",
+    "kind": "Attiva",
+    "effect": "Esplora l'area Web e ottiene l'indizio Persone.",
+    "cost": 1,
+    "score": null,
+    "traces": [
+      "WEB"
+    ],
+    "unlocks": [
+      "K2-04",
+      "K4-03"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [
+      "I-PERS"
+    ],
+    "peek": [
+      "WEB"
+    ],
+    "active": true,
+    "effect_code": null
+  },
+  {
+    "id": "K1-12",
+    "phase": 1,
+    "name": "Nikto",
+    "tool": "Nikto",
+    "command": "nikto -h https://referti.santavenera.lab",
+    "kind": "Attiva",
+    "effect": "Esplora l'area Web cercando configurazioni insicure.",
+    "cost": 1,
+    "score": null,
+    "traces": [
+      "WEB",
+      "WEB"
+    ],
+    "unlocks": [
+      "K2-04",
+      "K4-04"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": [
+      "WEB"
+    ],
+    "active": true,
+    "effect_code": null
+  },
+  {
+    "id": "K1-13",
+    "phase": 1,
+    "name": "OpenVAS / Nessus",
+    "tool": "OpenVAS / Nessus",
+    "command": "scansione completa delle vulnerabilità",
+    "kind": "Attiva",
+    "effect": "Scansiona e scopre 2 aree della clinica a scelta.",
+    "cost": 2,
+    "score": null,
+    "traces": [
+      "NET",
+      "WEB"
+    ],
+    "unlocks": [
+      "K2-04"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": [
+      "ANY",
+      "ANY"
+    ],
+    "active": true,
+    "effect_code": null
+  },
+  {
+    "id": "K1-14",
+    "phase": 1,
+    "name": "Sopralluogo finto paziente",
+    "tool": "Sopralluogo da finto paziente",
+    "command": "visita ai reparti, orari, badge",
+    "kind": "Attiva",
+    "effect": "Esplora l'area Fisico e ottiene l'indizio Fisico.",
+    "cost": 1,
+    "score": null,
+    "traces": [
+      "FIS"
+    ],
+    "unlocks": [
+      "K2-03",
+      "K3-06"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [
+      "I-FIS"
+    ],
+    "peek": [
+      "FISICO"
+    ],
+    "active": true,
+    "effect_code": null
+  },
+  {
+    "id": "K1-15",
+    "phase": 1,
+    "name": "Telefonata esplorativa",
+    "tool": "Telefonata esplorativa",
+    "command": "finto sondaggio all'help desk",
+    "kind": "Attiva",
+    "effect": "Chiama l'help desk ed esplora l'area Persone.",
+    "cost": 1,
+    "score": null,
+    "traces": [
+      "UMANO"
+    ],
+    "unlocks": [
+      "K2-06"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": [
+      "PERSONE"
+    ],
+    "active": true,
+    "effect_code": null
+  },
+  {
+    "id": "K2-01",
+    "phase": 2,
+    "name": "Documento con macro",
+    "description": "Prepara un allegato infetto pronto per l'invio.",
+    "cost": 1,
+    "score": null,
+    "traces": [],
+    "unlocks": [
+      "K3-01",
+      "K3-02",
+      "K3-03"
+    ],
+    "requires_clues": [
+      "I-PERS"
+    ],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Prepara un allegato infetto pronto per l'invio."
+  },
+  {
+    "id": "K2-02",
+    "phase": 2,
+    "name": "Sito clone di phishing",
+    "description": "Prepara un sito clone per phishing o falsi comunicati.",
+    "cost": 2,
+    "score": null,
+    "traces": [],
+    "unlocks": [
+      "K3-01",
+      "K3-02",
+      "K7-08"
+    ],
+    "requires_clues": [
+      "I-PERS"
+    ],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Prepara un sito clone per phishing o falsi comunicati."
+  },
+  {
+    "id": "K2-03",
+    "phase": 2,
+    "name": "Chiavetta USB armata",
+    "description": "Prepara una chiavetta USB infetta da lasciare in clinica.",
+    "cost": 1,
+    "score": null,
+    "traces": [],
+    "unlocks": [
+      "K3-04"
+    ],
+    "requires_clues": [
+      "I-FIS"
+    ],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Prepara una chiavetta USB infetta da lasciare in clinica."
+  },
+  {
+    "id": "K2-04",
+    "phase": 2,
+    "name": "Exploit pubblico",
+    "description": "Prepara un codice pronto per sfruttare una falla scoperta.",
+    "cost": 1,
+    "score": null,
+    "traces": [],
+    "unlocks": [
+      "K4-02",
+      "K4-03",
+      "K4-04",
+      "K4-06",
+      "K4-07"
+    ],
+    "requires_clues": [],
+    "requires_vuln": "SEVERE",
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Prepara un codice pronto per sfruttare una falla scoperta."
+  },
+  {
+    "id": "K2-05",
+    "phase": 2,
+    "name": "Combolist dal dark web",
+    "description": "Ottiene password rubate del personale (indizio Credenziali).",
+    "cost": 2,
+    "score": null,
+    "traces": [],
+    "unlocks": [
+      "K4-05",
+      "K7-09"
+    ],
+    "requires_clues": [],
+    "requires_vuln": [
+      "PERS-1"
+    ],
+    "gains": [
+      "I-CRED"
+    ],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Ottiene password rubate del personale (indizio Credenziali)."
+  },
+  {
+    "id": "K2-06",
+    "phase": 2,
+    "name": "Pretesto e deepfake vocale",
+    "description": "Prepara voce clonata e copione per ingannare lo staff.",
+    "cost": 2,
+    "score": null,
+    "traces": [],
+    "unlocks": [
+      "K3-05",
+      "K3-07"
+    ],
+    "requires_clues": [
+      "I-PERS"
+    ],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Prepara voce clonata e copione per ingannare lo staff."
+  },
+  {
+    "id": "K3-01",
+    "phase": 3,
+    "name": "Phishing massivo",
+    "description": "Invia email trappola a tutto il personale della clinica.",
+    "cost": 2,
+    "score": 2,
+    "traces": [
+      "MAIL",
+      "UMANO"
+    ],
+    "unlocks": [
+      "K4-01"
+    ],
+    "requires_clues": [
+      "I-PERS"
+    ],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Invia email trappola a tutto il personale della clinica."
+  },
+  {
+    "id": "K3-02",
+    "phase": 3,
+    "name": "Spear phishing al primario",
+    "description": "Invia un'email mirata con finto referto al primario.",
+    "cost": 3,
+    "score": 3,
+    "traces": [
+      "MAIL"
+    ],
+    "unlocks": [
+      "K4-01"
+    ],
+    "requires_clues": [
+      "I-PERS"
+    ],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Invia un'email mirata con finto referto al primario."
+  },
+  {
+    "id": "K3-03",
+    "phase": 3,
+    "name": "Referto infetto sul portale",
+    "description": "Carica un documento infetto direttamente sul portale referti.",
+    "cost": 3,
+    "score": 3,
+    "traces": [
+      "WEB"
+    ],
+    "unlocks": [
+      "K4-01"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Carica un documento infetto direttamente sul portale referti."
+  },
+  {
+    "id": "K3-04",
+    "phase": 3,
+    "name": "USB in sala d'attesa",
+    "description": "Lascia la chiavetta infetta in sala d'attesa per farla collegare.",
+    "cost": 2,
+    "score": 2,
+    "traces": [
+      "FIS",
+      "END"
+    ],
+    "unlocks": [
+      "K4-10"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Lascia la chiavetta infetta in sala d'attesa per farla collegare."
+  },
+  {
+    "id": "K3-05",
+    "phase": 3,
+    "name": "Vishing all'help desk",
+    "description": "Inganna l'help desk e ottiene Credenziali (+1 con falla Help Desk).",
+    "cost": 2,
+    "score": 3,
+    "traces": [
+      "UMANO",
+      "AUTH"
+    ],
+    "unlocks": [
+      "K4-05"
+    ],
+    "requires_clues": [
+      "I-PERS"
+    ],
+    "requires_vuln": null,
+    "gains": [
+      "I-CRED"
+    ],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Inganna l'help desk e ottiene Credenziali (+1 con falla Help Desk)."
+  },
+  {
+    "id": "K3-06",
+    "phase": 3,
+    "name": "Tailgating in corsia",
+    "description": "Entra in reparto di nascosto seguendo un operatore.",
+    "cost": 3,
+    "score": 3,
+    "traces": [
+      "FIS"
+    ],
+    "unlocks": [
+      "K4-09",
+      "K4-10"
+    ],
+    "requires_clues": [
+      "I-FIS"
+    ],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Entra in reparto di nascosto seguendo un operatore."
+  },
+  {
+    "id": "K3-07",
+    "phase": 3,
+    "name": "Deepfake vocale del direttore",
+    "description": "Chiama l'IT con voce clonata per ottenere un account urgente.",
+    "cost": 3,
+    "score": 4,
+    "traces": [
+      "UMANO"
+    ],
+    "unlocks": [
+      "K5-03"
+    ],
+    "requires_clues": [
+      "I-PERS"
+    ],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Chiama l'IT con voce clonata per ottenere un account urgente."
+  },
+  {
+    "id": "K4-01",
+    "phase": 4,
+    "name": "L'utente apre l'allegato",
+    "exploit_type": "Locale",
+    "cost": 3,
+    "score": 3,
+    "traces": [
+      "END"
+    ],
+    "unlocks": [
+      "K5-02",
+      "K5-05"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Avvia il malware sul PC della vittima aprendo un accesso."
+  },
+  {
+    "id": "K4-02",
+    "phase": 4,
+    "name": "Exploit della VPN",
+    "exploit_type": "Remoto",
+    "cost": 3,
+    "score": 5,
+    "traces": [
+      "NET",
+      "AUTH"
+    ],
+    "unlocks": [
+      "K5-02",
+      "K5-03",
+      "K5-04"
+    ],
+    "requires_clues": [],
+    "requires_vuln": [
+      "RETE-1"
+    ],
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Sfrutta la falla VPN per entrare direttamente nella rete."
+  },
+  {
+    "id": "K4-03",
+    "phase": 4,
+    "name": "Exploit del plugin WordPress",
+    "exploit_type": "Remoto",
+    "cost": 3,
+    "score": 4,
+    "traces": [
+      "WEB"
+    ],
+    "unlocks": [
+      "K5-01"
+    ],
+    "requires_clues": [],
+    "requires_vuln": [
+      "WEB-1"
+    ],
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Sfrutta il plugin vulnerabile per prendere controllo del sito."
+  },
+  {
+    "id": "K4-04",
+    "phase": 4,
+    "name": "SQL injection sul portale",
+    "exploit_type": "Remoto",
+    "cost": 3,
+    "score": 4,
+    "traces": [
+      "WEB",
+      "DATI"
+    ],
+    "unlocks": [
+      "K5-01",
+      "K7-01"
+    ],
+    "requires_clues": [],
+    "requires_vuln": [
+      "WEB-3"
+    ],
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Inietta comandi nel portale per accedere al database referti."
+  },
+  {
+    "id": "K4-05",
+    "phase": 4,
+    "name": "Credential stuffing",
+    "exploit_type": "Remoto",
+    "cost": 2,
+    "score": 2,
+    "traces": [
+      "AUTH"
+    ],
+    "unlocks": [
+      "K5-03",
+      "K5-04"
+    ],
+    "requires_clues": [
+      "I-CRED"
+    ],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Entra nei sistemi provando le credenziali rubate."
+  },
+  {
+    "id": "K4-06",
+    "phase": 4,
+    "name": "Credenziali di default",
+    "exploit_type": "Remoto",
+    "cost": 3,
+    "score": 4,
+    "traces": [
+      "AUTH"
+    ],
+    "unlocks": [
+      "K5-04",
+      "K6-03"
+    ],
+    "requires_clues": [],
+    "requires_vuln": [
+      "IOT-1",
+      "IOT-2"
+    ],
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Accede ai dispositivi IoT usando le password di fabbrica."
+  },
+  {
+    "id": "K4-07",
+    "phase": 4,
+    "name": "RDP con password debole",
+    "exploit_type": "Remoto",
+    "cost": 3,
+    "score": 4,
+    "traces": [
+      "AUTH"
+    ],
+    "unlocks": [
+      "K5-03",
+      "K5-04"
+    ],
+    "requires_clues": [],
+    "requires_vuln": [
+      "RETE-2"
+    ],
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Forza il desktop remoto entrando nella rete della clinica."
+  },
+  {
+    "id": "K4-08",
+    "phase": 4,
+    "name": "Accesso remoto del fornitore",
+    "exploit_type": "Remoto",
+    "cost": 2,
+    "score": 4,
+    "traces": [
+      "NET"
+    ],
+    "unlocks": [
+      "K5-04",
+      "K5-05"
+    ],
+    "requires_clues": [
+      "I-FORN"
+    ],
+    "requires_vuln": [
+      "FORN-1",
+      "FORN-2"
+    ],
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Usa l'accesso di un fornitore per entrare nella rete interna."
+  },
+  {
+    "id": "K4-09",
+    "phase": 4,
+    "name": "PC di reparto sbloccato",
+    "exploit_type": "Locale",
+    "cost": 2,
+    "score": 2,
+    "traces": [
+      "FIS"
+    ],
+    "unlocks": [
+      "K5-02",
+      "K7-01"
+    ],
+    "requires_clues": [],
+    "requires_vuln": [
+      "FIS-1"
+    ],
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Usa un computer lasciato incustodito per entrare nel sistema."
+  },
+  {
+    "id": "K4-10",
+    "phase": 4,
+    "name": "Esecuzione automatica da USB",
+    "exploit_type": "Locale",
+    "cost": 3,
+    "score": 3,
+    "traces": [
+      "END"
+    ],
+    "unlocks": [
+      "K5-02"
+    ],
+    "requires_clues": [],
+    "requires_vuln": [
+      "FIS-2"
+    ],
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Avvia il codice infetto dalla chiavetta collegata in reparto."
+  },
+  {
+    "id": "K5-01",
+    "phase": 5,
+    "name": "Web shell",
+    "description": "Installa una pagina nascosta sul server web per dare comandi.",
+    "effect": "Installa una pagina nascosta sul server web per dare comandi.",
+    "cost": 2,
+    "score": 3,
+    "traces": [
+      "WEB",
+      "END"
+    ],
+    "unlocks": [
+      "K6-01",
+      "K7-01"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null
+  },
+  {
+    "id": "K5-02",
+    "phase": 5,
+    "name": "Backdoor persistente",
+    "description": "Mantiene accesso stabile: per rimuoverla serve forza ≥ 5.",
+    "effect": "Mantiene accesso stabile: per rimuoverla serve forza ≥ 5.",
+    "cost": 3,
+    "score": 3,
+    "traces": [
+      "END"
+    ],
+    "unlocks": [
+      "K6-01",
+      "K6-02"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null
+  },
+  {
+    "id": "K5-03",
+    "phase": 5,
+    "name": "Escalation dei privilegi",
+    "description": "Ottiene diritti di amministratore sui sistemi della clinica.",
+    "effect": "Ottiene diritti di amministratore sui sistemi della clinica.",
+    "cost": 4,
+    "score": 4,
+    "traces": [
+      "AUTH",
+      "END"
+    ],
+    "unlocks": [
+      "K6-01",
+      "K6-02",
+      "K7-04",
+      "K7-05"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null
+  },
+  {
+    "id": "K5-04",
+    "phase": 5,
+    "name": "Movimento laterale",
+    "description": "Si sposta dai dispositivi secondari verso i server centrali.",
+    "effect": "Si sposta dai dispositivi secondari verso i server centrali.",
+    "cost": 2,
+    "score": 3,
+    "traces": [
+      "NET",
+      "AUTH"
+    ],
+    "unlocks": [
+      "K5-03",
+      "K6-01"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null
+  },
+  {
+    "id": "K5-05",
+    "phase": 5,
+    "name": "Living off the land",
+    "description": "Si nasconde usando strumenti di sistema già presenti sui PC.",
+    "effect": "Si nasconde usando strumenti di sistema già presenti sui PC.",
+    "cost": 3,
+    "score": 4,
+    "traces": [
+      "END"
+    ],
+    "unlocks": [
+      "K5-03",
+      "K6-02"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null
+  },
+  {
+    "id": "K6-01",
+    "phase": 6,
+    "name": "Beacon HTTPS",
+    "description": "Apre un canale di controllo mimetizzato nel traffico web.",
+    "cost": 3,
+    "score": 3,
+    "traces": [
+      "NET"
+    ],
+    "unlocks": [
+      "K7-01",
+      "K7-02",
+      "K7-05"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Apre un canale di controllo mimetizzato nel traffico web."
+  },
+  {
+    "id": "K6-02",
+    "phase": 6,
+    "name": "DNS tunneling",
+    "description": "Invia comandi segreti nascosti dentro normali richieste DNS.",
+    "cost": 3,
+    "score": 4,
+    "traces": [
+      "NET"
+    ],
+    "unlocks": [
+      "K7-02",
+      "K7-04"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Invia comandi segreti nascosti dentro normali richieste DNS."
+  },
+  {
+    "id": "K6-03",
+    "phase": 6,
+    "name": "Botnet IoT (stile Mirai)",
+    "description": "Controlla le telecamere della clinica per preparare un DDoS.",
+    "cost": 3,
+    "score": 3,
+    "traces": [
+      "NET"
+    ],
+    "unlocks": [
+      "K7-06"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": null,
+    "effect": "Controlla le telecamere della clinica per preparare un DDoS."
+  },
+  {
+    "id": "K7-01",
+    "phase": 7,
+    "name": "Consultazione delle cartelle",
+    "cia_domain": "Riservatezza",
+    "effect": "Legge 1 cartella clinica: −1 Fiducia al paziente scelto.",
+    "cost": 3,
+    "score": 4,
+    "traces": [
+      "DATI",
+      "AUTH"
+    ],
+    "unlocks": [],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": "read1"
+  },
+  {
+    "id": "K7-02",
+    "phase": 7,
+    "name": "Esfiltrazione dell'archivio",
+    "cia_domain": "Riservatezza",
+    "effect": "Ruba 2 cartelle cliniche: −2 Fiducia a ciascun paziente.",
+    "cost": 3,
+    "score": 5,
+    "traces": [
+      "NET",
+      "DATI"
+    ],
+    "unlocks": [
+      "K7-07"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": "exfil2"
+  },
+  {
+    "id": "K7-03",
+    "phase": 7,
+    "name": "Download del dump esposto",
+    "cia_domain": "Riservatezza",
+    "effect": "Scarica 1 cartella dal backup esposto sul sito (−2 Fiducia).",
+    "cost": 3,
+    "score": 3,
+    "traces": [
+      "WEB"
+    ],
+    "unlocks": [],
+    "requires_clues": [],
+    "requires_vuln": [
+      "WEB-2"
+    ],
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": "exfil1"
+  },
+  {
+    "id": "K7-04",
+    "phase": 7,
+    "name": "Alterazione delle cartelle",
+    "cia_domain": "Integrità",
+    "effect": "Modifica 1 cartella: −2 Fiducia al paziente e −2 Fatturato.",
+    "cost": 4,
+    "score": 5,
+    "traces": [
+      "DATI"
+    ],
+    "unlocks": [],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": "alter"
+  },
+  {
+    "id": "K7-05",
+    "phase": 7,
+    "name": "Ransomware sull'EHR",
+    "cia_domain": "Disponibilità",
+    "effect": "Tutti −1 Fiducia e −2 Fatturato ogni round finché Blue non ripristina.",
+    "cost": 3,
+    "score": 6,
+    "traces": [
+      "END",
+      "NET",
+      "DATI",
+      "UMANO"
+    ],
+    "unlocks": [
+      "K7-07"
+    ],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": "ransom"
+  },
+  {
+    "id": "K7-06",
+    "phase": 7,
+    "name": "DDoS sul portale prenotazioni",
+    "cia_domain": "Disponibilità",
+    "effect": "Blocca il portale: il Blue perde 2 Fatturato per 2 round.",
+    "cost": 3,
+    "score": 4,
+    "traces": [
+      "NET"
+    ],
+    "unlocks": [],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": "ddos"
+  },
+  {
+    "id": "K7-07",
+    "phase": 7,
+    "name": "Doppia estorsione",
+    "cia_domain": "Cognitivo",
+    "effect": "Colpisce i pazienti già violati: perdono tutti altri −1 Fiducia.",
+    "cost": 3,
+    "score": 3,
+    "traces": [
+      "SOCIAL"
+    ],
+    "unlocks": [],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": "extort"
+  },
+  {
+    "id": "K7-08",
+    "phase": 7,
+    "name": "Falso comunicato su dominio sosia",
+    "cia_domain": "Informazione / Cognitivo (caso Doppelgänger)",
+    "effect": "Inganna i pazienti in crisi: chi ha Fiducia 1 perde 1 Fiducia.",
+    "cost": 3,
+    "score": 3,
+    "traces": [
+      "SOCIAL"
+    ],
+    "unlocks": [],
+    "requires_clues": [],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": "fakenews"
+  },
+  {
+    "id": "K7-09",
+    "phase": 7,
+    "name": "Account social compromesso",
+    "cia_domain": "Informazione / Cognitivo (caso Associated Press)",
+    "effect": "Diffonde un falso scandalo dal profilo ufficiale: tutti −1 Fiducia.",
+    "cost": 3,
+    "score": 4,
+    "traces": [
+      "SOCIAL",
+      "AUTH"
+    ],
+    "unlocks": [],
+    "requires_clues": [
+      "I-CRED"
+    ],
+    "requires_vuln": null,
+    "gains": [],
+    "peek": null,
+    "active": false,
+    "effect_code": "account"
+  }
+]
