@@ -6,7 +6,7 @@ import { calcolaGuida, TipoPasso } from '../killChainGuide';
 
 const ETICHETTA: Record<TipoPasso, string> = {
   gioca: 'PUOI GIOCARE',
-  pesca: 'DA PESCARE',
+  pesca: 'DA SBLOCCARE',
   bloccato: 'BLOCCATA',
   difendi: 'PREPARA',
   chiudi: 'CHIUDI',
@@ -50,12 +50,12 @@ export const KillChainGuide: React.FC<Props> = ({ vista, legal, viewerSide }) =>
 
       <ol className="kc-steps">
         {guida.fasi.map((f) => (
-          <li key={f.n} className={`kc-step kc-${f.stato}`} title={f.carte.length ? f.carte.join(', ') : f.stato === 'saltata' ? 'Fase saltata: il tuo Threat Agent parte più avanti' : undefined}>
-            <span className="kc-dot">{f.stato === 'fatta' ? '✓' : f.stato === 'saltata' ? '–' : f.n}</span>
+          <li key={f.n} className={`kc-step kc-${f.stato}`} title={f.carte.length ? f.carte.join(', ') : undefined}>
+            <span className="kc-dot">{f.stato === 'fatta' ? '✓' : f.n}</span>
             <span className="kc-name">{f.nome}</span>
             {f.stato === 'attuale' && <span className="kc-tag">{viewerSide === 'Red' ? 'SEI QUI' : 'RED QUI'}</span>}
             {f.stato === 'prossima' && <span className="kc-tag kc-tag-next">DOPO</span>}
-            {f.stato === 'saltata' && <span className="kc-tag kc-tag-skip">SALTATA</span>}
+      
           </li>
         ))}
       </ol>

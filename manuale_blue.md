@@ -1,141 +1,110 @@
 # Manuale del Blue Team
-### BREACH — guida alla difesa della Clinica Santa Venera
+### BREACH v4 — guida alla difesa della Clinica Santa Venera
 
-Questo manuale **non tiene conto delle carte che hai in mano**. Per ogni traccia elenca le difese migliori **in assoluto**, dalla più efficace. Sta a te scegliere quale usare in base a mano, Budget e slot liberi.
+**La regola è una sola:** un attacco si ferma se hai in campo una difesa della **stessa categoria** con **forza uguale o maggiore**. Il SIEM dà +1 a tutte le difese; vigilanza e canale di segnalazione danno +1 alle difese Persone.
 
-**Come si legge:**
-- **Forza** = forza contro un attacco che ha *solo* quella traccia. Tra parentesi la forza se l'attacco ha anche l'altra traccia che la difesa vede.
-- **Ruolo**: *Blocca* (può essere difesa primaria), *Supporto* (+1 alla primaria), *Chiude* (elimina una vulnerabilità), *Bonifica* (toglie una carta dalla Catena del Red), *Mitiga* (riduce i danni).
+**Come si legge:** per ogni categoria trovi le difese migliori in assoluto, dalla più forte. Non tiene conto delle carte che hai in mano: scegli in base a mano, Budget e posti liberi (massimo 5 in campo).
 
 ---
 
-## 1. Difese per traccia
+## 1. Difese per categoria
 
-### NET — traffico di rete anomalo
-| # | Difesa | Ruolo | Forza | Perché |
+### RETE — VPN, fornitori, server, canali nascosti
+| # | Difesa | Tipo | Forza | Perché |
 |---|---|---|---|---|
-| 1 | BR-02 Isolamento dell'host | Blocca + Bonifica | 4 (5 con END) | La più forte contro il ransomware; se blocca toglie anche una K4 |
-| 2 | BP-05 Firewall e segmentazione | Blocca | 4 | Permanente: copre exploit VPN, movimento laterale, C2 |
-| 3 | BD-02 IDS di rete | Blocca + rileva K1 | 3 | Ti fa vedere cosa ha trovato Nmap |
-| 4 | BD-01 SIEM + SOC | Supporto | +1 | Da solo non blocca, ma porta il Firewall a 5 |
-| 5 | BP-10 Gestione fornitori | Blocca + Chiude | 3 | Chiude le vulnerabilità FORNITORI prima che servano |
+| 1 | Firewall e segmentazione | In campo | 4 | Copre exploit della VPN, accessi dei fornitori, movimento laterale, C2 |
+| 2 | IDS di rete | In campo | 3 | In più ti fa vedere cosa ha scoperto Nmap |
+| 3 | Gestione fornitori | In campo | 3 | Chiude anche le falle dei fornitori |
+| 4 | SIEM + SOC | Supporto | +1 | Firewall + SIEM = 5: ferma anche l'exploit della VPN |
 
-**Combo consigliata:** Firewall + SIEM = 5, ferma tutto tranne il ransomware.
+**Attacchi tipici:** Exploit della VPN (5), DNS tunneling (4), DDoS (4), Beacon HTTPS (3).
 
-### WEB — log del web server
-| # | Difesa | Ruolo | Forza | Perché |
+### WEB — sito e portale referti
+| # | Difesa | Tipo | Forza | Perché |
 |---|---|---|---|---|
-| 1 | BP-04 WAF | Blocca + acceca K1 | 4 | Dirb, Nikto e WPScan non trovano niente |
-| 2 | BP-02 Hardening | Chiude | — | Chiude V-WEB-2: elimina la scorciatoia diretta alle cartelle |
-| 3 | BP-01 Patch management | Chiude | — | Chiude V-WEB-1 e V-WEB-3 |
-| 4 | BD-03 Analisi dei log web | Blocca + rileva K1 | 3 | Economica, ma a tempo |
-| 5 | BD-01 SIEM + SOC | Supporto | +1 | WAF + SIEM = 5 |
+| 1 | WAF | In campo | 4 | In più acceca Dirb, Nikto e WPScan |
+| 2 | Analisi dei log web | In campo | 3 | Economica |
+| 3 | Patch management | Subito | — | Chiude il plugin WordPress e la SQL injection |
+| 4 | Hardening | Subito | — | Chiude il backup esposto: elimina la scorciatoia verso le cartelle |
 
-### AUTH — autenticazioni anomale
-| # | Difesa | Ruolo | Forza | Perché |
+**Attacchi tipici:** Exploit del plugin WordPress (4), SQL injection (4), Web shell (3).
+
+### ACCESSI — password rubate o deboli, privilegi
+| # | Difesa | Tipo | Forza | Perché |
 |---|---|---|---|---|
-| 1 | BP-03 MFA | Blocca + cancella I-CRED | 5 | La difesa singola più forte del gioco su questa traccia |
-| 2 | BP-11 Minimo privilegio / PAM | Blocca | 4 (5 con END) | Solo da K5 in poi, ma ferma l'escalation |
-| 3 | BR-04 Rotazione delle credenziali | Bonifica + cancella I-CRED | — | Da usare subito dopo un phishing o vishing riuscito |
-| 4 | BP-08 Callback all'help desk | Blocca + Chiude | 3 (4 con UMANO) | Ferma il vishing |
-| 5 | BD-01 SIEM + SOC | Supporto | +1 | — |
+| 1 | MFA su VPN, EHR e social | In campo | 5 | La difesa singola più forte del gioco |
+| 2 | Minimo privilegio / PAM | In campo | 4 | Ferma l'escalation dei privilegi |
+| 3 | Callback all'help desk | In campo | 3 | Chiude anche la falla dell'help desk |
+| 4 | Rotazione delle credenziali | Subito | — | Toglie dalla catena del Red l'ultimo attacco Accessi |
 
-### MAIL — email sospette
-| # | Difesa | Ruolo | Forza | Perché |
+**Attacchi tipici:** Escalation dei privilegi (4), RDP con password debole (4), Credential stuffing (2).
+
+### PERSONE — phishing, telefonate, intrusioni fisiche, fake news
+| # | Difesa | Tipo | Forza | Perché |
 |---|---|---|---|---|
-| 1 | BP-06 Filtro email con sandbox | Blocca | 3 | Ferma tutto il phishing |
-| 2 | BP-07 Formazione e simulazioni | Blocca | 2 (3 con UMANO) | Copre anche il vishing |
-| 3 | BD-08 Canale di segnalazione interno | Supporto | +1 | Il personale formato segnala |
-| 4 | BR-04 Rotazione delle credenziali | Bonifica | — | Se il phishing è passato |
-| 5 | BD-09 Threat Intelligence | Previsione | — | Vedi se nel mazzo Red arriva un'ondata di phishing |
+| 1 | Prebunking ai pazienti | In campo | 4 | In più le azioni Social non tolgono Fiducia |
+| 2 | Social media monitoring | In campo | 4 | Domini sosia e post falsi |
+| 3 | Filtro email con sandbox | In campo | 3 | Ferma il phishing |
+| 4 | Formazione e simulazioni | In campo | 2 | Economica |
+| 5 | Vigilanza, Canale di segnalazione | Supporto | +1 | Solo per le difese Persone |
+| 6 | Takedown del dominio sosia | Risposta | +5 | Durante un attacco Social |
 
-### END — attività sugli endpoint
-| # | Difesa | Ruolo | Forza | Perché |
+**Attacchi tipici:** Deepfake vocale del direttore (4), Vishing (3), Phishing massivo (2).
+
+### PC — malware, chiavette USB, ransomware
+| # | Difesa | Tipo | Forza | Perché |
 |---|---|---|---|---|
-| 1 | BR-02 Isolamento dell'host | Blocca + Bonifica | 4 (5 con NET) | — |
-| 2 | BD-04 EDR | Blocca | 4 | A tempo (4 round): ricordati di rinnovarlo |
-| 3 | BP-11 Minimo privilegio / PAM | Blocca | 4 (5 con AUTH) | Solo K5–K7 |
-| 4 | BP-09 Controllo accessi e blocco USB | Blocca + Chiude | 3 (4 con FIS) | Chiude V-FIS-2: niente Stuxnet |
-| 5 | BD-01 SIEM + SOC | Supporto | +1 | — |
+| 1 | EDR | In campo | 4 | Vede i processi sospetti |
+| 2 | Controllo accessi e blocco USB | In campo | 3 | Chiude anche la falla delle porte USB |
+| 3 | Isolamento dell'host | Risposta | +4 | EDR + SIEM + Isolamento = 9: ferma anche il ransomware |
+| 4 | Backup offline immutabili | Effetto | — | Il ransomware fa solo −1 Fatturato |
 
-### FIS — eventi fisici
-| # | Difesa | Ruolo | Forza | Perché |
+**Attacchi tipici:** Ransomware (6), Living off the land (4), L'utente apre l'allegato (3).
+
+### DATI — cartelle cliniche
+| # | Difesa | Tipo | Forza | Perché |
 |---|---|---|---|---|
-| 1 | BP-09 Controllo accessi e blocco USB | Blocca + Chiude + cancella I-FIS | 3 (4 con END) | Copre tutto il lato fisico |
-| 2 | BP-02 Hardening | Chiude | — | Chiude V-FIS-1 (blocco schermo) |
-| 3 | BD-07 Vigilanza e videosorveglianza | Supporto | +1 | Economica |
-| 4 | BR-03 Ricostruzione dell'incidente | Bonifica | — | Dopo un tailgating riuscito |
+| 1 | DLP sull'EHR | In campo | 5 | Accessi anomali alle cartelle |
+| 2 | Cartella civetta (honeypot) | Risposta | +5 | Durante un attacco ai dati |
+| 3 | Crittografia del database | Effetto | — | I furti di cartelle fanno meno danno |
 
-Esistono solo 4 difese utili contro FIS: è un punto debole voluto della clinica.
-
-### DATI — accessi anomali alle cartelle
-| # | Difesa | Ruolo | Forza | Perché |
-|---|---|---|---|---|
-| 1 | BD-13 Cartella civetta | Blocca | 6 | Solo contro K7, ma batte tutto tranne il ransomware |
-| 2 | BD-05 DLP sull'EHR | Blocca | 5 | L'ultima linea prima delle cartelle |
-| 3 | BP-12 Crittografia del database | Mitiga | — | Le esfiltrazioni valgono come letture |
-| 4 | BP-13 + BR-05 Backup e Ripristino | Mitiga | — | L'unico modo di annullare il ransomware |
-| 5 | BD-01 SIEM + SOC | Supporto | +1 | DLP + SIEM = 6 |
-
-### UMANO — segnalazioni del personale
-| # | Difesa | Ruolo | Forza | Perché |
-|---|---|---|---|---|
-| 1 | BP-08 Callback all'help desk | Blocca + Chiude | 3 (4 con AUTH) | La migliore contro il vishing |
-| 2 | BP-07 Formazione e simulazioni | Blocca | 2 (3 con MAIL) | — |
-| 3 | BD-08 Canale di segnalazione interno | Supporto | +1 | — |
-| 4 | BR-04 Rotazione delle credenziali | Bonifica | — | — |
-| 5 | BR-01 Piano di risposta agli incidenti | Combo | somma | Callback + Formazione = 5, ferma anche il deepfake |
-
-### SOCIAL — dominio dell'informazione
-| # | Difesa | Ruolo | Forza | Perché |
-|---|---|---|---|---|
-| 1 | BR-08 Takedown del dominio sosia | Blocca + Bonifica | 5 | Toglie K2-02: niente più phishing né falsi comunicati |
-| 2 | BP-14 Prebunking ai pazienti | Blocca + Mitiga | 4 | Permanente; si prepara *prima* (caso Zelensky) |
-| 3 | BD-06 Social media monitoring | Blocca | 4 | Trova i domini sosia |
-| 4 | BR-09 Smentita rapida | Blocca | 4 | Contro l'account compromesso (caso AP) |
-| 5 | BR-07 Comunicazione verificata | Mitiga | — | Recupera Fiducia, annulla la doppia estorsione |
+**Attacchi tipici:** Esfiltrazione dell'archivio (5), Alterazione delle cartelle (5), Consultazione delle cartelle (4).
 
 ---
 
-## 2. Attacchi senza tracce
+## 2. Carte da giocare subito
 
-Le K1 passive (OSINT) e tutte le K2 (Weaponization) **non si possono vedere né bloccare**. Si contrastano solo togliendo al Red ciò che sta cercando:
-
-| Il Red sta usando | Tu rispondi con |
+| Carta | Quando usarla |
 |---|---|
-| Shodan, urlscan.io, OpenVAS | BD-11 Vulnerability Assessment, poi BP-01/BP-02 sulle vulnerabilità trovate |
-| Have I Been Pwned, Combolist | BD-10 HIBP aziendale, BP-03 MFA |
-| theHarvester, Google Dorks, social | BP-07 Formazione (il nome noto serve a poco se il personale non abbocca) |
-| Exploit pubblico (K2-04) | BP-01 Patch management: chiudi la vulnerabilità e l'exploit non si può giocare |
-| Dominio sosia (K2-02) | BD-06 Social monitoring, BR-08 Takedown |
-
-Un cubetto rosso su un'area = il Red ha visto qualcosa lì. È il momento di fare VA su quell'area.
-
----
-
-## 3. Attacchi più pericolosi e come fermarli
-
-| Attacco | P | Tracce | Combinazione minima per bloccarlo |
-|---|---|---|---|
-| K7-05 Ransomware | 6 | END, NET, DATI, UMANO | Isolamento (4) +1 NET + SIEM = 6 · Cartella civetta = 6 · DLP (5) + SIEM = 6 |
-| K4-02 Exploit VPN | 5 | NET, AUTH | MFA = 5 · Firewall + SIEM = 5 |
-| K7-02 Esfiltrazione | 5 | NET, DATI | DLP = 5 · Firewall + SIEM = 5 · Cartella civetta = 6 |
-| K7-04 Alterazione | 5 | DATI | DLP = 5 · Cartella civetta = 6 |
-| K3-07 Deepfake vocale | 4 | UMANO | Piano IR: Callback + Formazione = 5 |
-| K7-09 Account social | 4 | SOCIAL, AUTH | MFA = 5 · Smentita / Social monitoring = 4 |
+| Vulnerability Assessment, Penetration Test | All'inizio: scopri dove sei vulnerabile prima del Red |
+| Patch management, Hardening | Appena conosci una falla: chiuderla vale più di qualsiasi difesa |
+| Have I Been Pwned | Se l'area Persone è ancora coperta |
+| Threat Intelligence | Quando non sai cosa sta preparando il Red |
+| Piano di risposta agli incidenti | Nel round in cui il Red è vicino alla fase 7: +2 a tutto |
+| Ricostruzione incidente | Quando il Red ha appena superato una fase: lo rimandi indietro |
+| Notifica al Garante | Dopo ogni furto di dati: recuperi la sanzione |
+| Comunicazione verificata | Quando un paziente sta per andarsene (Fiducia 1) |
 
 ---
 
-## 4. Dove spezzare la catena
+## 3. Strategia per fase dell'attacco
 
-| Fase | Strategia | Carte chiave |
-|---|---|---|
-| K1 | Rileva e accorcia il vantaggio del Red | IDS, Log web, WAF, VA |
-| K2 | Togli il bersaglio prima che arrivi l'arma | Patch, Hardening, HIBP |
-| K3 | La difesa più economica: le persone | Filtro email, Formazione, Callback, Controllo accessi |
-| K4 | Un exploit fermato costa al Red 2–3 round | MFA, WAF, Firewall |
-| K5–K6 | Bonifica: la catena torna indietro | Isolamento, Ricostruzione, PAM, EDR |
-| K7 | Ultima linea | DLP, Cartella civetta, Backup |
-| Dopo | Difendi la fiducia | Notifica al Garante, Comunicazione verificata, Prebunking |
+### Fase 1-2: il Red studia e si prepara
+Non puoi fermare la ricognizione passiva né l'armamento. Usa questo tempo per **scoprire e chiudere le falle** (Vulnerability Assessment, Patch, Hardening) e per mettere in campo le prime difese **Persone** e **Accessi**: i primi attacchi sono quasi sempre phishing e password.
 
-**Regola pratica:** costruisci prima il SIEM e una difesa permanente per ogni traccia NET/AUTH/DATI, tieni in mano una Risposta (Isolamento o Ricostruzione) e una Notifica al Garante.
+### Fase 3-4: il primo accesso
+Guarda la guida Kill Chain a sinistra: ti dice quali categorie il Red ha già sbloccato. Copri quelle con la difesa più forte che hai.
+
+### Fase 5-6: il Red è dentro
+Ora conta la **Ricostruzione incidente**: rimuovere una carta dalla catena del Red gli fa perdere il lavoro fatto. Rete e PC diventano le categorie più importanti.
+
+### Fase 7: il danno
+Gli attacchi finali sono forti (5-6). Preparati con **SIEM**, **Piano di risposta** e una carta Risposta in mano. Backup e Crittografia riducono i danni se qualcosa passa.
+
+---
+
+## 4. Errori comuni
+- **Difesa della categoria sbagliata:** l'MFA (Accessi) non ferma l'exploit della VPN (Rete), anche se ha forza 5.
+- **SIEM da solo:** è un supporto, senza una difesa in quella categoria non ferma niente.
+- **Ignorare le falle note:** una falla aperta sblocca attacchi forti; chiuderla costa 2 Budget.
+- **Spendere tutto subito:** tenere 1-2 Budget permette di pagare una carta Risposta durante il turno del Red.

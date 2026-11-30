@@ -1,7 +1,7 @@
 import React from 'react';
 import { BLUE_CARDS, RED_CARDS, VULNS_BY_SIM_ID } from '../../engine/data';
 import { CardArtwork } from './CardArtwork';
-import { CLUE_LABEL, PHASE_LABEL, TRACE_LABEL, clueTip, traceTip } from '../glossary';
+import { CAT_LABEL, PHASE_LABEL, catTip } from '../glossary';
 
 interface CardViewProps {
   side: 'Red' | 'Blue';
@@ -201,18 +201,12 @@ export const CardView: React.FC<CardViewProps> = ({
         {/* Footer: Readable Traces & Rubber-Stamp Attack Score */}
         <div className="ygo-stat-footer">
           <div className="ygo-traces-wrap">
-            {c.traces.slice(0, isLarge ? 4 : 2).map((t, i) => (
-              <span key={`${t}-${i}`} className="ygo-trace-chip ygo-trace-red" title={traceTip(t)}>
-                {TRACE_LABEL[t]}
+            {c.categoria ? (
+              <span className="ygo-trace-chip ygo-trace-red" title={catTip(c.categoria)}>
+                {CAT_LABEL[c.categoria]}
               </span>
-            ))}
-            {c.requires_clues.slice(0, isLarge ? 2 : 1).map((cl) => (
-              <span key={cl} className="ygo-trace-chip ygo-trace-yellow" title={clueTip(cl)}>
-                {CLUE_LABEL[cl]}
-              </span>
-            ))}
-            {c.traces.length === 0 && c.requires_clues.length === 0 && !isCompact && (
-              <span className="dossier-quiet-tag">SILENZIOSA</span>
+            ) : (
+              !isCompact && <span className="dossier-quiet-tag">{c.phase === 1 && c.active ? 'LASCIA TRACCE' : 'SILENZIOSA'}</span>
             )}
           </div>
           <span className={`dossier-stat-stamp ${c.score !== null ? 'stamp-atk' : 'stamp-phase'}`}>
@@ -233,9 +227,10 @@ export const CardView: React.FC<CardViewProps> = ({
   const cost = costOverride ?? b.cost;
   const isDiscounted = cost < b.cost;
   const theme = BLUE_FAMILY_THEMES[b.family] ?? BLUE_FAMILY_THEMES.Prevenzione;
-  const playLabel = b.play === 'slot' ? 'IN CAMPO' : b.play === 'instant' ? 'SUBITO' : 'RISPOSTA';
-  const durLabel = b.duration === 'permanente' ? 'FISSA' : b.duration ? `${b.duration} ROUND` : '1 USO';
-  const desc = b.effect !== '—' ? b.effect : `${b.family} (${durLabel.toLowerCase()})`;
+  const inCampo = b.ruolo === 'difesa' || b.ruolo === 'supporto' || b.ruolo === 'effetto';
+  const playLabel = inCampo ? 'IN CAMPO' : b.ruolo === 'istantanea' ? 'SUBITO' : 'RISPOSTA';
+  const durLabel = inCampo ? 'FISSA' : '1 USO';
+  const desc = b.effettoV4;
   const closedNames = b.closes
     .map((vid) => VULNS_BY_SIM_ID[vid]?.name ?? vid)
     .slice(0, 3);
@@ -280,11 +275,8 @@ export const CardView: React.FC<CardViewProps> = ({
 
       {/* Deployment Mode & Duration Seal Row */}
       <div className="dossier-meta-row">
-        <span className={`dossier-play-pill play-${b.play}`}>{playLabel}</span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-          {b.min_phase && <span className="dossier-minphase-pill">FASE {b.min_phase}+</span>}
-          <span className="ygo-dur-pill">{durLabel}</span>
-        </span>
+        <span className={`dossier-play-pill play-${inCampo ? 'slot' : b.ruolo === 'istantanea' ? 'instant' : 'response'}`}>{playLabel}</span>
+        <span className="ygo-dur-pill">{durLabel}</span>
       </div>
 
       {/* Framed 1982 Pixel-Art Technical Plate */}
@@ -299,21 +291,15 @@ export const CardView: React.FC<CardViewProps> = ({
       {isLarge ? (
         <div className="ygo-effect-box">
           <div className="ygo-effect-text">{desc}</div>
-          {b.checklist.length > 0 && (
+          {(b.ruolo === 'difesa' || b.ruolo === 'risposta') && b.categoria && (
             <div className="ygo-effect-text" style={{ marginTop: 4, fontSize: '0.68rem' }}>
-              <strong>{b.support ? 'Aiuta contro:' : 'Ferma attacchi:'}</strong>{' '}
-              {b.checklist.map((t) => TRACE_LABEL[t]).join(', ')}
+              <strong>Ferma:</strong> attacchi {CAT_LABEL[b.categoria]} con forza fino a {b.score}
             </div>
           )}
           {closedNames.length > 0 && (
             <div className="dossier-blue-detail">
               Ripara: {closedNames.join(', ')}
               {b.closes.length > 3 ? ` (+${b.closes.length - 3})` : ''}
-            </div>
-          )}
-          {b.removes_clues.length > 0 && (
-            <div className="dossier-blue-detail">
-              Toglie al Red: {b.removes_clues.map((cl) => CLUE_LABEL[cl]).join(', ')}
             </div>
           )}
         </div>
@@ -328,23 +314,22 @@ export const CardView: React.FC<CardViewProps> = ({
       {/* Footer: Readable Coverage Tags & Rubber-Stamp Defense Rating */}
       <div className="ygo-stat-footer">
         <div className="ygo-traces-wrap">
-          {b.checklist.slice(0, isLarge ? 5 : 2).map((t) => (
-            <span key={t} className="ygo-trace-chip ygo-trace-blue" title={traceTip(t)}>
-              {TRACE_LABEL[t]}
+          {b.categoria ? (
+            <span className="ygo-trace-chip ygo-trace-blue" title={catTip(b.categoria)}>
+              {CAT_LABEL[b.categoria]}
             </span>
-          ))}
-          {b.checklist.length === 0 && !isCompact && (
-            <span className="dossier-quiet-tag">
-              {b.closes.length > 0 ? 'RIPARA' : 'AZIONE'}
-            </span>
+          ) : b.ruolo === 'supporto' ? (
+            <span className="ygo-trace-chip ygo-trace-blue">Tutte</span>
+          ) : (
+            !isCompact && <span className="dossier-quiet-tag">{b.closes.length > 0 ? 'RIPARA' : 'AZIONE'}</span>
           )}
         </div>
         <span
           className={`dossier-stat-stamp ${
-            b.score !== null ? 'stamp-def' : b.support ? 'stamp-supp' : 'stamp-eff'
+            b.ruolo === 'difesa' ? 'stamp-def' : b.ruolo === 'risposta' ? 'stamp-def' : b.ruolo === 'supporto' ? 'stamp-supp' : 'stamp-eff'
           }`}
         >
-          {b.score !== null ? `DIFESA ${b.score}` : b.support ? '+1 DIF' : 'EFFETTO'}
+          {b.ruolo === 'difesa' ? `DIFESA ${b.score}` : b.ruolo === 'risposta' ? `+${b.score}` : b.ruolo === 'supporto' ? '+1 DIF' : 'EFFETTO'}
         </span>
       </div>
     </button>

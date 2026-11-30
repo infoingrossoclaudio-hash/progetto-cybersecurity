@@ -130,8 +130,6 @@ export const PlagueDualBars: React.FC<PlagueDualBarsProps> = ({
 
 interface PlagueClinicMapProps {
   superficie: GameVista['superficie'];
-  eventoCorrente: GameVista['eventoCorrente'];
-  onOpenEvent: () => void;
 }
 
 const AREA_META: Record<
@@ -164,8 +162,6 @@ const MAP_ROUTES: [AreaId, AreaId][] = [
  */
 export const PlagueClinicMap: React.FC<PlagueClinicMapProps> = ({
   superficie,
-  eventoCorrente,
-  onOpenEvent,
 }) => {
   const securedCount = AREAS.filter((a) => superficie[a].chiusa || superficie[a].vulnId === 'SAFE').length;
   const exposedCount = AREAS.filter((a) => !superficie[a].chiusa && superficie[a].vulnId && superficie[a].vulnId !== 'SAFE').length;
@@ -179,11 +175,6 @@ export const PlagueClinicMap: React.FC<PlagueClinicMapProps> = ({
           <span className="plague-map-stat stat-blue">SICURE {securedCount}/6</span>
           {exposedCount > 0 && <span className="plague-map-stat stat-red">FALLE APERTE {exposedCount}</span>}
         </div>
-        {eventoCorrente && (
-          <button type="button" className="plague-alert-pill" onClick={onOpenEvent}>
-            BOLLETTINO ATTIVO
-          </button>
-        )}
       </div>
 
       {/* Tactical SVG Network Backdrop + 6 Area Nodes */}

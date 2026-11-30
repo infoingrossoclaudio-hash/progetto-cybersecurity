@@ -1,5 +1,8 @@
 # BREACH — Specifica di sviluppo del gioco digitale
 
+> **Aggiornamento (v4):** il gioco digitale ora segue le regole semplificate di `regolamento.md` (v4). La v3 descritta qui sotto è archiviata in `regolamento_v3.md`, e `sim/sim.py` resta il simulatore di riferimento della v3. Il bilanciamento della v4 si verifica con `npm test` (`tests/balance.test.ts`), che simula le partite con il motore TypeScript.
+
+
 Documento per l'agente di sviluppo (Antigravity). Descrive **cosa costruire** e **come devono funzionare le regole**. La grafica esiste già, è stata fatta a parte: questo documento riguarda motore di gioco, flusso delle partite, IA e integrazione con la grafica.
 
 ---

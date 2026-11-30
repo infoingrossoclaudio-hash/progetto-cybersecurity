@@ -16,7 +16,7 @@ export const TutorialMode: React.FC<TutorialModeProps> = ({ onExit }) => {
   const [clashResolved, setClashResolved] = useState(false);
 
   const canProceedStep2 = deployedSlot;
-  const canProceedStep3 = openedCodex && selectedDefense === 'BP-03';
+  const canProceedStep3 = selectedDefense === 'FW+SIEM';
 
   return (
     <div className="tutorial-wireframe">
@@ -63,8 +63,8 @@ export const TutorialMode: React.FC<TutorialModeProps> = ({ onExit }) => {
           {[
             '1. Interfaccia e Risorse',
             '2. Schieramento e Fasi',
-            '3. Uso Tool Tattici',
-            '4. Risoluzione Scontro',
+            '3. La regola della difesa',
+            '4. Risoluzione scontro',
           ].map((label, i) => (
             <div
               key={label}
@@ -96,15 +96,15 @@ export const TutorialMode: React.FC<TutorialModeProps> = ({ onExit }) => {
               <div style={{ padding: 12, background: 'var(--paper-blue-stock)', border: '2px solid var(--ink-black)' }}>
                 <div className="stamp-tag stamp-tag-blue">BLUE TEAM</div>
                 <p style={{ fontSize: '0.78rem', marginBottom: 0, color: 'var(--ink-black)' }}>
-                  Riceve <strong>5 Budget</strong> per round (max 2 conservabili) e pesca fino a 5 carte tra
+                  Riceve <strong>5 Budget</strong> per round (max 2 conservabili) e pesca 5 carte nuove tra
                   Prevenzione, Rilevamento e Risposta.
                 </p>
               </div>
               <div style={{ padding: 12, background: 'var(--paper-red-stock)', border: '2px solid var(--ink-black)' }}>
                 <div className="stamp-tag stamp-tag-red">RED TEAM</div>
                 <p style={{ fontSize: '0.78rem', marginBottom: 0, color: 'var(--ink-black)' }}>
-                  Usa sempre la <strong>Cassetta K1</strong> e fa <strong>Ricerca Mirata x3</strong> nei mazzi di
-                  fase (K2–K7): guarda 3 carte, ne tiene 1 e rimette le altre in fondo.
+                  Usa gli <strong>strumenti di ricognizione</strong> e compra le carte dall&apos;<strong>albero della
+                  Kill Chain</strong>: ogni attacco riuscito sblocca la fase successiva.
                 </p>
               </div>
               <div style={{ padding: 12, background: 'var(--paper-aged)', border: '2px solid var(--ink-black)' }}>
@@ -132,12 +132,12 @@ export const TutorialMode: React.FC<TutorialModeProps> = ({ onExit }) => {
         {step === 2 && (
           <div className="paper-sheet" style={{ padding: 20 }}>
             <h2 className="pixel-title" style={{ marginTop: 0, fontSize: '0.96rem', color: 'var(--stamp-blue)', borderBottom: '3px double var(--ink-black)', paddingBottom: 8 }}>
-              STEP 2 — SCHIERAMENTO NEGLI SLOT VS ISTANTANEE
+              STEP 2 — DIFESE IN CAMPO E CARTE ISTANTANEE
             </h2>
             <p style={{ fontSize: '0.84rem', lineHeight: 1.55, color: 'var(--ink-black)' }}>
-              Nella fase di <strong>Pianificazione Blue</strong> puoi giocare carte istantanee (come Patch Management o
-              Vulnerability Assessment) oppure schierare difese <strong>coperte</strong> nei 5 slot (si rivelano solo
-              quando vengono usate in difesa).
+              Nel <strong>turno Blue</strong> puoi giocare carte istantanee (come Patch Management o
+              Vulnerability Assessment) oppure schierare difese <strong>coperte</strong> nei 5 posti: restano in campo
+              per tutta la partita e il Red le scopre solo quando lo fermano.
             </p>
 
             <div style={{ padding: 14, margin: '14px 0', background: 'var(--paper-aged)', border: '2px solid var(--ink-black)' }}>
@@ -187,12 +187,16 @@ export const TutorialMode: React.FC<TutorialModeProps> = ({ onExit }) => {
         {step === 3 && (
           <div className="paper-sheet" style={{ padding: 20 }}>
             <h2 className="pixel-title" style={{ marginTop: 0, fontSize: '0.96rem', color: 'var(--stamp-blue)', borderBottom: '3px double var(--ink-black)', paddingBottom: 8 }}>
-              STEP 3 — USO DEI TOOL TATTICI (AEGIS CODEX)
+              STEP 3 — LA REGOLA DELLA DIFESA
             </h2>
             <p style={{ fontSize: '0.84rem', lineHeight: 1.55, color: 'var(--ink-black)' }}>
-              L&apos;IA del Red Team ha appena lanciato <strong>K4-02 Exploit della VPN</strong> (Punteggio <strong>5</strong>,
-              tracce <strong>NET, AUTH</strong>). Apri obbligatoriamente l&apos;<strong>Aegis Codex</strong> per
-              verificare quale difesa singola ha la Forza massima sulla traccia <strong>AUTH</strong> e selezionarla.
+              Ogni attacco e ogni difesa hanno <strong>una categoria</strong> (Rete, Web, Accessi, Persone, PC, Dati) e{' '}
+              <strong>una forza</strong>. Un attacco si ferma se hai una difesa della <strong>stessa categoria</strong> con
+              forza <strong>uguale o maggiore</strong>. Il SIEM dà +1 a tutte le difese.
+            </p>
+            <p style={{ fontSize: '0.84rem', lineHeight: 1.55, color: 'var(--ink-black)' }}>
+              Il Red lancia <strong>Exploit della VPN</strong>: attacco <strong>Rete</strong> di forza <strong>5</strong>.
+              Se vuoi, apri la Guida Difesa per controllare.
             </p>
 
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', margin: '14px 0' }}>
@@ -205,20 +209,20 @@ export const TutorialMode: React.FC<TutorialModeProps> = ({ onExit }) => {
                   setShowCodexModal(true);
                 }}
               >
-                <IconBook size={15} /> APRI AEGIS CODEX {openedCodex ? '[CONSULTATO]' : '[OBBLIGATORIO]'}
+                <IconBook size={15} /> APRI LA GUIDA DIFESA {openedCodex ? '[CONSULTATA]' : ''}
               </button>
             </div>
 
-            {openedCodex && (
+            {(
               <div style={{ padding: 14, marginBottom: 14, background: 'var(--paper-aged)', border: '2px solid var(--ink-black)' }}>
                 <div style={{ fontSize: '0.8rem', marginBottom: 10, color: 'var(--ink-black)', fontWeight: 700 }}>
-                  Quale difesa schierata blocca da sola un attacco K4 con Punteggio 5 su traccia AUTH?
+                  Quale difesa ferma un attacco Rete di forza 5?
                 </div>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   {[
-                    { id: 'BP-03', label: 'BP-03 MFA (Forza 5, AUTH, cancella I-CRED)' },
-                    { id: 'BD-02', label: 'BD-02 IDS di rete (Forza 3, NET)' },
-                    { id: 'BP-06', label: 'BP-06 Filtro email (Forza 3, MAIL)' },
+                    { id: 'BP-03', label: 'MFA (Accessi 5)' },
+                    { id: 'BD-02', label: 'IDS di rete (Rete 3)' },
+                    { id: 'FW+SIEM', label: 'Firewall (Rete 4) + SIEM (+1)' },
                   ].map((opt) => (
                     <button
                       key={opt.id}
@@ -233,14 +237,19 @@ export const TutorialMode: React.FC<TutorialModeProps> = ({ onExit }) => {
                     </button>
                   ))}
                 </div>
-                {selectedDefense && selectedDefense !== 'BP-03' && (
+                {selectedDefense === 'BP-03' && (
                   <div style={{ color: 'var(--stamp-red)', fontSize: '0.78rem', fontWeight: 700, marginTop: 8 }}>
-                    Non basta! Controlla la sezione AUTH dell&apos;Aegis Codex: Forza 3 non raggiunge Punteggio 5.
+                    Forza giusta, categoria sbagliata: l&apos;MFA protegge gli Accessi, l&apos;exploit della VPN è un attacco Rete.
                   </div>
                 )}
-                {selectedDefense === 'BP-03' && (
+                {selectedDefense === 'BD-02' && (
+                  <div style={{ color: 'var(--stamp-red)', fontSize: '0.78rem', fontWeight: 700, marginTop: 8 }}>
+                    Categoria giusta, ma 3 non basta contro 5.
+                  </div>
+                )}
+                {selectedDefense === 'FW+SIEM' && (
                   <div style={{ color: 'var(--stamp-green)', fontSize: '0.78rem', fontWeight: 700, marginTop: 8 }}>
-                    Corretto! Con Forza 5 &gt;= Punteggio 5, in caso di pareggio vince la difesa.
+                    Corretto! Rete 4 + 1 del SIEM = 5, uguale all&apos;attacco: in caso di pareggio vince la difesa.
                   </div>
                 )}
               </div>
@@ -272,22 +281,23 @@ export const TutorialMode: React.FC<TutorialModeProps> = ({ onExit }) => {
               STEP 4 — RISOLUZIONE SCONTRO E CONDIZIONI DI VITTORIA
             </h2>
             <p style={{ fontSize: '0.84rem', lineHeight: 1.55, color: 'var(--ink-black)' }}>
-              Formula completa: <code>Forza = Punteggio primaria + (tracce distinte viste - 1) + supporti (max +2)</code>.
-              Quando <strong>Forza &gt;= Punteggio</strong>, la carta Red va negli scarti e non entra nella Catena!
+              <code>Difesa = forza della tua difesa migliore della stessa categoria + 1 per ogni supporto (SIEM...)</code>.
+              Se <strong>Difesa &gt;= Attacco</strong>, l&apos;attacco è fermato e non entra nella catena del Red.
+              Se la difesa non basta, il gioco ti chiede se vuoi aggiungere una carta <strong>Risposta</strong>.
             </p>
 
             <div style={{ padding: 16, margin: '14px 0', textAlign: 'center', background: 'var(--paper-aged)', border: '3px solid var(--ink-black)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
                 <div style={{ color: 'var(--stamp-red)' }}>
                   <IconSkull size={26} />
-                  <div style={{ fontWeight: 700, marginTop: 4, color: 'var(--ink-black)' }}>K4-02 Exploit VPN</div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--ink-sepia)' }}>Punteggio: 5 · Tracce: NET, AUTH</div>
+                  <div style={{ fontWeight: 700, marginTop: 4, color: 'var(--ink-black)' }}>Exploit della VPN</div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--ink-sepia)' }}>Attacco Rete · forza 5</div>
                 </div>
                 <div className="pixel-title" style={{ fontSize: '1.1rem', color: 'var(--ink-black)' }}>VS</div>
                 <div style={{ color: 'var(--stamp-blue)' }}>
                   <IconShield size={26} />
-                  <div style={{ fontWeight: 700, marginTop: 4, color: 'var(--ink-black)' }}>BP-03 MFA (rivelata)</div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--ink-sepia)' }}>Forza: 5 (pareggio = Blue vince)</div>
+                  <div style={{ fontWeight: 700, marginTop: 4, color: 'var(--ink-black)' }}>Firewall + SIEM</div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--ink-sepia)' }}>Difesa Rete · 4 + 1 = 5 (pareggio = vince la difesa)</div>
                 </div>
               </div>
 
@@ -310,7 +320,7 @@ export const TutorialMode: React.FC<TutorialModeProps> = ({ onExit }) => {
                     ATTACCO BLOCCATO
                   </span>
                   <div style={{ marginTop: 8, color: 'var(--stamp-green)', fontWeight: 700, fontSize: '0.82rem' }}>
-                    K4-02 finisce negli scarti e il Red scarta I-CRED. Sei pronto per una partita reale.
+                    L&apos;exploit è fermato e il Red scopre che hai un firewall. Sei pronto per una partita vera.
                   </div>
                 </div>
               )}
@@ -340,7 +350,7 @@ export const TutorialMode: React.FC<TutorialModeProps> = ({ onExit }) => {
       {showCodexModal && (
         <TacticalManual
           side="Blue"
-          highlightTraces={['AUTH', 'NET']}
+          highlightTraces={['RETE']}
           onClose={() => setShowCodexModal(false)}
         />
       )}

@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import manualeBlueRaw from '../../../manuale_blue.md?raw';
 import manualeRedRaw from '../../../manuale_red.md?raw';
-import { GameVista, PlayerSide, TraceId } from '../../engine/types';
+import { GameVista, PlayerSide } from '../../engine/types';
 import { IconBook, IconRadar } from './PixelIcons';
 
 interface TacticalManualProps {
   side: PlayerSide;
   vista?: GameVista | null;
-  highlightTraces?: TraceId[];
+  highlightTraces?: string[];
   onClose: () => void;
 }
 
@@ -200,7 +200,7 @@ export const TacticalManual: React.FC<TacticalManualProps> = ({
   }, [highlightTraces, sections]);
 
   const ownedInHand = new Set<string>(
-    isBlue ? (vista?.blue.mano ?? []) : (vista?.red.mano ?? [])
+    isBlue ? (vista?.blue.mano ?? []) : (vista?.red.disponibili ?? [])
   );
   const ownedInSlot = new Set<string>(
     isBlue ? (vista?.blue.slot.map((s) => s.id).filter((x): x is string => x !== null) ?? []) : []

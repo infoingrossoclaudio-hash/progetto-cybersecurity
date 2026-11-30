@@ -21,10 +21,15 @@ export const VictoryOverlay: React.FC<VictoryOverlayProps> = ({
   const replayText = JSON.stringify(replay);
 
   const handleCopy = () => {
-    navigator.clipboard?.writeText(replayText).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
+    navigator.clipboard
+      ?.writeText(replayText)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      })
+      .catch(() => {
+        /* appunti non disponibili: il replay resta visibile nella casella di testo */
+      });
   };
 
   return (

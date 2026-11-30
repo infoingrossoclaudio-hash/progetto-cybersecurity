@@ -1,4 +1,4 @@
-import type { ClueId, TraceId } from '../engine/types';
+import type { Categoria, TraceId } from '../engine/types';
 
 /** Etichette brevi e leggibili per ogni tipo di traccia (usate su carte, badge e modali). */
 export const TRACE_LABEL: Record<TraceId, string> = {
@@ -11,14 +11,6 @@ export const TRACE_LABEL: Record<TraceId, string> = {
   DATI: 'Cartelle',
   UMANO: 'Staff',
   SOCIAL: 'Social',
-};
-
-/** Etichette brevi e leggibili per ogni indizio raccolto dal Red. */
-export const CLUE_LABEL: Record<ClueId, string> = {
-  'I-PERS': 'Staff',
-  'I-FIS': 'Spazi',
-  'I-FORN': 'Fornitori',
-  'I-CRED': 'Password',
 };
 
 /** Nomi chiari delle 7 fasi d'attacco (al posto di K1..K7). */
@@ -72,25 +64,25 @@ export const TRACE_INFO: Record<TraceId, { nome: string; vedi: string }> = {
   },
 };
 
-/** Spiegazioni degli indizi raccolti dal Red. */
-export const CLUE_INFO: Record<ClueId, { nome: string; vedi: string }> = {
-  'I-PERS': {
-    nome: 'Conosce il personale',
-    vedi: "Il Red ha nomi, ruoli ed email dei dipendenti: può preparare phishing e telefonate mirate.",
-  },
-  'I-FIS': {
-    nome: 'Conosce gli spazi fisici',
-    vedi: 'Il Red conosce planimetria, turni e badge: può tentare intrusioni fisiche in reparto.',
-  },
-  'I-FORN': {
-    nome: 'Conosce i fornitori',
-    vedi: 'Il Red sa chi sono i fornitori e i sottodomini esterni: può attaccare la catena di fornitura.',
-  },
-  'I-CRED': {
-    nome: 'Ha credenziali valide',
-    vedi: 'Il Red possiede una password funzionante: può entrare come un utente legittimo. Si annulla con MFA o rotazione credenziali.',
-  },
+/** Le 6 categorie della v4: ogni attacco e ogni difesa ne ha una. */
+export const CAT_LABEL: Record<Categoria, string> = {
+  RETE: 'Rete',
+  WEB: 'Web',
+  ACCESSI: 'Accessi',
+  PERSONE: 'Persone',
+  PC: 'PC',
+  DATI: 'Dati',
 };
 
+export const CAT_INFO: Record<Categoria, string> = {
+  RETE: 'Attacchi che passano dalla rete: VPN, fornitori, server, canali nascosti. Difese: firewall, IDS, gestione fornitori.',
+  WEB: 'Attacchi al sito e al portale referti: plugin vulnerabili, SQL injection, web shell. Difese: WAF, analisi dei log web.',
+  ACCESSI: 'Attacchi con password rubate o deboli, privilegi da amministratore. Difese: MFA, minimo privilegio, callback.',
+  PERSONE: 'Inganni al personale e ai pazienti: phishing, telefonate, intrusioni fisiche, fake news. Difese: filtro email, formazione, prebunking.',
+  PC: 'Malware sui computer: allegati infetti, chiavette USB, backdoor, ransomware. Difese: EDR, blocco USB, isolamento.',
+  DATI: 'Accessi alle cartelle cliniche: lettura, furto, alterazione. Difese: DLP, cartella civetta.',
+};
+
+export const catTip = (c: Categoria) => `${CAT_LABEL[c]} — ${CAT_INFO[c]}`;
+
 export const traceTip = (t: TraceId) => `${TRACE_LABEL[t]} — ${TRACE_INFO[t].nome}: ${TRACE_INFO[t].vedi}`;
-export const clueTip = (c: ClueId) => `${CLUE_LABEL[c]} — ${CLUE_INFO[c].nome}: ${CLUE_INFO[c].vedi}`;

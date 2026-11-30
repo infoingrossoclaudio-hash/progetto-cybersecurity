@@ -46,7 +46,7 @@ describe('Terminale Kali simulato', () => {
     const tutti: TerminalEntry[] = [];
     for (const agent of THREAT_AGENTS) {
       for (let seed = 1; seed <= 6; seed++) {
-        let state = creaStato({ seed, threatAgent: agent, modalita: 'black' });
+        let state = creaStato({ seed, threatAgent: agent });
         let id = 1;
         let guard = 0;
         while (state.fase !== 'FINE_PARTITA' && guard < 1000) {

@@ -1,7 +1,56 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerSide } from '../../engine/types';
 import { TerminalEntry } from '../terminalCommands';
-import { AppWindow } from './AppScreens';
+import { Corpo, Finestra, finestraDi } from './AppScreens';
+import { DIcon, NOME_FINESTRA } from './DesktopIcons';
+
+type Win = Finestra | 'terminale';
+
+const PromptLine: React.FC<{ isRed: boolean; prompt: string; cwd: string }> = ({ isRed, prompt, cwd }) => (
+  <div className="kali-prompt-line">
+    <span className="kali-p-bracket">┌──(</span>
+    <span className={isRed ? 'kali-p-user-red' : 'kali-p-user-blue'}>{prompt}</span>
+    <span className="kali-p-bracket">)-[</span>
+    <span className="kali-p-path">{cwd}</span>
+    <span className="kali-p-bracket">]</span>
+  </div>
+);
+
+/** Cornice di una finestra del desktop simulato. */
+const WinFrame: React.FC<{
+  w: Win;
+  title: string;
+  toolbar?: React.ReactNode;
+  maximized: boolean;
+  onMin: () => void;
+  onMax: () => void;
+  onClose: (w: Win) => void;
+  children: React.ReactNode;
+}> = ({ w, title, toolbar, maximized, onMin, onMax, onClose, children }) => (
+  <div className={`dk-win dk-win-${w}`}>
+    <div className="dk-win-title">
+      <span className="dk-win-icon">
+        <DIcon name={w} size={12} />
+      </span>
+      <span className="dk-win-name">{title}</span>
+      <span className="dk-win-ctrl">
+        <button type="button" onClick={onMin} title="Riduci a icona" aria-label="Riduci a icona">
+          <DIcon name="min" size={10} />
+        </button>
+        <button type="button" onClick={onMax} title={maximized ? 'Ripristina' : 'Ingrandisci'} aria-label="Ingrandisci">
+          <DIcon name="max" size={10} />
+        </button>
+        {w !== 'terminale' && (
+          <button type="button" className="dk-close" onClick={() => onClose(w)} title="Chiudi" aria-label="Chiudi">
+            <DIcon name="chiudi" size={10} />
+          </button>
+        )}
+      </span>
+    </div>
+    {toolbar}
+    <div className="dk-win-body">{children}</div>
+  </div>
+);
 
 interface CyberTerminalProps {
   entries: TerminalEntry[];
@@ -109,14 +158,23 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
 
   const isRed = viewerSide === 'Red';
 
-  /* ---------------- Schermate delle app ---------------- */
+  /* ================================================================ */
+  /*  Desktop simulato: finestre delle app                              */
+  /* ================================================================ */
+
   // Una schermata compare quando il comando che l'ha prodotta ha finito di girare nel terminale.
   const screens = useMemo(
     () => ownEntries.filter((e) => e.schermo && e.id <= doneUpTo[viewerSide]),
     [ownEntries, doneUpTo, viewerSide]
   );
-  const [tab, setTab] = useState<'term' | 'scr'>('term');
-  const [screenIdx, setScreenIdx] = useState(0);
+
+  const [activeWin, setActiveWin] = useState<Win>('terminale');
+  // Finestre chiuse: si riaprono solo con una schermata più recente di questo id
+  const [chiusaFino, setChiusaFino] = useState<Partial<Record<Win, number>>>({});
+  const [tabChiuse, setTabChiuse] = useState<Set<number>>(new Set());
+  const [browserTab, setBrowserTab] = useState<number | null>(null);
+  const [storico, setStorico] = useState<Partial<Record<Finestra, number>>>({});
+  const [maximized, setMaximized] = useState(false);
   const [autoScr, setAutoScr] = useState<boolean>(() => {
     try {
       return localStorage.getItem('breach.kali.auto') !== 'off';
@@ -124,22 +182,63 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
       return true;
     }
   });
-  const lastScreenIdRef = useRef<number>(screens.length ? screens[screens.length - 1].id : 0);
 
+  const perFinestra = useMemo(() => {
+    const m = new Map<Finestra, TerminalEntry[]>();
+    for (const e of screens) {
+      const f = finestraDi(e.schermo!);
+      if (e.id <= (chiusaFino[f] ?? 0)) continue;
+      if (f === 'browser' && tabChiuse.has(e.id)) continue;
+      if (!m.has(f)) m.set(f, []);
+      m.get(f)!.push(e);
+    }
+    return m;
+  }, [screens, chiusaFino, tabChiuse]);
+
+  // Ordine nella barra: terminale, poi le finestre nell'ordine in cui si sono aperte
+  const finestreAperte = useMemo(() => {
+    const list = [...perFinestra.entries()].sort((a, b) => a[1][0].id - b[1][0].id).map(([f]) => f);
+    return ['terminale' as Win, ...list];
+  }, [perFinestra]);
+
+  const lastScreenIdRef = useRef<number>(screens.length ? screens[screens.length - 1].id : 0);
   useEffect(() => {
     if (!screens.length) return;
     const latest = screens[screens.length - 1];
     if (latest.id !== lastScreenIdRef.current) {
       lastScreenIdRef.current = latest.id;
-      setScreenIdx(screens.length - 1);
-      if (autoScr) setTab('scr');
+      const f = finestraDi(latest.schermo!);
+      if (f === 'browser') setBrowserTab(latest.id);
+      setStorico((h) => ({ ...h, [f]: undefined }));
+      if (autoScr || f === 'riscatto') setActiveWin(f);
     }
   }, [screens, autoScr]);
 
-  // Nuovo comando in esecuzione: si torna a vedere il terminale
+  // Nuovo comando in esecuzione: il terminale torna in primo piano
   useEffect(() => {
-    if (activeTypingEntry) setTab('term');
+    if (activeTypingEntry) setActiveWin('terminale');
   }, [activeTypingEntry?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Se la finestra attiva sparisce, si torna al terminale
+  useEffect(() => {
+    if (!finestreAperte.includes(activeWin)) setActiveWin('terminale');
+  }, [finestreAperte, activeWin]);
+
+  // Tornando al terminale si riparte dal fondo
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (activeWin === 'terminale' && el) el.scrollTop = el.scrollHeight;
+  }, [activeWin]);
+
+  // Esc chiude la modalità a schermo intero
+  useEffect(() => {
+    if (!maximized) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMaximized(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [maximized]);
 
   const toggleAuto = () => {
     setAutoScr((v) => {
@@ -152,13 +251,30 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     });
   };
 
-  const currentScreen = screens[Math.min(screenIdx, screens.length - 1)] ?? null;
+  const chiudiFinestra = (w: Win) => {
+    if (w === 'terminale') return;
+    const ultimo = perFinestra.get(w)?.slice(-1)[0]?.id ?? 0;
+    setChiusaFino((c) => ({ ...c, [w]: ultimo }));
+    setActiveWin('terminale');
+  };
 
-  // Tornando al terminale si riparte dal fondo
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (tab === 'term' && el) el.scrollTop = el.scrollHeight;
-  }, [tab]);
+  const apriSchermata = (entryId: number) => {
+    const e = screens.find((x) => x.id === entryId);
+    if (!e) return;
+    const f = finestraDi(e.schermo!);
+    setChiusaFino((c) => ({ ...c, [f]: Math.min(c[f] ?? 0, entryId - 1) }));
+    setTabChiuse((t) => {
+      const n = new Set(t);
+      n.delete(entryId);
+      return n;
+    });
+    if (f === 'browser') setBrowserTab(entryId);
+    else {
+      const lista = screens.filter((x) => finestraDi(x.schermo!) === f);
+      setStorico((h) => ({ ...h, [f]: lista.findIndex((x) => x.id === entryId) }));
+    }
+    setActiveWin(f);
+  };
 
   const stillRunning = !!activeTypingEntry;
 
@@ -173,226 +289,332 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     setClearedBeforeId((prev) => ({ ...prev, [viewerSide]: latestId }));
   };
 
-  return (
-    <aside className={`kali-terminal ${isRed ? 'kali-border-red' : 'kali-border-blue'}`}>
-      {/* Kali Window Title Bar (Colored Red/Blue border only, pure Kali inside) */}
-      <div className={`kali-titlebar ${isRed ? 'kali-titlebar-red' : 'kali-titlebar-blue'}`}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-          <span className={`kali-led ${isRed ? 'kali-led-red' : 'kali-led-blue'}`} />
-          <span className="kali-title-text">
-            {isRed ? 'root@kali-red: ~' : 'soc@kali-blue: /srv/santavenera'}
-          </span>
-        </div>
+  /* ---------------- Orologio simulato ---------------- */
+  const round = ownEntries.length ? ownEntries[ownEntries.length - 1].round : 1;
+  const [minuti, setMinuti] = useState(() => new Date().getMinutes());
+  useEffect(() => {
+    const t = window.setInterval(() => setMinuti(new Date().getMinutes()), 20000);
+    return () => window.clearInterval(t);
+  }, []);
+  const dataSim = new Date(2026, 10, 29 + round);
+  const giorno = dataSim.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
+  const ora = `${String(8 + round).padStart(2, '0')}:${String(minuti).padStart(2, '0')}`;
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-          <span
-            className={`kali-mode-btn ${isRed ? 'active-red' : 'active-blue'}`}
-            style={{ cursor: 'default' }}
-          >
-            {isRed ? 'RED OPS' : 'BLUE SOC'}
+  const host = isRed ? 'kali-red' : 'soc-blue';
+  const prompt = isRed ? 'root㉿kali-red' : 'soc㉿soc-blue';
+  const cwd = isRed ? '~' : '/srv/santavenera';
+
+  /* ---------------- Terminale ---------------- */
+  const terminale = (
+    <div ref={scrollRef} className="kali-body">
+      <div className="kali-banner">
+        {isRed ? (
+          <>
+            <div>Linux kali-red 6.11.2-amd64 #1 SMP x86_64 GNU/Linux</div>
+            <div>Ultimo accesso: {giorno} {ora} da tty1 · bersaglio: santavenera.lab</div>
+          </>
+        ) : (
+          <>
+            <div>Linux soc-blue 6.11.2-amd64 #1 SMP x86_64 GNU/Linux</div>
+            <div>Ultimo accesso: {giorno} {ora} da 10.10.1.5 · SOC Clinica Santa Venera</div>
+          </>
+        )}
+      </div>
+
+      {ownEntries.length === 0 ? (
+        <div className="kali-entry">
+          <PromptLine isRed={isRed} prompt={prompt} cwd={cwd} />
+          <div className="kali-cmd-line">
+            <span className="kali-p-bracket">└─{isRed ? '#' : '$'} </span>
+            <span className="kali-cursor">█</span>
+          </div>
+          <div className="kali-out kali-tone-dim" style={{ marginTop: 8 }}>
+            {isRed
+              ? '# Gioca una carta o uno strumento di ricognizione per eseguire il comando...'
+              : '# Schiera o gioca una carta difensiva per eseguire il comando...'}
+          </div>
+        </div>
+      ) : (
+        ownEntries.map((entry) => {
+          // Le voci ancora in coda dietro a quella in esecuzione non si vedono
+          if (typingEntryId !== null && entry.id > typingEntryId) return null;
+          const isTyping = entry.id === typingEntryId;
+          const visibleCmd = isTyping ? entry.command.slice(0, typedChars) : entry.command;
+          const visibleOut = isTyping ? entry.output.slice(0, shownLines) : entry.output;
+          const stillTypingCmd = isTyping && typedChars < entry.command.length;
+
+          return (
+            <div key={entry.id} className="kali-entry">
+              <div className="kali-meta-stamp">
+                <span>── R{entry.round}</span>
+                {entry.cardId && <span>[{entry.cardId}]</span>}
+              </div>
+              <PromptLine isRed={isRed} prompt={prompt} cwd={cwd} />
+              <div className="kali-cmd-line">
+                <span className="kali-p-bracket">└─{isRed ? '#' : '$'} </span>
+                <span className="kali-cmd-text">{visibleCmd}</span>
+                {stillTypingCmd && <span className="kali-cursor">█</span>}
+              </div>
+              {visibleOut.length > 0 && (
+                <div className="kali-out-block">
+                  {visibleOut.map((line, i) => (
+                    <React.Fragment key={i}>
+                      <div className={`kali-out kali-tone-${line.tone ?? 'plain'}`}>{line.text}</div>
+                      {noteOn && line.nota && <div className="kali-nota">{line.nota}</div>}
+                    </React.Fragment>
+                  ))}
+                </div>
+              )}
+              {entry.schermo && entry.id <= doneUpTo[viewerSide] && (
+                <button type="button" className="kali-open-screen" onClick={() => apriSchermata(entry.id)}>
+                  [ apri: {NOME_FINESTRA[finestraDi(entry.schermo)]} — {entry.schermo.titolo} ]
+                </button>
+              )}
+              {noteOn && entry.spiega && (!isTyping || shownLines >= entry.output.length) && (
+                <div className={`kali-spiega ${isRed ? 'kali-spiega-red' : 'kali-spiega-blue'}`}>
+                  <span className="kali-spiega-tag">
+                    {isRed
+                      ? 'COSA STA SUCCEDENDO'
+                      : entry.cardId?.startsWith('K')
+                        ? 'COME LEGGERE QUESTI LOG'
+                        : 'COSA FA QUESTA DIFESA'}
+                  </span>
+                  {entry.spiega}
+                </div>
+              )}
+            </div>
+          );
+        })
+      )}
+
+      {ownEntries.length > 0 && !activeTypingEntry && (
+        <div className="kali-entry" style={{ marginTop: 6 }}>
+          <PromptLine isRed={isRed} prompt={prompt} cwd={cwd} />
+          <div className="kali-cmd-line">
+            <span className="kali-p-bracket">└─{isRed ? '#' : '$'} </span>
+            <span className="kali-cursor">█</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const notaSchermo = (e: TerminalEntry | undefined) =>
+    noteOn && e?.schermo?.nota ? <div className="scr-nota">{e.schermo.nota}</div> : null;
+
+  /* ---------------- Contenuto della finestra attiva ---------------- */
+  let contenuto: React.ReactNode = null;
+  if (activeWin === 'terminale') {
+    contenuto = (
+      <WinFrame
+        maximized={maximized}
+        onMin={() => setActiveWin('terminale')}
+        onMax={() => setMaximized((m) => !m)}
+        onClose={chiudiFinestra}
+        w="terminale"
+        title={`${isRed ? 'root' : 'soc'}@${host}: ${cwd}`}
+        toolbar={
+          <div className="dk-menubar">
+            <span>File</span>
+            <span>Modifica</span>
+            <span>Visualizza</span>
+            <span>Terminale</span>
+            <span className="dk-menubar-right">
+              {stillRunning && (
+                <button type="button" onClick={skipAnimation} title="Mostra subito tutto l'output">
+                  Salta animazione
+                </button>
+              )}
+              <button type="button" onClick={handleClear} title="Pulisci lo schermo (clear)">
+                clear
+              </button>
+            </span>
+          </div>
+        }
+      >
+        {terminale}
+      </WinFrame>
+    );
+  } else if (activeWin === 'browser') {
+    const tabs = (perFinestra.get('browser') ?? []).slice(-6);
+    const attiva = tabs.find((t) => t.id === browserTab) ?? tabs[tabs.length - 1];
+    const url = attiva?.schermo?.url ?? '';
+    const insicuro = url.startsWith('http://');
+    contenuto = (
+      <WinFrame
+        maximized={maximized}
+        onMin={() => setActiveWin('terminale')}
+        onMax={() => setMaximized((m) => !m)}
+        onClose={chiudiFinestra}
+        w="browser"
+        title={`${attiva?.schermo?.titolo.replace(/^Browser — /, '') ?? 'Nuova scheda'} — Browser`}
+        toolbar={
+          <>
+            <div className="br-tabs">
+              {tabs.map((t) => (
+                <div key={t.id} className={`br-tab ${t.id === attiva?.id ? 'br-tab-on' : ''}`} onClick={() => setBrowserTab(t.id)}>
+                  <span className="br-fav" />
+                  <span className="br-tab-title">{t.schermo!.titolo.replace(/^Browser — /, '')}</span>
+                  <button
+                    type="button"
+                    className="br-tab-x"
+                    aria-label="Chiudi scheda"
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      setTabChiuse((s2) => new Set(s2).add(t.id));
+                    }}
+                  >
+                    <DIcon name="chiudi" size={8} />
+                  </button>
+                </div>
+              ))}
+              <span className="br-newtab">+</span>
+            </div>
+            <div className="br-nav">
+              <span className="br-btn">‹</span>
+              <span className="br-btn">›</span>
+              <span className="br-btn">↻</span>
+              <div className={`br-url ${insicuro ? 'br-url-warn' : ''}`}>
+                {insicuro ? <span className="br-notsafe">Non sicuro</span> : <span className="scr-lock" aria-hidden="true" />}
+                <span className={url.includes('santavenera-') ? 'scr-red' : ''}>{url}</span>
+              </div>
+            </div>
+            <div className="br-bookmarks">
+              <span>Strumenti</span>
+              <span>Documentazione</span>
+              <span>Note di lavoro</span>
+            </div>
+          </>
+        }
+      >
+        <div className="scr-window scr-window-flat">{attiva?.schermo && <Corpo s={attiva.schermo} note={noteOn} />}</div>
+        {notaSchermo(attiva)}
+      </WinFrame>
+    );
+  } else {
+    const lista = perFinestra.get(activeWin) ?? [];
+    const idx = Math.min(storico[activeWin] ?? lista.length - 1, lista.length - 1);
+    const e = lista[Math.max(0, idx)];
+    if (activeWin === 'riscatto' && e?.schermo) {
+      contenuto = (
+        <div className="dk-takeover">
+          <Corpo s={e.schermo} note={noteOn} />
+          {notaSchermo(e)}
+          <button type="button" className="dk-takeover-x" onClick={() => chiudiFinestra('riscatto')}>
+            Chiudi avviso
+          </button>
+        </div>
+      );
+    } else if (e?.schermo) {
+      contenuto = (
+        <WinFrame
+        maximized={maximized}
+        onMin={() => setActiveWin('terminale')}
+        onMax={() => setMaximized((m) => !m)}
+        onClose={chiudiFinestra}
+          w={activeWin}
+          title={e.schermo.titolo}
+          toolbar={
+            lista.length > 1 ? (
+              <div className="dk-menubar">
+                <button type="button" disabled={idx <= 0} onClick={() => setStorico((h) => ({ ...h, [activeWin]: Math.max(0, idx - 1) }))}>
+                  ‹ Precedente
+                </button>
+                <span className="dk-menubar-mid">
+                  {idx + 1} di {lista.length}
+                </span>
+                <button
+                  type="button"
+                  disabled={idx >= lista.length - 1}
+                  onClick={() => setStorico((h) => ({ ...h, [activeWin]: Math.min(lista.length - 1, idx + 1) }))}
+                >
+                  Successiva ›
+                </button>
+              </div>
+            ) : undefined
+          }
+        >
+          <div className="scr-window scr-window-flat">
+            <Corpo s={e.schermo} note={noteOn} />
+          </div>
+          {notaSchermo(e)}
+        </WinFrame>
+      );
+    }
+  }
+
+  return (
+    <>
+      {maximized && <div className="dk-backdrop" onClick={() => setMaximized(false)} />}
+      <aside className={`kali-terminal dk ${isRed ? 'kali-border-red dk-red' : 'kali-border-blue dk-blue'} ${maximized ? 'dk-max' : ''}`}>
+        {/* Barra superiore del desktop */}
+        <div className="dk-panel">
+          <span className="dk-menu" title="Applicazioni">
+            <DIcon name="menu" size={13} />
           </span>
+          <span className="dk-ws" aria-hidden="true">
+            <i className="on">1</i>
+            <i>2</i>
+            <i>3</i>
+            <i>4</i>
+          </span>
+          <span className={`dk-role ${isRed ? 'dk-role-red' : 'dk-role-blue'}`}>{isRed ? 'RED OPS' : 'BLUE SOC'}</span>
+          <span className="dk-spacer" />
           <button
             type="button"
-            className={`kali-mode-btn ${noteOn ? (isRed ? 'active-red' : 'active-blue') : ''}`}
+            className={`dk-pill ${noteOn ? 'on' : ''}`}
             onClick={toggleNote}
-            title={noteOn ? 'Nascondi le spiegazioni' : 'Mostra le spiegazioni riga per riga'}
+            title={noteOn ? 'Nascondi le spiegazioni' : 'Mostra le spiegazioni'}
             aria-pressed={noteOn}
           >
             NOTE
           </button>
-          {stillRunning && (
-            <button type="button" className="kali-mode-btn" onClick={skipAnimation} title="Mostra subito tutto l'output">
-              SKIP
-            </button>
-          )}
           <button
             type="button"
-            className="kali-mode-btn"
-            onClick={handleClear}
-            title="Pulisci schermo terminale"
+            className={`dk-pill ${autoScr ? 'on' : ''}`}
+            onClick={toggleAuto}
+            title="Porta in primo piano le app quando si aprono"
+            aria-pressed={autoScr}
           >
-            CLR
+            AUTO
+          </button>
+          <span className="dk-sys" aria-hidden="true">
+            <DIcon name="rete-stato" size={12} />
+            <DIcon name="volume" size={12} />
+          </span>
+          <span className="dk-clock" title={`Round ${round}`}>
+            {giorno} {ora}
+          </span>
+          <button type="button" className="dk-maxbtn" onClick={() => setMaximized((m) => !m)} title={maximized ? 'Riduci (Esc)' : 'Schermo intero'}>
+            <DIcon name="max" size={12} />
           </button>
         </div>
-      </div>
 
-      {/* Schede della postazione: terminale e schermate delle app */}
-      <div className="ws-tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'term'}
-          className={`ws-tab ${tab === 'term' ? `ws-tab-on ws-tab-${isRed ? 'red' : 'blue'}` : ''}`}
-          onClick={() => setTab('term')}
-        >
-          TERMINALE{stillRunning && tab !== 'term' ? ' ·' : ''}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'scr'}
-          className={`ws-tab ${tab === 'scr' ? `ws-tab-on ws-tab-${isRed ? 'red' : 'blue'}` : ''}`}
-          onClick={() => setTab('scr')}
-          disabled={!screens.length}
-        >
-          SCHERMO{screens.length ? ` (${screens.length})` : ''}
-        </button>
-        <button
-          type="button"
-          className={`ws-auto ${autoScr ? 'on' : ''}`}
-          onClick={toggleAuto}
-          title="Apri automaticamente le schermate delle app"
-          aria-pressed={autoScr}
-        >
-          AUTO
-        </button>
-      </div>
+        {/* Area di lavoro */}
+        <div className="dk-area">{contenuto}</div>
 
-      {tab === 'scr' && currentScreen?.schermo && (
-        <div className="ws-screen">
-          <div className="ws-screen-nav">
-            <button type="button" onClick={() => setScreenIdx((i) => Math.max(0, i - 1))} disabled={screenIdx <= 0} aria-label="Schermata precedente">
-              ‹
-            </button>
-            <span>
-              R{currentScreen.round} {currentScreen.cardId ? `[${currentScreen.cardId}]` : ''} · {Math.min(screenIdx, screens.length - 1) + 1}/{screens.length}
-            </span>
-            <button
-              type="button"
-              onClick={() => setScreenIdx((i) => Math.min(screens.length - 1, i + 1))}
-              disabled={screenIdx >= screens.length - 1}
-              aria-label="Schermata successiva"
-            >
-              ›
-            </button>
-          </div>
-          <AppWindow schermo={currentScreen.schermo} note={noteOn} />
-        </div>
-      )}
-
-      {/* Authentic Kali Linux Zsh Body */}
-      <div ref={scrollRef} className="kali-body" style={tab === 'scr' && currentScreen ? { display: 'none' } : undefined}>
-        <div className="kali-banner">
-          {isRed ? (
-            <>
-              <div>Kali GNU/Linux Rolling [red-ops // tty1]</div>
-              <div>Target: santavenera.lab · Session: RED TEAM</div>
-            </>
-          ) : (
-            <>
-              <div>Kali GNU/Linux Rolling [santavenera-soc // tty2]</div>
-              <div>Host: soc.santavenera.lab · Session: BLUE TEAM</div>
-            </>
-          )}
-        </div>
-
-        {ownEntries.length === 0 ? (
-          <div className="kali-entry">
-            <div className="kali-prompt-line">
-              <span className="kali-p-bracket">┌──(</span>
-              <span className={isRed ? 'kali-p-user-red' : 'kali-p-user-blue'}>
-                {isRed ? 'root㉿kali-red' : 'soc㉿kali-blue'}
-              </span>
-              <span className="kali-p-bracket">)-[</span>
-              <span className="kali-p-path">{isRed ? '~' : '/srv/santavenera'}</span>
-              <span className="kali-p-bracket">]</span>
-            </div>
-            <div className="kali-cmd-line">
-              <span className="kali-p-bracket">└─{isRed ? '#' : '$'} </span>
-              <span className="kali-cursor">█</span>
-            </div>
-            <div className="kali-out kali-tone-dim" style={{ marginTop: 8 }}>
-              {isRed
-                ? '# Gioca una carta o strumento K1 per eseguire il comando...'
-                : '# Schiera o gioca una carta difensiva per eseguire il comando...'}
-            </div>
-          </div>
-        ) : (
-          ownEntries.map((entry) => {
-            // Le voci ancora in coda dietro a quella in esecuzione non si vedono
-            if (typingEntryId !== null && entry.id > typingEntryId) return null;
-            const isTyping = entry.id === typingEntryId;
-            const visibleCmd = isTyping ? entry.command.slice(0, typedChars) : entry.command;
-            const visibleOut = isTyping ? entry.output.slice(0, shownLines) : entry.output;
-            const stillTypingCmd = isTyping && typedChars < entry.command.length;
-
+        {/* Barra delle applicazioni */}
+        <div className="dk-taskbar" role="tablist">
+          {finestreAperte.map((w) => {
+            const n = w === 'terminale' ? 0 : perFinestra.get(w as Finestra)?.length ?? 0;
             return (
-              <div key={entry.id} className="kali-entry">
-                <div className="kali-meta-stamp">
-                  <span>── R{entry.round}</span>
-                  {entry.cardId && <span>[{entry.cardId}]</span>}
-                </div>
-                <div className="kali-prompt-line">
-                  <span className="kali-p-bracket">┌──(</span>
-                  <span className={isRed ? 'kali-p-user-red' : 'kali-p-user-blue'}>
-                    {isRed ? 'root㉿kali-red' : 'soc㉿kali-blue'}
-                  </span>
-                  <span className="kali-p-bracket">)-[</span>
-                  <span className="kali-p-path">{isRed ? '~' : '/srv/santavenera'}</span>
-                  <span className="kali-p-bracket">]</span>
-                </div>
-                <div className="kali-cmd-line">
-                  <span className="kali-p-bracket">└─{isRed ? '#' : '$'} </span>
-                  <span className="kali-cmd-text">{visibleCmd}</span>
-                  {stillTypingCmd && <span className="kali-cursor">█</span>}
-                </div>
-                {visibleOut.length > 0 && (
-                  <div className="kali-out-block">
-                    {visibleOut.map((line, i) => (
-                      <React.Fragment key={i}>
-                        <div className={`kali-out kali-tone-${line.tone ?? 'plain'}`}>{line.text}</div>
-                        {noteOn && line.nota && <div className="kali-nota">{line.nota}</div>}
-                      </React.Fragment>
-                    ))}
-                  </div>
-                )}
-                {entry.schermo && entry.id <= doneUpTo[viewerSide] && (
-                  <button
-                    type="button"
-                    className="kali-open-screen"
-                    onClick={() => {
-                      const i = screens.findIndex((x) => x.id === entry.id);
-                      if (i >= 0) setScreenIdx(i);
-                      setTab('scr');
-                    }}
-                  >
-                    [ apri schermata: {entry.schermo.titolo} ]
-                  </button>
-                )}
-                {noteOn && entry.spiega && (!isTyping || shownLines >= entry.output.length) && (
-                  <div className={`kali-spiega ${isRed ? 'kali-spiega-red' : 'kali-spiega-blue'}`}>
-                    <span className="kali-spiega-tag">{isRed
-                        ? 'COSA STA SUCCEDENDO'
-                        : entry.cardId?.startsWith('K')
-                          ? 'COME LEGGERE QUESTI LOG'
-                          : 'COSA FA QUESTA DIFESA'}</span>
-                    {entry.spiega}
-                  </div>
-                )}
-              </div>
+              <button
+                key={w}
+                type="button"
+                role="tab"
+                aria-selected={activeWin === w}
+                className={`dk-task ${activeWin === w ? 'on' : ''} ${w === 'terminale' && stillRunning && activeWin !== w ? 'busy' : ''}`}
+                onClick={() => setActiveWin(w)}
+                title={NOME_FINESTRA[w]}
+              >
+                <DIcon name={w} size={13} />
+                <span className="dk-task-name">{NOME_FINESTRA[w]}</span>
+                {n > 1 && <span className="dk-task-n">{n}</span>}
+              </button>
             );
-          })
-        )}
-
-        {/* Active waiting prompt at bottom when finished typing */}
-        {ownEntries.length > 0 && !activeTypingEntry && (
-            <div className="kali-entry" style={{ marginTop: 6 }}>
-              <div className="kali-prompt-line">
-                <span className="kali-p-bracket">┌──(</span>
-                <span className={isRed ? 'kali-p-user-red' : 'kali-p-user-blue'}>
-                  {isRed ? 'root㉿kali-red' : 'soc㉿kali-blue'}
-                </span>
-                <span className="kali-p-bracket">)-[</span>
-                <span className="kali-p-path">{isRed ? '~' : '/srv/santavenera'}</span>
-                <span className="kali-p-bracket">]</span>
-              </div>
-              <div className="kali-cmd-line">
-                <span className="kali-p-bracket">└─{isRed ? '#' : '$'} </span>
-                <span className="kali-cursor">█</span>
-              </div>
-            </div>
-          )}
-      </div>
-    </aside>
+          })}
+        </div>
+      </aside>
+    </>
   );
 };

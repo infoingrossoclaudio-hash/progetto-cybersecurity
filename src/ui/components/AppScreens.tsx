@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { Schermo, Segnale, Sev } from '../kali/schermi';
 
 /**
@@ -26,7 +26,7 @@ const SEV_CLASS: Record<Sev, string> = {
   Info: 'scr-sev-info',
 };
 
-function Corpo({ s, note }: { s: Schermo; note: boolean }): React.ReactElement {
+export function Corpo({ s, note }: { s: Schermo; note: boolean }): React.ReactElement {
   switch (s.app) {
     case 'ricerca':
       return (
@@ -174,31 +174,7 @@ function Corpo({ s, note }: { s: Schermo; note: boolean }): React.ReactElement {
       );
 
     case 'mail':
-      return (
-        <div className="scr-mail">
-          <div className="scr-muted scr-pad-x">{s.cartella}</div>
-          {s.banner && <div className="scr-mail-banner">{s.banner}</div>}
-          <div className="scr-mail-head">
-            <div className="scr-mail-subj">{s.oggetto}</div>
-            <div>
-              <span className="scr-muted">Da: </span>
-              <span className={note ? 'scr-red' : ''}>{s.da}</span>
-            </div>
-            <div>
-              <span className="scr-muted">A: </span>
-              {s.a}
-            </div>
-          </div>
-          <div className="scr-mail-body">
-            {s.corpo.map((c, i) => (
-              <p key={i}>{c}</p>
-            ))}
-            {s.link && <span className="scr-mail-btn">{s.link}</span>}
-            {s.allegato && <div className="scr-attach">{s.allegato}</div>}
-          </div>
-          <Segnali segnali={s.segnali} note={note} />
-        </div>
-      );
+      return <Posta s={s} note={note} />;
 
     case 'login':
       return (
@@ -366,7 +342,14 @@ function Corpo({ s, note }: { s: Schermo; note: boolean }): React.ReactElement {
 
     case 'siem':
       return (
-        <div className="scr-pad">
+        <div className="scr-pad scr-dark">
+          <div className="scr-histo" aria-hidden="true">
+            {Array.from({ length: 24 }, (_, i) => {
+              const h = i >= 19 ? 55 + ((i * 37) % 45) : 8 + ((i * 53) % 22);
+              return <div key={i} style={{ height: `${h}%` }} className={i >= 19 ? 'hot' : ''} />;
+            })}
+          </div>
+          <div className="scr-muted">Eventi nelle ultime 24 ore — picco adesso</div>
           <div className="scr-kpis">
             <div className="scr-kpi scr-kpi-crit">
               <b>{s.contatori.critici}</b>critici
@@ -406,7 +389,7 @@ function Corpo({ s, note }: { s: Schermo; note: boolean }): React.ReactElement {
 
     case 'edr':
       return (
-        <div className="scr-pad">
+        <div className="scr-pad scr-dark">
           <div className="scr-muted">Albero dei processi — {s.host}</div>
           <div className="scr-tree">
             {s.albero.map((n, i) => (
@@ -448,31 +431,7 @@ function Corpo({ s, note }: { s: Schermo; note: boolean }): React.ReactElement {
       );
 
     case 'pacchetti':
-      return (
-        <div className="scr-pad">
-          <div className="scr-filter">{s.filtro}</div>
-          <table className="scr-table scr-table-dense">
-            <thead>
-              <tr>
-                <th>N.</th>
-                <th>Origine</th>
-                <th>Proto</th>
-                <th>Info</th>
-              </tr>
-            </thead>
-            <tbody>
-              {s.righe.map((r, i) => (
-                <tr key={i} className={r.evid ? 'scr-evid' : ''}>
-                  <td className="scr-mono">{r.n}</td>
-                  <td className="scr-mono">{r.src}</td>
-                  <td>{r.proto}</td>
-                  <td className="scr-mono">{r.info}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      );
+      return <Pacchetti s={s} />;
 
     case 'cctv':
       return (
@@ -488,6 +447,179 @@ function Corpo({ s, note }: { s: Schermo; note: boolean }): React.ReactElement {
         </div>
       );
   }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Analizzatore di rete: lista pacchetti, dettaglio e dump esadecimale */
+/* ------------------------------------------------------------------ */
+
+type PacchettiS = Extract<Schermo, { app: 'pacchetti' }>;
+
+function protoClass(proto: string, info: string): string {
+  if (info.includes('RST')) return 'pk-rst';
+  if (proto.startsWith('DNS')) return 'pk-dns';
+  if (proto.startsWith('TLS')) return 'pk-tls';
+  if (info.includes('SYN, ACK')) return 'pk-synack';
+  if (info.includes('SYN')) return 'pk-syn';
+  return 'pk-tcp';
+}
+
+function hexDump(text: string): string[] {
+  const bytes = Array.from(new TextEncoder().encode(text)).slice(0, 64);
+  const header = [0x45, 0x00, 0x00, 0x3c, 0x1c, 0x46, 0x40, 0x00, 0x40, 0x06];
+  const all = [...header, ...bytes];
+  const rows: string[] = [];
+  for (let i = 0; i < all.length; i += 16) {
+    const chunk = all.slice(i, i + 16);
+    const hx = chunk.map((b) => b.toString(16).padStart(2, '0')).join(' ');
+    const asc = chunk.map((b) => (b >= 32 && b < 127 ? String.fromCharCode(b) : '.')).join('');
+    rows.push(`${i.toString(16).padStart(4, '0')}  ${hx.padEnd(47)}  ${asc}`);
+  }
+  return rows;
+}
+
+const Pacchetti: React.FC<{ s: PacchettiS }> = ({ s }) => {
+  const first = Math.max(0, s.righe.findIndex((r) => r.evid));
+  const [sel, setSel] = useState(first);
+  const r = s.righe[Math.min(sel, s.righe.length - 1)];
+  const porte = r?.info.match(/(\d+)\s*→\s*(\d+)/);
+  const flags = r?.info.match(/\[([A-Z, ]+)\]/)?.[1];
+  return (
+    <div className="pk">
+      <div className="pk-filter">
+        <span className="pk-filter-lbl">Filtro:</span> {s.filtro}
+      </div>
+      <div className="pk-list">
+        <table className="pk-table">
+          <thead>
+            <tr>
+              <th>N.</th>
+              <th>Tempo</th>
+              <th>Origine</th>
+              <th>Destinazione</th>
+              <th>Proto</th>
+              <th>Info</th>
+            </tr>
+          </thead>
+          <tbody>
+            {s.righe.map((x, i) => (
+              <tr key={i} className={`${protoClass(x.proto, x.info)} ${i === sel ? 'pk-sel' : ''}`} onClick={() => setSel(i)}>
+                <td>{x.n}</td>
+                <td>{x.t}</td>
+                <td>{x.src}</td>
+                <td>{x.dst}</td>
+                <td>{x.proto}</td>
+                <td>{x.info}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {r && (
+        <div className="pk-detail">
+          <div>▸ Frame {r.n}: {60 + r.info.length} byte sul cavo</div>
+          <div>▸ Ethernet II, Src: 00:1a:2b:{(r.n % 99).toString(16).padStart(2, '0')}:4c:5d, Dst: 00:50:56:c0:00:08</div>
+          <div>▸ Internet Protocol Version 4, Src: {r.src}, Dst: {r.dst}</div>
+          {r.proto.startsWith('DNS') ? (
+            <div className="pk-open">▾ Domain Name System (query): {r.info.replace('Standard query ', '')}</div>
+          ) : r.proto.startsWith('TLS') ? (
+            <div className="pk-open">▾ Transport Layer Security: {r.info}</div>
+          ) : (
+            <div className="pk-open">
+              ▾ Transmission Control Protocol, Src Port: {porte?.[1] ?? '—'}, Dst Port: {porte?.[2] ?? '—'}
+              {flags && <div className="pk-flags">Flags: {flags}</div>}
+            </div>
+          )}
+        </div>
+      )}
+      {r && <pre className="pk-hex">{hexDump(`${r.src}>${r.dst} ${r.info}`).join('\n')}</pre>}
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/*  Client di posta: cartelle, elenco messaggi, lettura                 */
+/* ------------------------------------------------------------------ */
+
+type MailS = Extract<Schermo, { app: 'mail' }>;
+
+const Posta: React.FC<{ s: MailS; note: boolean }> = ({ s, note }) => {
+  const altri = [
+    { da: 'Direzione Sanitaria', ogg: 'Riunione di reparto giovedì', ora: '08:12' },
+    { da: 'Servizio Mensa', ogg: 'Menù della settimana', ora: 'ieri' },
+  ];
+  const nomeMitt = s.da.split('<')[0].trim();
+  return (
+    <div className="ml">
+      <div className="ml-folders">
+        <div className="ml-folder ml-on">
+          Posta in arrivo <b>3</b>
+        </div>
+        <div className="ml-folder">Inviata</div>
+        <div className="ml-folder">Bozze</div>
+        <div className="ml-folder">Spam</div>
+        <div className="ml-folder">Cestino</div>
+      </div>
+      <div className="ml-main">
+        <div className="ml-list">
+          <div className="ml-item ml-item-on">
+            <span className="ml-unread" />
+            <span className="ml-from">{nomeMitt}</span>
+            <span className="ml-subj">{s.oggetto}</span>
+            <span className="ml-time">adesso</span>
+          </div>
+          {altri.map((a, i) => (
+            <div key={i} className="ml-item">
+              <span className="ml-from">{a.da}</span>
+              <span className="ml-subj">{a.ogg}</span>
+              <span className="ml-time">{a.ora}</span>
+            </div>
+          ))}
+        </div>
+        <div className="scr-mail">
+          {s.banner && <div className="scr-mail-banner">{s.banner}</div>}
+          <div className="scr-mail-head">
+            <div className="scr-mail-subj">{s.oggetto}</div>
+            <div>
+              <span className="scr-muted">Da: </span>
+              <span className={note ? 'scr-red' : ''}>{s.da}</span>
+            </div>
+            <div>
+              <span className="scr-muted">A: </span>
+              {s.a}
+            </div>
+          </div>
+          <div className="scr-mail-body">
+            {s.corpo.map((c, i) => (
+              <p key={i}>{c}</p>
+            ))}
+            {s.link && (
+              <span className="scr-mail-btn" title="https://login.santavenera-portal.org/turni">
+                {s.link}
+              </span>
+            )}
+            {s.link && <div className="ml-hover">https://login.santavenera-portal.org/turni</div>}
+            {s.allegato && <div className="scr-attach">{s.allegato}</div>}
+          </div>
+          <Segnali segnali={s.segnali} note={note} />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/** Finestra del desktop in cui si apre una schermata. */
+export type Finestra = 'browser' | 'posta' | 'rete' | 'telefono' | 'documenti' | 'edr' | 'cctv' | 'riscatto';
+
+export function finestraDi(s: Schermo): Finestra {
+  if (s.app === 'riscatto') return 'riscatto';
+  if (s.app === 'mail' || s.app === 'quarantena') return 'posta';
+  if (s.app === 'pacchetti') return 'rete';
+  if (s.app === 'chiamata') return 'telefono';
+  if (s.app === 'edr') return 'edr';
+  if (s.app === 'cctv') return 'cctv';
+  if (s.url) return 'browser';
+  return 'documenti';
 }
 
 export const AppWindow: React.FC<{ schermo: Schermo; note: boolean }> = ({ schermo, note }) => (

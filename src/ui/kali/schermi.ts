@@ -547,14 +547,14 @@ function ehr(ctx: SimCtx, alterato: boolean, utente: string): Schermo {
 /*  BLUE: cosa vede il SOC sullo stesso attacco                         */
 /* ------------------------------------------------------------------ */
 
-const siem = (ctx: SimCtx, descr: string, livello = 12): Schermo => ({
+const siem = (ctx: SimCtx, descr: string, livello = 12, sorgente: string = RED_IP): Schermo => ({
   app: 'siem',
   titolo: 'SIEM — dashboard SOC',
   url: 'https://siem.santavenera.lab/app/alerts',
   contatori: { critici: ctx.int(1, 3), alti: ctx.int(4, 9), medi: ctx.int(12, 30) },
   nota: 'Il SIEM raccoglie i log di tutti i sistemi e assegna un livello di gravità. L\'analista parte dagli allarmi più alti.',
   regole: [
-    { ora: ctx.clock(), livello, descrizione: descr, sorgente: RED_IP, evid: true },
+    { ora: ctx.clock(), livello, descrizione: descr, sorgente, evid: sorgente === RED_IP },
     { ora: ctx.clock(), livello: 5, descrizione: 'Login riuscito fuori orario (utente noto)', sorgente: internalIp(ctx, 40) },
     { ora: ctx.clock(), livello: 3, descrizione: 'Aggiornamento antivirus completato', sorgente: internalIp(ctx, 20) },
   ],
@@ -573,7 +573,15 @@ const pacchetti = (ctx: SimCtx, filtro: string, righe: Omit<Extract<Schermo, { a
   titolo: 'Analizzatore di rete — cattura live',
   filtro,
   nota,
-  righe: righe.map((r, i) => ({ n: 1201 + i * ctx.int(1, 40), t: (12.1 + i * 0.03).toFixed(3), ...r })),
+  righe: (() => {
+    let n = 1200;
+    let t = 12.1;
+    return righe.map((r) => {
+      n += ctx.int(1, 40);
+      t += ctx.int(1, 60) / 1000;
+      return { n, t: t.toFixed(3), ...r };
+    });
+  })(),
 });
 
 export const SCHERMI_SOC: Record<string, Gen> = {
@@ -729,7 +737,7 @@ export const SCHERMI_SOC: Record<string, Gen> = {
 /* ------------------------------------------------------------------ */
 
 export const SCHERMI_BLUE: Record<string, Gen> = {
-  'BD-01': (ctx) => siem(ctx, 'Correlazione attiva: 3.412 regole caricate', 3),
+  'BD-01': (ctx) => siem(ctx, 'Correlazione attiva: 3.412 regole caricate', 3, 'soc.santavenera.lab'),
   'BD-06': () => ({
     app: 'report',
     titolo: 'Monitoraggio domini sosia',

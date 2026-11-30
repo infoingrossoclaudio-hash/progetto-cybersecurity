@@ -1,7 +1,7 @@
-import { BLUE_CARDS, EVENTS_BY_ID, RED_CARDS, VULNS_BY_SIM_ID } from '../engine/data';
-import { eventConcept } from '../engine/log';
-import type { EventId, GameAction, GameVista, TraceId } from '../engine/types';
-import { CLUE_INFO, TRACE_INFO } from './glossary';
+import { BLUE_CARDS, DANNI_K7, RED_CARDS, VULNS_BY_SIM_ID } from '../engine/data';
+import { getUnlockedSet } from '../engine/rules';
+import type { GameAction, GameVista } from '../engine/types';
+import { CAT_LABEL } from './glossary';
 
 /* ------------------------------------------------------------------ */
 /*  CYBER KILL CHAIN (Lockheed Martin)                                  */
@@ -128,26 +128,6 @@ export function realeCarta(side: 'Red' | 'Blue', id: string): string {
 /* ------------------------------------------------------------------ */
 /*  EVENTI — racconto realistico                                        */
 /* ------------------------------------------------------------------ */
-const EVENT_STORY: Record<EventId, string> = {
-  wrongmail: "Un'impiegata dell'accettazione invia per errore il referto di un paziente all'indirizzo email sbagliato. Nessun hacker: solo un errore umano, ma è comunque una violazione di dati.",
-  patchtue: 'È il secondo martedì del mese: Microsoft e gli altri vendor rilasciano gli aggiornamenti di sicurezza. Il reparto IT può installarli subito.',
-  newcve: 'Viene pubblicata una nuova vulnerabilità critica (CVE) in un software molto diffuso. Gli attaccanti iniziano subito a cercare chi non ha ancora aggiornato.',
-  news: "Il telegiornale parla di un ospedale bloccato da un ransomware. La direzione si spaventa e stanzia fondi, ma i pazienti più fragili diventano ansiosi e influenzabili.",
-  xmas: "Ferie di Natale: metà dello staff IT e amministrativo è assente. Meno persone controllano, verificano e rispondono agli allarmi.",
-  garante: "Il Garante per la Privacy annuncia un'ispezione. Ogni violazione che non è stata notificata verrà sanzionata.",
-  newforn: 'La clinica integra un nuovo fornitore esterno con accesso remoto ai sistemi. Il perimetro si allarga: nuova possibile porta d\'ingresso.',
-  fakenews: 'Una fake news sulla sanità privata diventa virale sui social. Il pubblico è più incline a credere a notizie allarmistiche.',
-};
-
-export function spiegaEvento(id: EventId) {
-  return {
-    nome: EVENTS_BY_ID[id]?.name ?? id,
-    racconto: EVENT_STORY[id],
-    effetto: EVENTS_BY_ID[id]?.effect ?? '',
-    lezione: eventConcept(id),
-  };
-}
-
 /* ------------------------------------------------------------------ */
 /*  COACH — perché la mossa consigliata è consigliata                   */
 /* ------------------------------------------------------------------ */
@@ -157,33 +137,9 @@ export interface SpiegazioneMossa {
   mondoReale?: string;
 }
 
-const tName = (t: TraceId) => `${t} (${TRACE_INFO[t].nome.toLowerCase()})`;
-const seen = (v: GameVista, t: TraceId) => (v.tracceViste as Partial<Record<TraceId, number>>)[t] ?? 0;
-
-function supportBonusFor(v: GameVista, traces: TraceId[]): number {
-  const tSet = new Set(traces);
-  let n = 0;
-  for (const s of v.blue.slot) {
-    if (!s.id) continue;
-    const b = BLUE_CARDS[s.id];
-    if (b.support && b.checklist.some((t) => tSet.has(t))) n++;
-  }
-  return Math.min(2, n);
-}
-
-function forceOf(v: GameVista, cid: string, traces: TraceId[]): number {
-  const b = BLUE_CARDS[cid];
-  if (b.score === null) return 0;
-  const matched = new Set(traces.filter((t) => b.checklist.includes(t)));
-  let f = b.score + Math.max(0, matched.size - 1) + supportBonusFor(v, traces);
-  if (v.regoleEstese && v.umanoMalusQuestoRound > 0 && b.checklist.includes('UMANO')) f -= v.umanoMalusQuestoRound;
-  return Math.max(0, f);
-}
-
 function vulnLabel(simId: string | null): string | null {
   if (!simId || simId === 'SAFE') return null;
-  const vd = VULNS_BY_SIM_ID[simId];
-  return vd ? `${vd.id} (${vd.name})` : simId;
+  return VULNS_BY_SIM_ID[simId]?.name ?? simId;
 }
 
 export function spiegaMossa(v: GameVista, a: GameAction): SpiegazioneMossa {
@@ -191,145 +147,99 @@ export function spiegaMossa(v: GameVista, a: GameAction): SpiegazioneMossa {
     case 'RED_USA_K1': {
       const c = RED_CARDS[a.cardId];
       const p: string[] = [];
-      if (c.gains.length) p.push(`Ottieni ${c.gains.map((g) => `${g} (${CLUE_INFO[g].nome.toLowerCase()})`).join(' e ')}: serve per sbloccare gli attacchi successivi.`);
-      if (c.peek) p.push('Scopri cosa c\'è in una o più aree della clinica: senza conoscere le vulnerabilità non puoi sfruttarle.');
-      if (c.traces.length === 0) p.push('È ricognizione PASSIVA: usi solo fonti pubbliche, il Blue non può accorgersene.');
-      else p.push(`È ricognizione ATTIVA: lascia tracce ${c.traces.map(tName).join(', ')}. Il Blue ti nota solo se ha difese su queste tracce.`);
-      if (c.unlocks.length) p.push(`Sblocca: ${c.unlocks.map((u) => RED_CARDS[u]?.name ?? u).join(', ')}.`);
-      p.push(`Costa solo ${c.cost} risorsa: conoscere il bersaglio prima di attaccare è il primo passo della Kill Chain.`);
+      if (c.peek) p.push('Scopri cosa c\'è in una o più aree della clinica: senza conoscere le falle non puoi sfruttarle.');
+      if (!c.active) p.push('È ricognizione PASSIVA: usi solo fonti pubbliche, il Blue non può accorgersene.');
+      else p.push('È ricognizione ATTIVA: funziona, ma se il Blue sorveglia quel tipo di traffico vede anche lui cosa hai scoperto.');
+      const unl = getUnlockedSet(v.red.catena);
+      const nuovi = c.unlocks.filter((u) => !unl.has(u));
+      if (nuovi.length) p.push(`Sblocca: ${nuovi.map((u) => RED_CARDS[u]?.name ?? u).join(', ')}.`);
+      p.push(`Costa ${c.cost} risorsa: conoscere il bersaglio è il primo passo della Kill Chain.`);
       return { titolo: `Usa ${c.name} (${KILL_CHAIN[1].nome})`, perche: p, mondoReale: realeCarta('Red', a.cardId) };
     }
-    case 'RED_GIOCA_CARTA': {
-      const cid = v.red.mano?.[a.handIndex];
-      if (!cid) return { titolo: 'Gioca una carta', perche: [] };
-      const c = RED_CARDS[cid];
+    case 'RED_COMPRA': {
+      const c = RED_CARDS[a.cardId];
       const kc = KILL_CHAIN[c.phase];
       if (c.phase === 2) {
         return {
           titolo: `Prepara ${c.name} (${kc.nome})`,
           perche: [
-            "Le carte di Armamento non possono essere bloccate: le prepari sul tuo computer, fuori dalla rete della clinica.",
-            c.gains.length ? `Ottieni ${c.gains.join(', ')}.` : '',
-            c.unlocks.length ? `Sblocca gli attacchi: ${c.unlocks.map((u) => RED_CARDS[u]?.name ?? u).join(', ')}.` : '',
-            'Ogni attacco successivo deve "agganciarsi" a una carta già nella tua Catena.',
-          ].filter(Boolean),
-          mondoReale: realeCarta('Red', cid),
+            'L\'armamento non si può bloccare: lo prepari sul tuo computer, fuori dalla rete della clinica.',
+            `Sblocca gli attacchi: ${c.unlocks.map((u) => RED_CARDS[u]?.name ?? u).join(', ')}.`,
+          ],
+          mondoReale: realeCarta('Red', a.cardId),
         };
       }
-      const known = v.blue.slot.filter((s) => s.id && s.rivelata && BLUE_CARDS[s.id].checklist.some((t) => c.traces.includes(t)));
+      const cat = c.categoria!;
+      const nota = v.blue.slot.filter((s) => s.id && BLUE_CARDS[s.id].ruolo === 'difesa' && BLUE_CARDS[s.id].categoria === cat);
       const p = [
-        `Fase ${c.phase} della Kill Chain: ${kc.spiega}`,
-        `Punteggio d'attacco ${c.score ?? 0}: il Blue deve raggiungerlo con una difesa che riconosca ${c.traces.map(tName).join(', ')}.`,
-        known.length
-          ? `Attenzione: il Blue ha già scoperto ${known.map((s) => BLUE_CARDS[s.id!].name).join(', ')} che copre queste tracce.`
-          : 'Nessuna difesa scoperta del Blue copre queste tracce: buone probabilità di passare.',
+        `Fase ${c.phase}: ${kc.spiega}`,
+        `Attacco ${CAT_LABEL[cat]} di forza ${c.score}: passa se il Blue non ha una difesa ${CAT_LABEL[cat]} di forza ${c.score} o più.`,
+        nota.length
+          ? `Attenzione: hai già visto ${nota.map((s) => BLUE_CARDS[s.id!].name).join(', ')} in questa categoria.`
+          : `Non hai visto difese ${CAT_LABEL[cat]} del Blue: buone probabilità di passare.`,
       ];
-      if (c.effect) p.push(`Se passa: ${c.effect}.`);
-      else if (c.unlocks.length) p.push(`Se passa avanzi nella Catena e sblocchi: ${c.unlocks.map((u) => RED_CARDS[u]?.name ?? u).join(', ')}.`);
-      return { titolo: `Attacca con ${c.name} (${kc.nome})`, perche: p, mondoReale: realeCarta('Red', cid) };
+      if (c.phase === 7 && c.effect_code) p.push(`Se passa: ${DANNI_K7[c.effect_code].descrizione}, +${DANNI_K7[c.effect_code].punti} punti.`);
+      else if (c.unlocks.length) p.push(`Se passa sblocchi: ${c.unlocks.map((u) => RED_CARDS[u]?.name ?? u).join(', ')}.`);
+      return { titolo: `Attacca con ${c.name} (${kc.nome})`, perche: p, mondoReale: realeCarta('Red', a.cardId) };
     }
-    case 'RED_TERMINA_OPERAZIONI':
+    case 'RED_TERMINA_TURNO':
       return {
-        titolo: 'Termina il round',
+        titolo: 'Termina il turno',
         perche: [
-          'Non hai mosse convenienti: le risorse rimaste non bastano o gli attacchi possibili verrebbero quasi certamente bloccati.',
-          'Un attaccante reale è paziente: meglio aspettare e preparare la prossima mossa che farsi scoprire.',
+          'Non hai mosse convenienti: le risorse non bastano o gli attacchi possibili verrebbero fermati.',
+          'Le risorse avanzate (fino a 2) restano per il prossimo round.',
         ],
       };
-    case 'RED_SCEGLI_PAZIENTI': {
-      const names = a.patientIds.map((id) => v.pazienti.find((p) => p.id === id)).filter(Boolean);
-      return {
-        titolo: 'Scegli le cartelle da colpire',
-        perche: [
-          ...names.map((p) => `${p!.name}: fiducia ${p!.trust}, valore ${p!.value}. ${p!.trust <= 1 ? 'Un altro colpo e lascia la clinica.' : 'Paziente di valore per la clinica.'}`),
-          'Colpire i pazienti con fiducia più bassa o valore più alto massimizza il danno alla reputazione e al fatturato.',
-        ],
-        mondoReale: 'Gli attaccanti selezionano i dati più "monetizzabili": cartelle di persone note o con patologie sensibili.',
-      };
-    }
-    case 'RED_SCEGLI_MAZZO':
-      return { titolo: `Cerca nel mazzo K${a.pile}`, perche: [`Ti servono carte della fase ${KILL_CHAIN[a.pile].nome} per proseguire la tua Catena.`] };
-    case 'RED_SCEGLI_CARTA_RICERCA':
-    case 'RED_SCARTA_CARTA':
-      return { titolo: 'Gestisci la mano', perche: ['Tieni le carte che puoi giocare presto con le risorse e gli indizi che hai.'] };
-    case 'EVENTO_SCEGLI_AREA':
-      return { titolo: `Guarda l'area ${a.area}`, perche: ['Scegli un\'area che non conosci ancora: ogni vulnerabilità scoperta apre nuovi attacchi.'] };
-
     case 'BLUE_GIOCA_CARTA': {
       const cid = v.blue.mano?.[a.handIndex];
       if (!cid) return { titolo: 'Gioca una carta', perche: [] };
       const b = BLUE_CARDS[cid];
       const p: string[] = [];
-      if (b.closes.length) {
-        const area = a.targetArea ?? a.targetAreas?.[0];
-        const vl = area ? vulnLabel(v.superficie[area].vulnId) : null;
-        p.push(vl ? `Chiude la vulnerabilità ${vl} nell'area ${area}: il Red non potrà più sfruttarla.` : 'Chiude una vulnerabilità che conosci: meno porte aperte per il Red.');
+      if (cid === 'BP-01' || cid === 'BP-02') {
+        const vl = a.targetArea ? vulnLabel(v.superficie[a.targetArea].vulnId) : null;
+        p.push(vl ? `Chiude la falla "${vl}" nell'area ${a.targetArea}: il Red non potrà più sfruttarla.` : 'Chiude una falla che conosci: una porta in meno per il Red.');
       }
-      const clues = b.removes_clues.filter((c) => v.red.indizi.includes(c));
-      if (clues.length) p.push(`Il Red possiede ${clues.map((c) => `${c} (${CLUE_INFO[c].nome.toLowerCase()})`).join(', ')}: questa carta glielo toglie e blocca gli attacchi che lo richiedono.`);
-      if (b.play === 'slot' && b.checklist.length) {
-        const seenT = b.checklist.filter((t) => seen(v, t) > 0);
-        if (b.support) p.push(`Supporto: aggiunge +1 alle tue difese contro ${b.checklist.map(tName).join(', ')}.`);
-        else p.push(`Difesa con forza ${b.score} contro ${b.checklist.map(tName).join(', ')}.`);
-        if (seenT.length) p.push(`Il Red ha già lasciato tracce ${seenT.map((t) => `${t} (${seen(v, t)} volte)`).join(', ')}: probabilmente le userà ancora.`);
-        else p.push('Copre un vettore d\'attacco molto comune: prevenire costa meno che rispondere.');
+      if (b.ruolo === 'difesa' && b.categoria) {
+        p.push(`Difesa ${CAT_LABEL[b.categoria]} di forza ${b.score}: ferma gli attacchi ${CAT_LABEL[b.categoria]} fino a forza ${b.score}.`);
+        const unl = getUnlockedSet(v.red.catena);
+        const minacce = [...unl].filter((id) => RED_CARDS[id]?.categoria === b.categoria && RED_CARDS[id].phase >= 3).map((id) => RED_CARDS[id].name);
+        if (minacce.length) p.push(`Il Red ha già sbloccato attacchi in questa categoria: ${minacce.slice(0, 3).join(', ')}.`);
         p.push('Resta coperta: il Red non sa che c\'è finché non la incontra.');
       }
-      if (b.notify) p.push(`Hai ${v.notifichePendentiCount} violazioni da notificare: notificare ora evita la sanzione del Garante.`);
-      if (b.restore) p.push('Il ransomware ti costa Fatturato ogni round: ripristinare dai backup lo ferma.');
-      if (b.hunt || b.rotate) p.push('Rimuove una carta dalla Catena del Red: lo costringe a ricominciare quella parte dell\'attacco.');
-      if (b.comms) p.push('Ridà fiducia ai pazienti più a rischio di lasciare la clinica.');
-      if (b.irplan) p.push('Questo round potrai sommare due difese sullo stesso attacco: utile contro attacchi forti.');
-      if (b.ti || b.va || b.hibp) p.push('Ti dà informazioni: sapere cosa sta preparando il Red o dove sei vulnerabile ti fa spendere meglio il budget.');
+      if (b.ruolo === 'supporto') p.push(b.categoria ? `+1 a tutte le tue difese ${CAT_LABEL[b.categoria]}.` : '+1 a tutte le tue difese.');
+      if (b.closes.length && b.ruolo === 'difesa') p.push('Chiude anche le falle collegate.');
+      if (b.ruolo === 'effetto' || b.ruolo === 'istantanea') p.push(b.effettoV4);
+      if (a.sostituisciSlotUid) p.push('I tuoi 5 posti sono pieni: sostituisce la difesa meno utile.');
       p.push(`Costo ${b.cost} su ${v.blue.budget} di budget disponibile.`);
       return { titolo: `Gioca ${b.name} (${b.family})`, perche: p, mondoReale: realeCarta('Blue', cid) };
     }
-    case 'BLUE_TERMINA_PIANIFICAZIONE':
+    case 'BLUE_TERMINA_TURNO':
       return {
         titolo: 'Termina il turno Blue',
         perche: [
           'Le carte rimaste non sono utili adesso o costano troppo.',
-          'Tenere budget da parte ti permette di pagare le carte di Risposta quando arriva un attacco.',
+          'Il budget avanzato (fino a 2) resta per il prossimo round e ti permette di pagare una carta Risposta durante gli attacchi.',
         ],
       };
-    case 'BLUE_RISPONDI': {
+    case 'BLUE_RISPOSTA': {
       const atk = v.attaccoInCorso;
       if (!atk) return { titolo: 'Difendi', perche: [] };
-      const ids = a.primaries.map((pr) =>
-        pr.source === 'slot' ? v.blue.slot.find((s) => s.uid === pr.slotUid)?.id ?? null : v.blue.mano?.[pr.handIndex] ?? null
-      );
-      const p: string[] = [];
-      let tot = 0;
-      let cost = 0;
-      a.primaries.forEach((pr, i) => {
-        const id = ids[i];
-        if (!id) return;
-        const b = BLUE_CARDS[id];
-        const f = forceOf(v, id, atk.tracce);
-        tot += f;
-        if (pr.source === 'hand') cost += b.cost;
-        const m = [...new Set(atk.tracce.filter((t) => b.checklist.includes(t)))];
-        p.push(`${b.name} riconosce ${m.map(tName).join(' e ')} → forza ${f}${pr.source === 'slot' ? ' (già schierata: gratis)' : ` (costo ${b.cost})`}.`);
-      });
-      if (a.useIrPlanFromHand) cost += 2;
-      p.push(tot >= atk.punteggio ? `Totale ${tot} contro ${atk.punteggio}: l'attacco viene BLOCCATO.` : `Totale ${tot} contro ${atk.punteggio}: non basta, ma limita i danni.`);
-      p.push(cost === 0 ? 'Non spendi budget.' : `Spendi ${cost}: è la combinazione più economica che basta.`);
-      return { titolo: 'Difendi', perche: p, mondoReale: ids[0] ? realeCarta('Blue', ids[0]) : undefined };
-    }
-    case 'BLUE_PASSA_RISPOSTA': {
-      const atk = v.attaccoInCorso;
-      const c = atk ? RED_CARDS[atk.cardId] : null;
+      if (a.handIndex === null) {
+        return {
+          titolo: 'Non usare carte Risposta',
+          perche: ['Nessuna carta Risposta basterebbe a fermare l\'attacco, oppure conviene tenerla.'],
+        };
+      }
+      const id = v.blue.mano?.[a.handIndex];
+      const b = id ? BLUE_CARDS[id] : null;
       return {
-        titolo: 'Non difendere',
+        titolo: `Rispondi con ${b?.name ?? 'una carta Risposta'}`,
         perche: [
-          atk ? `Nessuna tua difesa raggiunge ${atk.punteggio} contro ${atk.tracce.map(tName).join(', ')}, oppure costerebbe troppo.` : 'Nessuna difesa utile.',
-          c?.effect ? `Conseguenza: ${c.effect}.` : 'L\'attaccante avanza di un passo nella Kill Chain.',
-          'Spendere budget su una difesa che fallisce è uno spreco: meglio conservarlo per un attacco più pericoloso.',
+          `L'attacco ${CAT_LABEL[atk.categoria]} ha forza ${atk.punteggio}, la tua difesa schierata arriva a ${atk.difesa}.`,
+          `Con ${b?.name} (+${b?.score}) la difesa supera l'attacco: lo fermi.`,
         ],
+        mondoReale: id ? realeCarta('Blue', id) : undefined,
       };
     }
-    case 'BLUE_ORDINA_MAZZO_CONFERMA':
-      return { titolo: 'Riordina il mazzo Red', perche: ['Metti in fondo le carte più pericolose: il Red le pescherà più tardi.'] };
   }
-  return { titolo: 'Mossa consigliata', perche: [] };
 }

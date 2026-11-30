@@ -1,4 +1,4 @@
-import type { AreaId, ClueId, GameState, TraceId } from '../../engine/types';
+import type { AreaId, GameState, TraceId } from '../../engine/types';
 
 /* ------------------------------------------------------------------ */
 /*  Tipi comuni dell'output simulato                                    */
@@ -66,8 +66,8 @@ export interface SimCtx {
   scoperte: AreaScoperta[];
   /** Aree indicate come bersaglio (K1 a scelta, carte Blue). */
   bersagli: AreaId[];
-  /** Indizi appena ottenuti dal Red. */
-  nuoviIndizi: ClueId[];
+  /** Indizi appena ottenuti dal Red (nella v4 non ci sono più: resta vuoto). */
+  nuoviIndizi: string[];
   /** WAF attivo (blocca i tool web). */
   waf: boolean;
   /** Tracce dell'attacco in corso, se c'è. */
@@ -113,8 +113,10 @@ export function creaCtx(
   const int = (min: number, max: number) => min + Math.floor(rnd() * (max - min + 1));
   const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(rnd() * arr.length)];
 
-  // Ogni round della partita corrisponde a un giorno simulato.
-  const giorno = 3 + prev.round;
+  // Ogni round della partita corrisponde a un giorno simulato, dal 30 novembre 2026.
+  const data = new Date(2026, 10, 29 + prev.round);
+  const giorno = data.getDate();
+  const mese = MESI[data.getMonth()];
   let secondi = 9 * 3600 + int(0, 8 * 3600);
   const fmt = (n: number) => String(n).padStart(2, '0');
   const clock = () => {
@@ -124,14 +126,14 @@ export function creaCtx(
     const s = secondi % 60;
     return `${fmt(h)}:${fmt(m)}:${fmt(s)}`;
   };
-  const syslog = () => `${MESI[10]} ${String(giorno).padStart(2, ' ')} ${clock()}`;
+  const syslog = () => `${mese} ${String(giorno).padStart(2, ' ')} ${clock()}`;
 
   const AREE: AreaId[] = ['WEB', 'RETE', 'PERSONE', 'FISICO', 'FORNITORI', 'IOT'];
   const scoperte = AREE.filter((a) => !prev.superficie[a].vistaDalRed && next.superficie[a].vistaDalRed).map(
     (a) => ({ area: a, vuln: next.superficie[a].vulnId })
   );
 
-  const nuoviIndizi = next.red.indizi.filter((c) => !prev.red.indizi.includes(c));
+  const nuoviIndizi: string[] = [];
   const waf = prev.blue.slot.some((s) => s.id === 'BP-04');
   const tracce = next.attaccoInCorso?.tracce ?? prev.attaccoInCorso?.tracce ?? [];
 

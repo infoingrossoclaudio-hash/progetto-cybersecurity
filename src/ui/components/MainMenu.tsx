@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AudioVolumes, soundEngine } from '../../audio/soundEngine';
-import { GameMode, PlayerSide, THREAT_AGENTS, ThreatAgentId } from '../../engine/types';
+import { PlayerSide, THREAT_AGENTS, ThreatAgentId } from '../../engine/types';
 import { THREAT_AGENTS_CONFIG } from '../../engine/data';
 import { ReplayData } from '../../engine/replay';
 import {
@@ -23,7 +23,6 @@ export interface MatchStartConfig {
   aiDifficulty: AiDifficulty;
   simplifiedMode: boolean;
   threatAgent?: ThreatAgentId;
-  modalita: GameMode;
   seed?: string;
   replay?: ReplayData;
 }
@@ -97,8 +96,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   const [humanSide, setHumanSide] = useState<PlayerSide>('Blue');
   const [aiDifficulty, setAiDifficulty] = useState<AiDifficulty>('normal');
   const [simplifiedMode, setSimplifiedMode] = useState(true);
-  const [threatAgentChoice, setThreatAgentChoice] = useState<ThreatAgentId | 'random'>('random');
-  const [modalita, setModalita] = useState<GameMode>('black');
+  const [threatAgentChoice, setThreatAgentChoice] = useState<ThreatAgentId | 'random'>('Criminalità organizzata');
   const [seedInput, setSeedInput] = useState('');
   const [replayJson, setReplayJson] = useState('');
   const [replayError, setReplayError] = useState<string | null>(null);
@@ -161,7 +159,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({
       aiDifficulty,
       simplifiedMode,
       threatAgent: threatAgentChoice === 'random' ? undefined : threatAgentChoice,
-      modalita,
       seed: seedInput.trim() || undefined,
     });
   };
@@ -181,7 +178,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         aiDifficulty: 'normal',
         simplifiedMode: false,
         threatAgent: parsed.threatAgent,
-        modalita: parsed.modalita,
         replay: parsed,
       });
     } catch {
@@ -221,7 +217,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 6 }}>
           <span className="badge badge-amber">SOC // CLINICA SANTA VENERA</span>
           <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.62rem', color: 'var(--text-muted)' }}>
-            CYBER-DUEL v3 · TASTIERA O MOUSE
+            CYBER-DUEL v4 · TASTIERA O MOUSE
           </span>
         </div>
 
@@ -364,7 +360,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
               <div>
                 <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.66rem', color: 'var(--ink-black)', marginBottom: 6 }}>
-                  {playMode === 'vs_ai' ? '3. LIVELLO GUIDA' : '2. LIVELLO GUIDA'}
+                  {playMode === 'vs_ai' ? '3. CONSIGLI' : '2. CONSIGLI'}
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
@@ -376,7 +372,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       setSimplifiedMode(true);
                     }}
                   >
-                    GUIDATA (CONSIGLIATA)
+                    CON CONSIGLI
                   </button>
                   <button
                     type="button"
@@ -387,8 +383,35 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       setSimplifiedMode(false);
                     }}
                   >
-                    COMPLETA v3
+                    SENZA CONSIGLI
                   </button>
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.66rem', color: 'var(--ink-black)', marginBottom: 6 }}>
+                  {playMode === 'vs_ai' ? '4. ATTACCANTE (DIFFICOLTÀ)' : '3. ATTACCANTE (DIFFICOLTÀ)'}
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {THREAT_AGENTS.map((ag) => {
+                    const cfg = THREAT_AGENTS_CONFIG[ag];
+                    return (
+                      <button
+                        key={ag}
+                        type="button"
+                        className={`pixel-btn ${threatAgentChoice === ag ? 'pixel-btn-green' : ''}`}
+                        style={{ flex: 1, flexDirection: 'column', gap: 2, fontSize: '0.62rem' }}
+                        title={`${cfg.descrizione} Risorse ${cfg.resources} a round, vince con ${cfg.winPts} punti.`}
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setThreatAgentChoice(ag);
+                        }}
+                      >
+                        <span>{cfg.livello.toUpperCase()}</span>
+                        <span style={{ fontFamily: 'var(--font-ui)', fontSize: '0.6rem', opacity: 0.8 }}>{ag}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -412,7 +435,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   setShowAdvancedSetup((v) => !v);
                 }}
               >
-                <span>OPZIONI AVANZATE (IA, THREAT AGENT, PENTEST BOX, SEME, REPLAY)</span>
+                <span>OPZIONI AVANZATE (IA, SEME, REPLAY)</span>
                 <span>{showAdvancedSetup ? '▲' : '▼'}</span>
               </button>
 
@@ -459,69 +482,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       </div>
                     </div>
                   )}
-
-                  <div>
-                    <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.62rem', color: 'var(--ink-black)', marginBottom: 5 }}>
-                      MODALITÀ PENTEST
-                    </div>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      {(['black', 'grey', 'white'] as GameMode[]).map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          className={`pixel-btn ${modalita === m ? 'pixel-btn-green' : ''}`}
-                          style={{ flex: 1, fontSize: '0.62rem', padding: '7px 5px' }}
-                          onClick={() => {
-                            soundEngine.playClick();
-                            setModalita(m);
-                          }}
-                        >
-                          {m.toUpperCase()} BOX
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.62rem', color: 'var(--ink-black)', marginBottom: 5 }}>
-                      THREAT AGENT
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 6 }}>
-                      <button
-                        type="button"
-                        className={`pixel-btn ${threatAgentChoice === 'random' ? 'pixel-btn-green' : ''}`}
-                        style={{ justifyContent: 'space-between', fontSize: '0.64rem' }}
-                        onClick={() => {
-                          soundEngine.playClick();
-                          setThreatAgentChoice('random');
-                        }}
-                      >
-                        <span>CASUALE</span>
-                        <span style={{ fontFamily: 'var(--font-ui)', fontSize: '0.64rem' }}>Da seme</span>
-                      </button>
-                      {THREAT_AGENTS.map((ag) => {
-                        const cfg = THREAT_AGENTS_CONFIG[ag];
-                        const selected = threatAgentChoice === ag;
-                        return (
-                          <button
-                            key={ag}
-                            type="button"
-                            className={`pixel-btn ${selected ? 'pixel-btn-green' : 'pixel-btn-red'}`}
-                            style={{ justifyContent: 'space-between', fontSize: '0.62rem', textAlign: 'left' }}
-                            onClick={() => {
-                              soundEngine.playClick();
-                              setThreatAgentChoice(ag);
-                            }}
-                          >
-                            <span>{ag}</span>
-                            <span style={{ fontFamily: 'var(--font-ui)', fontSize: '0.62rem' }}>
-                              Res {cfg.resources}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
 
                   <div>
                     <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.62rem', color: 'var(--ink-black)', marginBottom: 5 }}>

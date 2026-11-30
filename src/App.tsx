@@ -7,6 +7,7 @@ import {
   azioniLegali,
   creaStato,
   esportaReplay,
+  RED_CARDS,
   ricostruisciDaReplay,
   vista,
 } from './engine';
@@ -88,8 +89,6 @@ export const App: React.FC = () => {
     const initial = creaStato({
       seed: cfg.seed ?? Date.now(),
       threatAgent: cfg.threatAgent,
-      modalita: cfg.modalita,
-      regoleEstese: true,
     });
     setGameState(initial);
     setActionsHistory([]);
@@ -119,19 +118,18 @@ export const App: React.FC = () => {
     if (action.type === 'BLUE_GIOCA_CARTA') {
       soundEngine.playDeploy();
       triggerFx('deploy', 'CONTROLLO DIFENSIVO ATTIVATO');
-    } else if (action.type === 'RED_GIOCA_CARTA' && next.fase === 'RISPOSTA_BLUE') {
+    } else if (next.fase === 'RISPOSTA_BLUE' && next.attaccoInCorso) {
       soundEngine.playEvent();
-      triggerFx('attack', `ATTACCO RILEVATO: ${next.attaccoInCorso?.cardId ?? ''}`);
-    } else if (action.type === 'BLUE_RISPONDI' && next.red.scarti.length > prev.red.scarti.length) {
-      soundEngine.playBlocked();
-      triggerFx('blocked', 'ATTACCO BLOCCATO DALLA DIFESA');
-    } else if (
-      action.type === 'BLUE_PASSA_RISPOSTA' ||
-      (action.type === 'BLUE_RISPONDI' && next.red.scarti.length === prev.red.scarti.length)
-    ) {
-      soundEngine.playBreach();
-      triggerFx('breach', 'VIOLAZIONE RILEVATA // IMPATTO SUL SISTEMA');
-    } else if (action.type === 'RED_SCEGLI_CARTA_RICERCA') {
+      triggerFx('attack', `ATTACCO IN ARRIVO: ${RED_CARDS[next.attaccoInCorso.cardId]?.name ?? ''}`);
+    } else if (next.ultimoEsito && next.ultimoEsito !== prev.ultimoEsito) {
+      if (next.ultimoEsito.riuscito) {
+        soundEngine.playBreach();
+        triggerFx('breach', `VIOLAZIONE: ${RED_CARDS[next.ultimoEsito.cardId]?.name ?? ''}`);
+      } else {
+        soundEngine.playBlocked();
+        triggerFx('blocked', 'ATTACCO FERMATO DALLA DIFESA');
+      }
+    } else if (action.type === 'RED_COMPRA') {
       soundEngine.playDraw();
     }
 
@@ -195,7 +193,6 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [screen, gameState, matchConfig, activeActor, tourOpen]);
 
-  // Auto-open Aegis Codex for human Blue when Red reveals an attack (Full v3 mode only)
   const viewerSide: PlayerSide = useMemo(() => {
     if (!matchConfig) return 'Blue';
     if (matchConfig.playMode === 'vs_ai') return matchConfig.humanSide;
@@ -203,47 +200,6 @@ export const App: React.FC = () => {
   }, [matchConfig, activeActor]);
 
   const simplifiedMode = matchConfig?.simplifiedMode ?? true;
-
-  // In Simplified Mode, auto-resolve tedious Red setup/draw phases (Ricerca Mirata x3, Scarto >7, Evento CVE)
-  useEffect(() => {
-    if (screen !== 'game' || !gameState || !matchConfig || !simplifiedMode || passCurtainSide || tourOpen) return;
-    if (activeActor !== 'Red') return;
-    if (matchConfig.playMode === 'vs_ai' && matchConfig.humanSide !== 'Red') return;
-
-    const autoPhases = [
-      'RICERCA_MIRATA_SCEGLI_MAZZO',
-      'RICERCA_MIRATA_SCEGLI_CARTA',
-      'RED_SCARTA',
-      'EVENTO_SCELTA_RED',
-    ];
-    if (!autoPhases.includes(gameState.fase)) return;
-
-    const timer = window.setTimeout(() => {
-      const redVista = vista(gameState, 'Red');
-      const redLegal = azioniLegali(gameState, 'Red');
-      if (redLegal.length === 0) return;
-      const chosen = scegliAzioneRedNormale(redVista, redLegal, gameState.rngState);
-      dispatchAction(chosen);
-    }, 140);
-
-    return () => window.clearTimeout(timer);
-  }, [screen, gameState, matchConfig, simplifiedMode, activeActor, passCurtainSide, tourOpen]);
-
-  useEffect(() => {
-    if (screen !== 'game' || !gameState || passCurtainSide || simplifiedMode) return;
-    if (
-      gameState.fase === 'RISPOSTA_BLUE' &&
-      gameState.attaccoInCorso &&
-      viewerSide === 'Blue'
-    ) {
-      const key = `${gameState.round}-${gameState.red.attacchiFattiQuestoRound}-${gameState.attaccoInCorso.cardId}`;
-      if (autoOpenedAttackRef.current !== key) {
-        autoOpenedAttackRef.current = key;
-        soundEngine.playPanelOpen();
-        setManualOpen({ side: 'Blue', traces: gameState.attaccoInCorso.tracce });
-      }
-    }
-  }, [screen, gameState, viewerSide, passCurtainSide, simplifiedMode]);
 
   const currentVista = useMemo(() => {
     if (!gameState) return null;
@@ -344,15 +300,7 @@ export const App: React.FC = () => {
                 />
               )}
 
-              {activeActor === viewerSide &&
-                !(
-                  simplifiedMode &&
-                  activeActor === 'Red' &&
-                  (currentVista.fase === 'RICERCA_MIRATA_SCEGLI_MAZZO' ||
-                    currentVista.fase === 'RICERCA_MIRATA_SCEGLI_CARTA' ||
-                    currentVista.fase === 'RED_SCARTA' ||
-                    currentVista.fase === 'EVENTO_SCELTA_RED')
-                ) && (
+              {activeActor === viewerSide && (
                   <ActionModals
                     vista={currentVista}
                     legal={currentLegal}
@@ -361,10 +309,6 @@ export const App: React.FC = () => {
                     pendingTargetAction={pendingTarget}
                     onCancelPendingTarget={() => setPendingTarget(null)}
                     onDispatch={dispatchAction}
-                    onOpenCodex={(traces) => {
-                      soundEngine.playPanelOpen();
-                      setManualOpen({ side: 'Blue', traces });
-                    }}
                   />
                 )}
             </>

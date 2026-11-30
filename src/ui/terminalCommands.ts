@@ -1,4 +1,4 @@
-import { BLUE_CARDS, RED_CARDS, VULNS_BY_SIM_ID } from '../engine/data';
+import { BLUE_CARDS, RED_CARDS } from '../engine/data';
 import { AREAS, GameAction, GameState, PlayerSide } from '../engine/types';
 import { BLUE_SIM } from './kali/blue';
 import { RED_SIM } from './kali/red';
@@ -148,12 +148,6 @@ export const BLUE_CARD_COMMANDS: Record<string, string> = {
   'BR-09': 'social-sec --lock-official-account --publish-official-denial',
 };
 
-function vulnLabel(simId: string | null | undefined): string {
-  if (!simId) return 'UNKNOWN';
-  if (simId === 'SAFE') return 'SAFE (nessuna vulnerabilità)';
-  const v = VULNS_BY_SIM_ID[simId];
-  return v ? `${v.id} (${v.name})` : simId;
-}
 
 const asLines = (l: SimLine[]): TerminalLine[] => l;
 
@@ -252,42 +246,16 @@ export function buildTerminalEntries(
     return entries;
   }
 
-  // 2. RED GIOCA UNA CARTA (K2-K7)
-  if (action.type === 'RED_GIOCA_CARTA') {
-    const cid = prev.red.mano[action.handIndex];
-    const c = cid ? RED_CARDS[cid] : null;
+  // 2. RED COMPRA UNA CARTA (fasi 2-7)
+  if (action.type === 'RED_COMPRA') {
+    const c = RED_CARDS[action.cardId];
     if (!c) return entries;
-
     const cmd = RED_CARD_COMMANDS[c.id] || `exploit-exec --module ${c.id.toLowerCase()} santavenera.lab`;
     const sim = RED_SIM[c.id];
     const ctx = creaCtx(prev, next, c.id);
-    const isAttack = next.fase === 'RISPOSTA_BLUE' && next.attaccoInCorso;
 
-    if (isAttack && next.attaccoInCorso) {
-      entries.push({
-        id: nextId(),
-        side: 'Red',
-        visibleTo: 'Red',
-        round,
-        cardId: c.id,
-        command: cmd,
-        output: [
-          ...(sim ? asLines(sim.run(ctx)) : []),
-          L(`[*] Forza attacco ${next.attaccoInCorso.punteggio} · tracce lasciate: ${next.attaccoInCorso.tracce.join(', ')}`, 'dim', 200,
-            'Le tracce sono i segni che l\'attacco lascia nei sistemi: le difese del Blue che controllano quelle tracce possono fermarlo.'),
-          L('[*] In attesa della risposta del bersaglio...', 'dim', 200),
-        ],
-        spiega: sim?.spiega,
-        schermo: schermoRed(c.id, 'run', ctx),
-      });
-
-      const soc = socEntry(c.id, prev, next, nextId, [
-        L(`[!] ALLARME: attività ostile in corso (forza ${next.attaccoInCorso.punteggio}). Tracce: ${next.attaccoInCorso.tracce.join(', ')}`, 'err', 300,
-          'Per bloccare, il Blue deve rispondere con difese che controllano almeno una di queste tracce e con forza sufficiente.'),
-      ]);
-      if (soc) entries.push(soc);
-    } else {
-      // Preparazione (es. K2): avviene sul computer del Red, il Blue non vede nulla.
+    if (c.phase === 2) {
+      // Preparazione: avviene sul computer del Red, il Blue non vede nulla.
       entries.push({
         id: nextId(),
         side: 'Red',
@@ -297,22 +265,50 @@ export function buildTerminalEntries(
         command: cmd,
         output: [
           ...(sim ? asLines(sim.run(ctx)) : [L(`[+] Modulo ${c.id} (${c.name}) pronto`, 'ok')]),
-          ...(c.unlocks.length > 0
-            ? [L(`[*] Prossimi passi sbloccati: ${c.unlocks.join(', ')}`, 'info', 200)]
-            : []),
-          ...(sim && ctx.tracce.length === 0 && c.phase === 2
-            ? [L('[*] Nessuna traccia lasciata: tutto è avvenuto sulla macchina del Red', 'dim', 150,
-                'L\'armamento non tocca i sistemi della clinica, per questo il SOC non può vederlo.')]
-            : []),
+          ...(c.unlocks.length ? [L(`[*] Prossimi passi sbloccati: ${c.unlocks.map((u) => RED_CARDS[u]?.name ?? u).join(', ')}`, 'info', 200)] : []),
+          L('[*] Nessuna traccia lasciata: tutto è avvenuto sulla macchina del Red', 'dim', 150,
+            'L\'armamento non tocca i sistemi della clinica, per questo il SOC non può vederlo.'),
         ],
         spiega: sim?.spiega,
         schermo: schermoRed(c.id, 'run', ctx),
       });
+      return entries;
+    }
+
+    const atk = next.attaccoInCorso ?? (next.ultimoEsito && next.ultimoEsito.cardId === c.id ? next.ultimoEsito : null);
+    const forza = atk ? atk.punteggio : (c.score ?? 0);
+    const cat = c.categoria!;
+    entries.push({
+      id: nextId(),
+      side: 'Red',
+      visibleTo: 'Red',
+      round,
+      cardId: c.id,
+      command: cmd,
+      output: [
+        ...(sim ? asLines(sim.run(ctx)) : []),
+        L(`[*] Attacco ${CAT_NOME[cat]} · forza ${forza}`, 'dim', 200,
+          'Ogni attacco ha una categoria e una forza: lo ferma solo una difesa della stessa categoria con forza uguale o maggiore.'),
+        L('[*] In attesa della risposta del bersaglio...', 'dim', 200),
+      ],
+      spiega: sim?.spiega,
+      schermo: schermoRed(c.id, 'run', ctx),
+    });
+
+    const soc = socEntry(c.id, prev, next, nextId, [
+      L(`[!] ALLARME: attacco ${CAT_NOME[cat]} in corso (forza ${forza})`, 'err', 300,
+        `Per fermarlo serve una difesa ${CAT_NOME[cat]} di forza ${forza} o più.`),
+    ]);
+    if (soc) entries.push(soc);
+
+    // Risolto subito (nessuna Risposta da decidere)
+    if (next.fase !== 'RISPOSTA_BLUE' && next.ultimoEsito && next.ultimoEsito !== prev.ultimoEsito) {
+      entries.push(...esitoEntries(prev, next, nextId));
     }
     return entries;
   }
 
-  // 3. BLUE GIOCA UNA CARTA (slot o istantanea)
+  // 3. BLUE GIOCA UNA CARTA
   if (action.type === 'BLUE_GIOCA_CARTA') {
     const cid = prev.blue.mano[action.handIndex];
     const b = cid ? BLUE_CARDS[cid] : null;
@@ -321,30 +317,27 @@ export function buildTerminalEntries(
     let cmd = BLUE_CARD_COMMANDS[b.id] || `soc-ctl apply --control ${b.id.toLowerCase()}`;
     if (action.targetArea) cmd += ` --area ${action.targetArea}`;
     if (action.targetAreas?.length) cmd += ` --areas ${action.targetAreas.join(',')}`;
-    if (action.targetPile) cmd += ` --queue K${action.targetPile}`;
-    if (action.targetPatientIds?.length) cmd += ` --patients ${action.targetPatientIds.length}`;
 
     const ctx = creaCtx(prev, next, b.id, {
       bersagli: action.targetAreas ?? (action.targetArea ? [action.targetArea] : []),
     });
     const sim = BLUE_SIM[b.id];
     const out: TerminalLine[] = sim ? [...asLines(sim.run(ctx))] : [L(`[+] Eseguito [${b.id}] ${b.name}`, 'ok')];
+    const inCampo = b.ruolo === 'difesa' || b.ruolo === 'supporto' || b.ruolo === 'effetto';
 
-    if (b.play === 'slot') {
+    if (inCampo) {
       out.push(L(`[*] Controllo attivo nello slot #${next.blue.slot.length} (coperto: il Red non sa quale sia)`, 'dim', 200));
-      if (b.checklist.length > 0) {
-        out.push(L(`[*] Tracce sorvegliate: ${b.checklist.join(', ')} · forza difesa: ${b.score ?? 'supporto +1'}`, 'info', 100,
-          'Questa difesa può fermare gli attacchi che lasciano almeno una di queste tracce.'));
+      if (b.ruolo === 'difesa' && b.categoria) {
+        out.push(L(`[*] Difesa ${CAT_NOME[b.categoria]} · forza ${b.score}`, 'info', 100,
+          `Ferma gli attacchi ${CAT_NOME[b.categoria]} fino a forza ${b.score}.`));
+      }
+      if (action.sostituisciSlotUid) {
+        const old = prev.blue.slot.find((x) => x.uid === action.sostituisciSlotUid);
+        if (old) out.push(L(`[*] Sostituito: ${BLUE_CARDS[old.id].name}`, 'dim', 100));
       }
     }
-    if (prev.red.indizi.includes('I-CRED') && !next.red.indizi.includes('I-CRED')) {
-      out.push(L('[+] Credenziali rubate dal Red (I-CRED) invalidate', 'ok', 200));
-    }
-    if (prev.notifichePendenti.length > next.notifichePendenti.length) {
-      out.push(L('[+] Notifica GDPR depositata: sanzione evitata', 'ok', 200));
-    }
 
-    const isPrivate = b.play === 'slot' || b.va > 0 || b.ti || b.id === 'BD-12' || b.id === 'BD-10';
+    const isPrivate = inCampo || ['BD-09', 'BD-10', 'BD-11', 'BD-12'].includes(b.id);
     entries.push({
       id: nextId(),
       side: 'Blue',
@@ -359,116 +352,79 @@ export function buildTerminalEntries(
     return entries;
   }
 
-  // 4/5. ESITO DELL'ATTACCO: il Blue risponde o lascia passare
-  if ((action.type === 'BLUE_RISPONDI' || action.type === 'BLUE_PASSA_RISPOSTA') && prev.attaccoInCorso) {
-    const atk = prev.attaccoInCorso;
-    const atkCard = RED_CARDS[atk.cardId];
-    const sim = RED_SIM[atk.cardId];
-    const blocked = action.type === 'BLUE_RISPONDI' && next.red.scarti.length > prev.red.scarti.length;
-
-    const primaryIds =
-      action.type === 'BLUE_RISPONDI'
-        ? action.primaries
-            .map((p) => (p.source === 'slot' ? prev.blue.slot.find((s) => s.uid === p.slotUid)?.id : prev.blue.mano[p.handIndex]))
-            .filter((x): x is string => Boolean(x))
-        : [];
-
-    const ctx = creaCtx(prev, next, `esito-${atk.cardId}`, { difese: primaryIds });
-    const deltaFatt = next.fatturato - prev.fatturato;
-
-    // Blue
-    const blueCmd =
-      primaryIds.length > 0
-        ? primaryIds.map((id) => BLUE_CARD_COMMANDS[id] || `soc-defend --card ${id}`).join(' && ')
-        : 'journalctl -p crit -n 3 --no-pager';
-    const blueOut: TerminalLine[] = [];
-    if (blocked) {
-      blueOut.push(L(`[+] ATTACCO BLOCCATO: ${atkCard?.name ?? atk.cardId} fermato da ${primaryIds.map((id) => BLUE_CARDS[id]?.name ?? id).join(' + ')}`, 'ok', 400,
-        'La difesa controllava una delle tracce dell\'attacco e aveva forza sufficiente.'));
-      if (prev.red.indizi.includes('I-CRED') && !next.red.indizi.includes('I-CRED')) blueOut.push(L('[+] Credenziali rubate revocate', 'ok', 150));
-      if (prev.red.catena.length > next.red.catena.length) blueOut.push(L('[+] Host isolato: accesso dell\'attaccante rimosso', 'ok', 150));
-    } else {
-      blueOut.push(L(primaryIds.length ? `[-] Difesa insufficiente contro ${atkCard?.name ?? atk.cardId} (forza ${atk.punteggio})` : `[-] Nessuna difesa attivata contro ${atkCard?.name ?? atk.cardId}`, 'err', 400,
-        primaryIds.length ? 'La difesa non copriva le tracce dell\'attacco o era troppo debole.' : 'Senza una difesa che sorveglia le tracce giuste, l\'attacco passa.'));
-      if (deltaFatt < 0) blueOut.push(L(`[!] Impatto: ${deltaFatt} Fatturato (ora ${next.fatturato})`, 'err', 200));
-      if (next.ransomwareAttivo && !prev.ransomwareAttivo) blueOut.push(L('[!] RANSOMWARE ATTIVO: -2 Fatturato a ogni round finché non si ripristina dal backup', 'err', 200));
-      if (next.notifichePendenti.length > prev.notifichePendenti.length) blueOut.push(L('[!] Violazione di dati personali: notifica al Garante entro 72 ore (GDPR art. 33)', 'warn', 200,
-        'Nel gioco hai un tempo limitato per giocare "Notifica al Garante" ed evitare la multa.'));
-    }
-    entries.push({
-      id: nextId(),
-      side: 'Blue',
-      visibleTo: 'both',
-      round,
-      cardId: primaryIds[0] ?? atk.cardId,
-      command: blueCmd,
-      output: blueOut,
-    });
-
-    // Red
-    entries.push({
-      id: nextId(),
-      side: 'Red',
-      visibleTo: 'both',
-      round,
-      cardId: atk.cardId,
-      command: `# esito: ${atkCard?.name ?? atk.cardId}`,
-      output: blocked
-        ? [...asLines(bloccoVistoDalRed(ctx)), L('[-] Carta scartata', 'warn', 200)]
-        : [
-            ...(sim?.ok ? asLines(sim.ok(ctx)) : [L(`[+] ${atkCard?.name ?? atk.cardId}: riuscito`, 'ok', 400)]),
-            ...(deltaFatt < 0 ? [L(`[+] Danno alla clinica: ${deltaFatt} Fatturato`, 'ok', 200)] : []),
-          ],
-      schermo: blocked ? null : schermoRed(atk.cardId, 'ok', ctx),
-    });
-    return entries;
-  }
-
-  // 6. RED SCEGLIE I PAZIENTI (furto, lettura, alterazione)
-  if (action.type === 'RED_SCEGLI_PAZIENTI') {
-    const names = action.patientIds.map((pid) => prev.pazienti.find((p) => p.id === pid)?.shortName ?? pid);
-    const leftCount = next.pazientiUsciti - prev.pazientiUsciti;
-    const cardId = prev.bersaglioPendente?.cardId ?? 'K7-01';
-    const sim = RED_SIM[cardId];
-    const ctx = creaCtx(prev, next, `pazienti-${cardId}`, { pazienti: names });
-
-    entries.push({
-      id: nextId(),
-      side: 'Red',
-      visibleTo: 'Red',
-      round,
-      cardId,
-      command: RED_CARD_COMMANDS[cardId] ?? `ehr-exfil --records ${names.join(',')}`,
-      output: [
-        ...(sim?.dati ? asLines(sim.dati(ctx)) : [L(`[+] Cartelle compromesse: ${names.join(', ')}`, 'ok')]),
-        ...(leftCount > 0 ? [L(`[+] ${leftCount} paziente/i hanno perso fiducia e lasciato la clinica`, 'warn', 200)] : []),
-      ],
-      spiega: 'Ogni riga è la cartella clinica di una persona: diagnosi, terapie, esami. Per questo i dati sanitari sono tra i più protetti dal GDPR.',
-      schermo: schermoRed(cardId, 'dati', ctx),
-    });
-
-    const soc = socEntry(cardId, prev, next, nextId, [
-      L(`[!] Cartelle coinvolte: ${names.join(', ')}`, 'err', 200),
-      ...(leftCount > 0 ? [L(`[!] ${leftCount} paziente/i hanno lasciato la clinica`, 'warn', 200)] : []),
-    ]);
-    if (soc) entries.push(soc);
-    return entries;
-  }
-
-  // 7. EVENTO: il Red guarda gratis un'area (bollettino CVE)
-  if (action.type === 'EVENTO_SCEGLI_AREA') {
-    const v = next.superficie[action.area].vulnId;
-    entries.push({
-      id: nextId(),
-      side: 'Red',
-      visibleTo: 'Red',
-      round,
-      command: `cve-feed --advisory-2026 --match ${action.area}`,
-      output: [L(`[+] Area ${action.area}: ${vulnLabel(v)}`, v === 'SAFE' ? 'dim' : 'ok', 500)],
-      spiega: 'Quando esce un bollettino di sicurezza, gli attaccanti controllano subito chi è ancora vulnerabile.',
-    });
-    return entries;
+  // 4. BLUE DECIDE SE USARE UNA CARTA RISPOSTA
+  if (action.type === 'BLUE_RISPOSTA') {
+    return esitoEntries(prev, next, nextId, action.handIndex !== null ? prev.blue.mano[action.handIndex] : null);
   }
 
   return entries;
+}
+
+const CAT_NOME: Record<string, string> = { RETE: 'Rete', WEB: 'Web', ACCESSI: 'Accessi', PERSONE: 'Persone', PC: 'PC', DATI: 'Dati' };
+
+/** Voci del terminale per l'esito di un attacco (lato Blue e lato Red). */
+function esitoEntries(prev: GameState, next: GameState, nextId: () => number, rispostaId: string | null = null): TerminalEntry[] {
+  const out: TerminalEntry[] = [];
+  const e = next.ultimoEsito;
+  if (!e) return out;
+  const c = RED_CARDS[e.cardId];
+  const sim = RED_SIM[e.cardId];
+  const round = prev.round;
+  const ctx = creaCtx(prev, next, `esito-${e.cardId}`, { difese: e.difeseUsate, pazienti: e.pazienti });
+  const deltaFatt = next.fatturato - prev.fatturato;
+
+  // Blue
+  const blueCmd = rispostaId ? BLUE_CARD_COMMANDS[rispostaId] ?? `soc-defend --card ${rispostaId}` : 'journalctl -p warning -n 3 --no-pager';
+  const blueOut: TerminalLine[] = [];
+  if (!e.riuscito) {
+    blueOut.push(L(`[+] ATTACCO FERMATO: ${c.name} (${CAT_NOME[e.categoria]} ${e.punteggio}) contro difesa ${e.difesa}`, 'ok', 400,
+      'La difesa della stessa categoria aveva forza uguale o maggiore.'));
+    if (e.difeseUsate.length) blueOut.push(L(`[+] Difese usate: ${e.difeseUsate.map((id) => BLUE_CARDS[id]?.name ?? id).join(' + ')}`, 'info', 150));
+  } else {
+    blueOut.push(L(e.difesa > 0
+      ? `[-] Difesa insufficiente: ${CAT_NOME[e.categoria]} ${e.difesa} contro attacco ${e.punteggio}`
+      : `[-] Nessuna difesa ${CAT_NOME[e.categoria]} schierata contro ${c.name}`, 'err', 400,
+      e.difesa > 0 ? 'Serviva una difesa più forte in questa categoria.' : 'Senza una difesa di quella categoria, l\'attacco passa sempre.'));
+    if (deltaFatt < 0) blueOut.push(L(`[!] Impatto: ${deltaFatt} Fatturato (ora ${next.fatturato})`, 'err', 200));
+    if (e.pazienti.length) blueOut.push(L(`[!] Cartelle coinvolte: ${e.pazienti.join(', ')}`, 'err', 200));
+    if (next.sanzioniDaAnnullare > prev.sanzioniDaAnnullare) {
+      blueOut.push(L('[!] Furto di dati personali: sanzione del Garante (−1 Fatturato). Si annulla con la Notifica al Garante.', 'warn', 200,
+        'Il GDPR obbliga a notificare le violazioni di dati personali entro 72 ore.'));
+    }
+  }
+  out.push({ id: nextId(), side: 'Blue', visibleTo: 'both', round, cardId: rispostaId ?? e.cardId, command: blueCmd, output: blueOut });
+
+  // Red
+  out.push({
+    id: nextId(),
+    side: 'Red',
+    visibleTo: 'both',
+    round,
+    cardId: e.cardId,
+    command: `# esito: ${c.name}`,
+    output: !e.riuscito
+      ? [...asLines(bloccoVistoDalRed(ctx)), L('[-] Attacco fermato: riprovalo dal prossimo round', 'warn', 200)]
+      : [
+          ...(sim?.ok ? asLines(sim.ok(ctx)) : [L(`[+] ${c.name}: riuscito`, 'ok', 400)]),
+          ...(deltaFatt < 0 ? [L(`[+] Danno alla clinica: ${deltaFatt} Fatturato`, 'ok', 200)] : []),
+          ...(next.puntiCartelle > prev.puntiCartelle ? [L(`[+] Punti attacco: ${next.puntiCartelle}`, 'ok', 150)] : []),
+        ],
+    schermo: e.riuscito ? schermoRed(e.cardId, 'ok', ctx) : null,
+  });
+
+  // Cartelle colpite (azioni sui dati)
+  if (e.riuscito && e.pazienti.length && sim?.dati) {
+    out.push({
+      id: nextId(),
+      side: 'Red',
+      visibleTo: 'Red',
+      round,
+      cardId: e.cardId,
+      command: RED_CARD_COMMANDS[e.cardId] ?? 'ehr-exfil --records',
+      output: asLines(sim.dati(ctx)),
+      spiega: 'Ogni riga è la cartella clinica di una persona: diagnosi, terapie, esami. Per questo i dati sanitari sono tra i più protetti dal GDPR.',
+      schermo: schermoRed(e.cardId, 'dati', ctx),
+    });
+  }
+  return out;
 }

@@ -53,7 +53,7 @@ const PASSI: Step[] = [
     titolo: 'Chi sta vincendo',
     testo: [
       'A sinistra il Fatturato della clinica: parte da 25 e scende a ogni attacco riuscito. Se arriva a 0, vince il Red.',
-      'A destra i punti dell\'attacco: ogni Threat Agent (il tipo di attaccante) ha il suo obiettivo da raggiungere.',
+      'A destra i punti dell\'attacco: il Red li fa con le azioni finali sui dati. Se raggiunge l\'obiettivo del suo livello, vince.',
       'In mezzo i pazienti: se perdono fiducia per i dati rubati, cambiano ospedale.',
     ],
   },
@@ -78,7 +78,7 @@ const PASSI: Step[] = [
     titolo: 'La tua bussola: la Kill Chain',
     testo: [
       'Ogni attacco vero segue 7 fasi, dalla ricognizione al danno finale. Questo pannello ti dice sempre a che fase è l\'attacco e cosa viene dopo.',
-      'Sotto trovi i prossimi passi concreti: quali carte puoi giocare adesso e, per quelle bloccate, cosa ti manca per sbloccarle.',
+      'Sotto trovi i prossimi passi concreti: quali carte puoi usare adesso e, per quelle bloccate, cosa ti manca.',
     ],
     extra: {
       Red: 'Se non sai cosa fare, guarda qui: ti dice la mossa successiva e perché.',
@@ -98,8 +98,8 @@ const PASSI: Step[] = [
     titolo: 'Il tuo arsenale',
     solo: 'Red',
     testo: [
-      'Risorse: quanto puoi spendere in questo round. Indizi: ciò che hai scoperto (nomi del personale, password, fornitori).',
-      'La Sequenza è la tua Kill Chain: le carte giocate restano lì e sbloccano le fasi successive.',
+      'Risorse: quanto puoi spendere in questo round (ne conservi al massimo 2 per il round dopo).',
+      'La Catena è la tua Kill Chain: ogni carta riuscita resta lì e sblocca le fasi successive.',
     ],
   },
   {
@@ -107,7 +107,7 @@ const PASSI: Step[] = [
     titolo: 'Ricognizione (fase 1)',
     solo: 'Red',
     testo: [
-      'Ogni attacco vero comincia studiando il bersaglio. Questi tool (Shodan, Nmap, theHarvester...) scoprono le aree e danno indizi.',
+      'Ogni attacco vero comincia studiando il bersaglio. Questi tool (Shodan, Nmap, theHarvester...) scoprono le aree e sbloccano le prime armi.',
       'Attenzione: i tool "passivi" non si vedono, quelli "attivi" come Nmap lasciano tracce nei log del Blue.',
     ],
   },
@@ -116,19 +116,19 @@ const PASSI: Step[] = [
     titolo: 'Le tue difese',
     solo: 'Blue',
     testo: [
-      'Hai 5 slot per le difese permanenti (firewall, EDR, MFA...). Restano coperte: il Red non sa cosa hai schierato.',
-      'Ogni difesa sorveglia alcune tracce (Rete, Web, Accessi, PC...). Un attacco viene fermato se una difesa controlla almeno una delle sue tracce e ha forza sufficiente.',
+      'Hai 5 posti per le difese (firewall, EDR, MFA...). Restano coperte: il Red non sa cosa hai schierato.',
+      'La regola è una sola: un attacco si ferma se hai una difesa della STESSA categoria (Rete, Web, Accessi, Persone, PC, Dati) con forza uguale o maggiore.',
     ],
   },
   {
-    target: '.hand-fan',
-    titolo: 'La tua mano',
+    target: '[data-tour="hand"]',
+    titolo: 'Le tue carte',
     testo: [
-      'Passa il mouse su una carta per leggerla, clicca per giocarla. Le carte grigie non si possono giocare adesso: il motivo è scritto sotto.',
+      'Passa il mouse su una carta per leggerla, clicca per giocarla. Sulle carte grigie è scritto perché adesso non si possono usare.',
     ],
     extra: {
-      Red: 'Le tue carte seguono le fasi della Kill Chain: preparazione, consegna, sfruttamento, installazione, controllo remoto e obiettivo finale. Ogni fase sblocca la successiva.',
-      Blue: 'Le tue carte sono di tre famiglie: Prevenzione (chiudono falle), Rilevamento (vedono gli attacchi) e Risposta (si giocano quando arriva un attacco).',
+      Red: 'Questo è l\'albero della Kill Chain: vedi tutte le carte che hai sbloccato, divise per fase. Compra quelle evidenziate con le Risorse: ogni attacco riuscito ne sblocca di nuove.',
+      Blue: 'A ogni round peschi 5 carte nuove. Prevenzione e Rilevamento vanno in campo; le Risposte si usano quando arriva un attacco e la difesa da sola non basta: il gioco te lo chiede.',
     },
   },
   {
@@ -152,7 +152,7 @@ const PASSI: Step[] = [
     target: '[data-tour="guide"]',
     titolo: 'Guide e tutorial',
     testo: [
-      'Guida Difesa e Guida Attacco sono i manuali con le mosse migliori. Durante un attacco la Guida Difesa ti dice quali difese fermano quelle tracce.',
+      'Guida Difesa e Guida Attacco sono i manuali con le mosse migliori e le spiegazioni dei concetti.',
       'Il pulsante Tutorial riapre questa spiegazione quando vuoi.',
     ],
   },

@@ -253,7 +253,7 @@ export const BLUE_SIM: Record<string, BlueSim> = {
     spiega: 'Ripristinare dal backup offline: si cancellano i sistemi cifrati e si ricaricano i dati puliti. Il riscatto non serve più.',
     run: (ctx) => [
       L('Extracting archive ehr-2026-11-30 ...', 'info', 1200),
-      ctx.prev.ransomwareAttivo && !ctx.next.ransomwareAttivo
+      ctx.next.ransomwareRipristinati > ctx.prev.ransomwareRipristinati
         ? L('[+] EHR ripristinato da backup immutabile: ransomware neutralizzato', 'ok', 400)
         : L('[*] Ripristino completato (nessun dato cifrato da recuperare)', 'dim', 300),
     ],

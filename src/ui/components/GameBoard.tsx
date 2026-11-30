@@ -6,15 +6,17 @@ import {
   RED_CARDS_LIST,
   THREAT_AGENTS_CONFIG,
 } from '../../engine/data';
+import { getUnlockedSet } from '../../engine/rules';
 import { GameAction, GameVista, PlayerSide, TraceId } from '../../engine/types';
 import { CardBackView, CardView } from './CardView';
 import { CyberTerminal } from './CyberTerminal';
 import { KillChainGuide } from './KillChainGuide';
 import { EventLog } from './EventLog';
 import { PlagueClinicMap, PlagueDualBars } from './TelemetryWidgets';
-import { CLUE_LABEL, clueTip } from '../glossary';
+import { PHASE_LABEL } from '../glossary';
 import { KILL_CHAIN, realeCarta } from '../didattica';
-import { CoachPanel, EventCard, EventNewsModal } from './Didattica';
+import { motivoBloccoRed } from '../killChainGuide';
+import { CoachPanel } from './Didattica';
 import { TerminalEntry } from '../terminalCommands';
 import {
   IconBook,
@@ -47,37 +49,20 @@ interface GameBoardProps {
   onOpenTour: () => void;
 }
 
-function computeRedCostVista(v: GameVista, cardId: string): number {
-  const c = RED_CARDS[cardId];
-  let cost = c.cost;
-  if (v.threatAgent === 'Script kiddie' && (c.active || cardId === 'K2-04')) cost = 0;
-  if (v.threatAgent === 'Criminalità organizzata' && (cardId === 'K7-05' || cardId === 'K7-07')) cost -= 1;
-  if (v.threatAgent === 'Hacktivista' && c.social) cost -= 1;
-  return Math.max(0, cost);
-}
-
-function getRedShortLock(v: GameVista, cardId: string): string {
-  const c = RED_CARDS[cardId];
-  if (!c) return 'Bloccata';
-  if (v.threatAgent === 'Script kiddie' && (cardId === 'K2-01' || cardId === 'K2-06' || cardId === 'K3-07')) {
-    return 'Vietata';
-  }
-  if (v.threatAgent === 'APT' && cardId === 'K7-03') return 'Vietata';
-  if (c.phase > 1 && !v.red.catena.some((cid) => RED_CARDS[cid]?.unlocks.includes(cardId))) {
-    return 'Serve fase prima';
-  }
-  const missingClue = c.requires_clues.find((cl) => !v.red.indizi.includes(cl));
-  if (missingClue) return `Serve ${CLUE_LABEL[missingClue]}`;
-  if (c.requires_vuln) return 'Serve falla';
-  if (c.phase === 1 && v.red.strumentiUsatiQuestoRound.includes(cardId)) return 'Già usato';
-  if (computeRedCostVista(v, cardId) > v.red.risorse) return 'Poche risorse';
-  if (c.phase >= 3 && v.red.attacchiFattiQuestoRound >= THREAT_AGENTS_CONFIG[v.threatAgent].maxAttacks) {
-    return 'Max attacchi';
-  }
+/** Etichetta breve del motivo per cui una carta Red non si può comprare. */
+function bloccoBreve(v: GameVista, cardId: string): string {
+  const m = motivoBloccoRed(v, cardId) ?? '';
+  if (m.startsWith('Prima serve')) return 'Serve fase prima';
+  if (m.startsWith('Serve la falla') || m.startsWith('Serve una falla')) return 'Serve falla';
+  if (m.startsWith('Costa')) return 'Poche risorse';
+  if (m.startsWith('Hai già fatto')) return 'Max attacchi';
+  if (m.startsWith('Fermata')) return 'Fermata';
+  if (m.startsWith('È già')) return 'In catena';
+  if (m.startsWith('Serve almeno')) return 'Serve paziente';
   return 'Attendi';
 }
 
-type LeftTab = 'card' | 'patients' | 'event' | 'log';
+type LeftTab = 'card' | 'patients' | 'log';
 
 export const GameBoard: React.FC<GameBoardProps> = ({
   vista,
@@ -103,13 +88,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
   const isMyTurn = activeActor === viewerSide;
   const lastEntry = vista.registro.length ? vista.registro[vista.registro.length - 1] : null;
-  const eventKey = vista.eventoCorrente ? `${vista.round}-${vista.eventoCorrente}` : null;
-  const [seenEventKey, setSeenEventKey] = useState<string | null>(null);
-  const showEventNews = eventKey !== null && eventKey !== seenEventKey && isMyTurn;
   const k1Cards = useMemo(() => RED_CARDS_LIST.filter((c) => c.phase === 1), []);
   const agentCfg = THREAT_AGENTS_CONFIG[vista.threatAgent];
-  const canEndBlue = legal.some((a) => a.type === 'BLUE_TERMINA_PIANIFICAZIONE');
-  const canEndRed = legal.some((a) => a.type === 'RED_TERMINA_OPERAZIONI');
+  const canEndBlue = legal.some((a) => a.type === 'BLUE_TERMINA_TURNO');
+  const canEndRed = legal.some((a) => a.type === 'RED_TERMINA_TURNO');
 
   const handleInspect = (side: 'Red' | 'Blue', id: string) => {
     setInspectedCard({ side, id });
@@ -132,7 +114,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     playable.sort((a, b) => {
       if (a.id === recK1) return -1;
       if (b.id === recK1) return 1;
-      return computeRedCostVista(vista, a.id) - computeRedCostVista(vista, b.id);
+      return a.cost - b.cost;
     });
     return playable.slice(0, 4);
   }, [k1Cards, playableK1Ids, recommendedAction, vista]);
@@ -144,19 +126,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     );
     if (matching.length === 0) return;
     soundEngine.playClick();
-    if (
-      matching.length === 1 &&
-      !matching[0].targetArea &&
-      !matching[0].targetAreas &&
-      !matching[0].targetPile &&
-      matching[0].targetChainIndex === undefined &&
-      !matching[0].targetPatientIds
-    ) {
-      onDispatch(matching[0]);
-      return;
-    }
-    const b = BLUE_CARDS[cardId];
-    if (matching.length === 1 && !b.va && !b.comms) {
+    if (matching.length === 1) {
       onDispatch(matching[0]);
       return;
     }
@@ -170,7 +140,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     );
     if (matching.length === 0) return;
     soundEngine.playClick();
-    if (matching.length === 1) {
+    const peek = RED_CARDS[cardId].peek;
+    const scelta = Array.isArray(peek) && (peek.includes('ANY') || peek.includes('RETE|IOT'));
+    if (!scelta) {
       onDispatch(matching[0]);
       return;
     }
@@ -181,19 +153,32 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     onRequestTarget({ kind: 'k1', cardId });
   };
 
-  const handleRedHandClick = (handIndex: number) => {
-    const act = legal.find((a) => a.type === 'RED_GIOCA_CARTA' && a.handIndex === handIndex);
+  const handleRedBuy = (cardId: string) => {
+    const act = legal.find((a) => a.type === 'RED_COMPRA' && a.cardId === cardId);
     if (!act) return;
     soundEngine.playClick();
     onDispatch(act);
   };
 
+  // Albero della Kill Chain: carte sbloccate dalla catena (fasi 2-7), divise per fase
+  const alberoRed = useMemo(() => {
+    const unl = getUnlockedSet(vista.red.catena);
+    const ids = [...unl].filter((id) => RED_CARDS[id] && RED_CARDS[id].phase >= 2 && !(vista.red.catena.includes(id) && RED_CARDS[id].phase < 7));
+    const perFase: Record<number, string[]> = {};
+    for (const id of ids) (perFase[RED_CARDS[id].phase] ??= []).push(id);
+    return perFase;
+  }, [vista.red.catena]);
+  const acquistabili = useMemo(
+    () => new Set(legal.filter((a) => a.type === 'RED_COMPRA').map((a) => (a as { cardId: string }).cardId)),
+    [legal]
+  );
+
   // Ultra-concise 1-line prompt
   const shortPrompt = (() => {
     if (!isMyTurn) return `Turno ${activeActor === 'Red' ? 'Attacco' : 'Difesa'}...`;
-    if (vista.fase === 'PIANIFICAZIONE_BLUE') return `Budget: ${vista.blue.budget} · Gioca carte o termina`;
-    if (vista.fase === 'OPERAZIONI_RED') return `Risorse: ${vista.red.risorse} · Usa uno strumento, gioca carte o termina`;
-    if (vista.fase === 'RISPOSTA_BLUE') return 'Attacco in arrivo: scegli la difesa';
+    if (vista.fase === 'TURNO_BLUE') return `Budget: ${vista.blue.budget} · Schiera difese o gioca carte, poi termina il turno`;
+    if (vista.fase === 'TURNO_RED') return `Risorse: ${vista.red.risorse} · Ricognizione o compra carte dalla Kill Chain, poi termina il turno`;
+    if (vista.fase === 'RISPOSTA_BLUE') return 'Attacco in arrivo: decidi se usare una carta Risposta';
     return `Round ${vista.round} — Scegli un'opzione`;
   })();
 
@@ -210,7 +195,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               <span className="badge badge-blue">BUDGET {vista.blue.budget}</span>
               <span className="badge badge-blue">MANO {vista.blue.manoCount}</span>
               <span className="badge badge-blue">MAZZO {vista.blue.mazzoCount}</span>
-              {vista.blue.patchTuesdaySconto && <span className="badge badge-green">PATCH GRATIS</span>}
+              {vista.blue.irPlanAttivo && <span className="badge badge-green">+2 PIANO</span>}
             </>
           ) : (
             <span className="badge badge-blue">
@@ -257,7 +242,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   borderRadius: 5,
                 }}
               >
-                {sl.rivelata ? 'Visibile' : 'Coperta'} · {sl.durata && sl.durata >= 99 ? 'Fissa' : `${sl.durata} round`}
+                {sl.rivelata ? 'Scoperta dal Red' : 'Coperta'}
               </div>
             </div>
           );
@@ -280,33 +265,22 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               <span className="badge badge-amber">
                 ATTACCHI {vista.red.attacchiFattiQuestoRound}/{agentCfg.maxAttacks}
               </span>
-              <span className="badge badge-red">MANO {vista.red.manoCount}</span>
+              <span className="badge badge-red">PUNTI {vista.puntiCartelle}/{agentCfg.winPts}</span>
               {vista.red.xforceAttivo && <span className="badge badge-green">BONUS +1</span>}
             </>
           ) : (
             <span className="badge badge-red">
-              <IconLock size={10} /> MOSSE E INDIZI NASCOSTI
+              <IconLock size={10} /> RISORSE NASCOSTE
             </span>
           )}
         </div>
       </div>
 
-      {/* Show Indizi + Sequenza ONLY to the Red Team player (strictly hidden from Blue!) */}
+      {/* Catena del Red (visibile solo al Red) */}
       {isBottom && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 4 }}>
-          <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.58rem', color: 'var(--text-muted)' }}>INDIZI:</span>
-          {vista.red.indizi.length === 0 ? (
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Nessuno</span>
-          ) : (
-            vista.red.indizi.map((ind) => (
-              <span key={ind} className="badge badge-yellow" title={clueTip(ind)} style={{ cursor: 'help' }}>
-                {CLUE_LABEL[ind]}
-              </span>
-            ))
-          )}
-
-          <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.58rem', color: 'var(--text-muted)', marginLeft: 8 }}>
-            SEQUENZA ({vista.red.catena.length}):
+          <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.58rem', color: 'var(--text-muted)' }}>
+            CATENA ({vista.red.catena.length}):
           </span>
           {vista.red.catena.length === 0 ? (
             <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Vuota</span>
@@ -354,16 +328,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         {/* Iconic Plague Inc. Breaking News Ticker */}
         <div className="plague-news-ticker" title={lastEntry ? `${lastEntry.title}: ${lastEntry.detail}` : shortPrompt}>
           <span className={`plague-news-tag ${activeActor === 'Blue' ? 'tag-blue' : ''}`}>
-            {vista.ransomwareAttivo
-              ? 'ALLARME'
-              : activeActor === 'Red'
-                ? 'ATTACCO'
-                : 'DIFESA'}
+            {activeActor === 'Red' ? 'ATTACCO' : 'DIFESA'}
           </span>
           <span className="plague-news-text">
-            {vista.ransomwareAttivo
-              ? 'RANSOMWARE ATTIVO SULLA CLINICA (−2 FATTURATO A ROUND) · '
-              : ''}
             {lastEntry ? `${lastEntry.title} — ${lastEntry.detail}` : shortPrompt}
           </span>
         </div>
@@ -391,9 +358,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       {/* PLAGUE INC. TWIN OPPOSING PROGRESS BARS (BLUE CURE vs. RED BREACH) */}
       <PlagueDualBars
         fatturato={vista.fatturato}
-        attackCurrent={agentCfg.winPts ? vista.puntiCartelle : vista.pazientiUsciti}
-        attackTarget={agentCfg.winPts ?? agentCfg.winLeave ?? 3}
-        attackLabel={agentCfg.winPts ? 'PUNTI ATTACCO' : 'PAZIENTI USCITI'}
+        attackCurrent={vista.puntiCartelle}
+        attackTarget={agentCfg.winPts}
+        attackLabel="PUNTI ATTACCO"
         threatAgent={vista.threatAgent}
         pazienti={vista.pazienti}
         onOpenPatients={() => setLeftTab('patients')}
@@ -406,9 +373,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             {activeActor ? (activeActor === 'Red' ? 'TURNO ATTACCO' : 'TURNO DIFESA') : 'FINE'}
           </span>
           <span style={{ fontSize: '0.8rem' }}>{shortPrompt}</span>
-          {vista.ransomwareAttivo && <span className="badge badge-red danger-blink">RANSOMWARE (−2/ROUND)</span>}
-          {vista.notifichePendentiCount > 0 && (
-            <span className="badge badge-yellow">NOTIFICHE GDPR: {vista.notifichePendentiCount}</span>
+          {vista.sanzioniDaAnnullare > 0 && (
+            <span className="badge badge-yellow" title="Furti di dati non ancora notificati: la carta Notifica al Garante annulla la sanzione">
+              DA NOTIFICARE AL GARANTE: {vista.sanzioniDaAnnullare}
+            </span>
           )}
         </div>
 
@@ -419,7 +387,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               className="btn-pixel btn-blue"
               onClick={() => {
                 soundEngine.playClick();
-                onDispatch({ type: 'BLUE_TERMINA_PIANIFICAZIONE' });
+                onDispatch({ type: 'BLUE_TERMINA_TURNO' });
               }}
             >
               FINE TURNO DIFESA
@@ -431,7 +399,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               className="btn-pixel btn-red"
               onClick={() => {
                 soundEngine.playClick();
-                onDispatch({ type: 'RED_TERMINA_OPERAZIONI' });
+                onDispatch({ type: 'RED_TERMINA_TURNO' });
               }}
             >
               FINE TURNO ATTACCO
@@ -450,10 +418,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             onDispatch(recommendedAction);
           }}
         />
-      )}
-
-      {showEventNews && vista.eventoCorrente && (
-        <EventNewsModal id={vista.eventoCorrente} round={vista.round} onClose={() => setSeenEventKey(eventKey)} />
       )}
 
       {/* 2-COLUMN WORKSPACE: MAIN STAGE (LEFT+CENTER) + KALI TERMINAL (RIGHT) */}
@@ -477,13 +441,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   onClick={() => setLeftTab('patients')}
                 >
                   PAZIENTI
-                </button>
-                <button
-                  type="button"
-                  className={`booth-tab-btn ${leftTab === 'event' ? 'active' : ''}`}
-                  onClick={() => setLeftTab('event')}
-                >
-                  EVENTO{vista.eventoCorrente ? <span className="booth-tab-dot" /> : null}
                 </button>
                 <button
                   type="button"
@@ -570,7 +527,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   {vista.pazienti.map((p) => (
                     <div
                       key={p.id}
-                      title={`${p.traits} — ${p.actions}`}
+                      title={`${p.traits} — ${p.reaction}`}
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
@@ -616,16 +573,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 </div>
               )}
 
-              {/* TAB 3: CURRENT EVENT & LAST ACTION */}
-              {leftTab === 'event' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {vista.eventoCorrente ? (
-                    <EventCard id={vista.eventoCorrente} defaultExpanded />
-                  ) : (
-                    <div className="pixel-box" style={{ padding: 10, fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                      Nessun evento attivo in questo round.
-                    </div>
-                  )}
+              {/* TAB 4: FULL EVENT LOG */}
+              {leftTab === 'log' && (
+                <div className="pixel-box" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {lastEntry && (
                     <div className="last-event">
                       <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.56rem', color: 'var(--stamp-red)', marginBottom: 3 }}>
@@ -638,12 +588,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                       </div>
                     </div>
                   )}
-                </div>
-              )}
-
-              {/* TAB 4: FULL EVENT LOG */}
-              {leftTab === 'log' && (
-                <div className="pixel-box" style={{ padding: 8 }}>
                   <EventLog vista={vista} />
                 </div>
               )}
@@ -654,11 +598,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               {blueIsBottom ? renderRedHalf(false) : renderBlueHalf(false)}
 
               {/* PLAGUE INC. INTERACTIVE CLINICAL NETWORK MAP (6 ZONES) */}
-              <PlagueClinicMap
-                superficie={vista.superficie}
-                eventoCorrente={vista.eventoCorrente}
-                onOpenEvent={() => setLeftTab('event')}
-              />
+              <PlagueClinicMap superficie={vista.superficie} />
 
               {blueIsBottom ? renderBlueHalf(true) : renderRedHalf(true)}
             </div>
@@ -667,28 +607,23 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           {/* LOWER FULL-LEFT TRAYS: PENETRATION TEST, RICOGNIZIONE, AND PLAYER HAND */}
           <section className="arena-lower-trays">
 
-          {/* Visible Red Hand for Blue */}
-          {viewerSide === 'Blue' && vista.blue.manoRedVisibileRound && vista.red.mano && (
+          {/* Threat Intelligence / Pentest: il Blue vede cosa può comprare il Red */}
+          {viewerSide === 'Blue' && vista.blue.vedeOpzioniRed && vista.red.disponibili && (
             <div className="pixel-box-blue" style={{ padding: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-pixel)', color: '#c2dcf2', fontSize: '0.7rem', marginBottom: 8 }}>
-                <IconEye size={14} /> PENETRATION TEST: CARTE AVVERSARIE VISIBILI
+                <IconEye size={14} /> THREAT INTELLIGENCE: ATTACCHI CHE IL RED PUÒ PREPARARE
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {vista.red.mano.map((cid, idx) => (
-                  <CardView
-                    key={`${cid}-${idx}`}
-                    side="Red"
-                    cardId={cid}
-                    size="compact"
-                    onInspect={(id) => handleInspect('Red', id)}
-                  />
+                {vista.red.disponibili.length === 0 && <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Nessun attacco pronto.</span>}
+                {vista.red.disponibili.map((cid) => (
+                  <CardView key={cid} side="Red" cardId={cid} size="compact" onInspect={(id) => handleInspect('Red', id)} />
                 ))}
               </div>
             </div>
           )}
 
           {/* Quick Recon Bar for Red */}
-          {viewerSide === 'Red' && isMyTurn && vista.fase === 'OPERAZIONI_RED' && (
+          {viewerSide === 'Red' && isMyTurn && vista.fase === 'TURNO_RED' && (
             <div className="pixel-box-red" style={{ padding: 10 }} data-tour="recon">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
                 <strong style={{ fontFamily: 'var(--font-pixel)', color: 'var(--paper-cream)', fontSize: '0.7rem' }}>
@@ -715,11 +650,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                       key={c.id}
                       side="Red"
                       cardId={c.id}
-                      costOverride={computeRedCostVista(vista, c.id)}
                       size="compact"
                       playable={canUse}
                       recommended={isRec}
-                      disabledReason={!canUse ? getRedShortLock(vista, c.id) : undefined}
+                      disabledReason={!canUse ? (vista.red.strumentiUsatiQuestoRound.includes(c.id) ? 'Già usato' : c.cost > vista.red.risorse ? 'Poche risorse' : 'Serve falla') : undefined}
                       onClick={() => handleK1Click(c.id)}
                       onInspect={(id) => handleInspect('Red', id)}
                     />
@@ -729,77 +663,90 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             </div>
           )}
 
-          {/* PLAYER HAND — Directly under Cassetta K1 (Red) or Defense Board (Blue) */}
-          <div className={`hand-fan ${viewerSide === 'Blue' ? 'hand-fan-blue' : 'hand-fan-red'}`}>
-            <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, flexWrap: 'wrap', gap: 6 }}>
-              <strong style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.72rem', color: viewerSide === 'Blue' ? '#c2dcf2' : '#f4c6c2' }}>
-                MANO ({viewerSide === 'Blue' ? vista.blue.mano?.length ?? 0 : vista.red.mano?.length ?? 0})
-              </strong>
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                Passa su una carta per i dettagli · Clicca per giocare
-              </span>
-            </div>
-
-            {viewerSide === 'Blue' &&
-              (vista.blue.mano ?? []).map((cid, idx) => {
-                const canPlay =
-                  isMyTurn &&
-                  vista.fase === 'PIANIFICAZIONE_BLUE' &&
-                  legal.some((a) => a.type === 'BLUE_GIOCA_CARTA' && a.handIndex === idx);
-                const isRec =
-                  simplifiedMode &&
-                  recommendedAction?.type === 'BLUE_GIOCA_CARTA' &&
-                  recommendedAction.handIndex === idx;
-                const cost = cid === 'BP-01' && vista.blue.patchTuesdaySconto ? 0 : BLUE_CARDS[cid]?.cost;
+          {/* BLUE: MANO · RED: ALBERO DELLA KILL CHAIN */}
+          {viewerSide === 'Blue' ? (
+            <div className="hand-fan hand-fan-blue" data-tour="hand">
+              <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, flexWrap: 'wrap', gap: 6 }}>
+                <strong style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.72rem', color: '#c2dcf2' }}>
+                  MANO ({vista.blue.mano?.length ?? 0})
+                </strong>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                  Passa su una carta per i dettagli · Clicca per giocarla · A ogni round peschi 5 carte nuove
+                </span>
+              </div>
+              {(vista.blue.mano ?? []).map((cid, idx) => {
+                const b = BLUE_CARDS[cid];
+                const canPlay = isMyTurn && vista.fase === 'TURNO_BLUE' && legal.some((a) => a.type === 'BLUE_GIOCA_CARTA' && a.handIndex === idx);
+                const isRec = simplifiedMode && recommendedAction?.type === 'BLUE_GIOCA_CARTA' && recommendedAction.handIndex === idx;
+                const motivo =
+                  b.ruolo === 'risposta'
+                    ? 'Solo durante un attacco'
+                    : !isMyTurn
+                      ? 'Attendi'
+                      : b.cost > vista.blue.budget
+                        ? 'Budget'
+                        : vista.blue.slot.some((s) => s.id === cid)
+                          ? 'Già in campo'
+                          : 'Non serve ora';
                 return (
                   <CardView
                     key={`${cid}-${idx}`}
                     side="Blue"
                     cardId={cid}
-                    costOverride={cost}
                     playable={canPlay}
                     recommended={isRec}
-                    disabledReason={
-                      !canPlay
-                        ? BLUE_CARDS[cid]?.play === 'response'
-                          ? 'Solo in Risposta'
-                          : isMyTurn
-                            ? 'Non giocabile'
-                            : 'Attendi'
-                        : undefined
-                    }
+                    disabledReason={!canPlay ? motivo : undefined}
                     onClick={() => handleBlueCardClick(idx, cid)}
                     onInspect={(id) => handleInspect('Blue', id)}
                   />
                 );
               })}
-
-            {viewerSide === 'Red' &&
-              (vista.red.mano ?? []).map((cid, idx) => {
-                const canPlay =
-                  isMyTurn &&
-                  vista.fase === 'OPERAZIONI_RED' &&
-                  legal.some((a) => a.type === 'RED_GIOCA_CARTA' && a.handIndex === idx);
-                const isRec =
-                  simplifiedMode &&
-                  recommendedAction?.type === 'RED_GIOCA_CARTA' &&
-                  recommendedAction.handIndex === idx;
-                const cost = computeRedCostVista(vista, cid);
-                return (
-                  <CardView
-                    key={`${cid}-${idx}`}
-                    side="Red"
-                    cardId={cid}
-                    costOverride={cost}
-                    playable={canPlay}
-                    recommended={isRec}
-                    disabledReason={!canPlay ? getRedShortLock(vista, cid) : undefined}
-                    onClick={() => handleRedHandClick(idx)}
-                    onInspect={(id) => handleInspect('Red', id)}
-                  />
-                );
-              })}
-          </div>
+            </div>
+          ) : (
+            <div className="kc-tree" data-tour="hand">
+              <div className="kc-tree-head">
+                <strong>ALBERO DELLA KILL CHAIN</strong>
+                <span>Le carte che hai sbloccato. Compra quelle evidenziate: ogni attacco riuscito ne sblocca altre.</span>
+              </div>
+              {Object.keys(alberoRed).length === 0 ? (
+                <div className="kc-tree-empty">
+                  Ancora niente di sbloccato: usa uno strumento di ricognizione qui sopra per scoprire la clinica e sbloccare le prime armi.
+                </div>
+              ) : (
+                <div className="kc-tree-cols">
+                  {[2, 3, 4, 5, 6, 7]
+                    .filter((ph) => alberoRed[ph]?.length)
+                    .map((ph) => (
+                      <div key={ph} className="kc-tree-col">
+                        <div className="kc-tree-phase">
+                          FASE {ph} · {PHASE_LABEL[ph].toUpperCase()}
+                        </div>
+                        {alberoRed[ph]
+                          .sort((x, y) => Number(acquistabili.has(y)) - Number(acquistabili.has(x)))
+                          .map((cid) => {
+                            const ok = isMyTurn && acquistabili.has(cid);
+                            const isRec = simplifiedMode && recommendedAction?.type === 'RED_COMPRA' && recommendedAction.cardId === cid;
+                            return (
+                              <div key={cid} title={!ok ? motivoBloccoRed(vista, cid) ?? undefined : undefined}>
+                                <CardView
+                                  side="Red"
+                                  cardId={cid}
+                                  size="compact"
+                                  playable={ok}
+                                  recommended={isRec}
+                                  disabledReason={!ok ? (isMyTurn ? bloccoBreve(vista, cid) : 'Attendi') : undefined}
+                                  onClick={() => handleRedBuy(cid)}
+                                  onInspect={(id) => handleInspect('Red', id)}
+                                />
+                              </div>
+                            );
+                          })}
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
           </section>
         </div>
 

@@ -56,15 +56,9 @@ export const EventLog: React.FC<EventLogProps> = ({ vista }) => {
               ? 'var(--stamp-red)'
               : entry.actor === 'Blue'
                 ? 'var(--stamp-blue)'
-                : entry.actor === 'Evento'
-                  ? 'var(--stamp-amber)'
-                  : '#5c5246';
+                : '#5c5246';
           const bg =
-            entry.actor === 'Red'
-              ? 'var(--paper-pink)'
-              : entry.actor === 'Evento'
-                ? 'var(--paper-yellow)'
-                : 'var(--paper-cream)';
+            entry.actor === 'Red' ? 'var(--paper-pink)' : 'var(--paper-cream)';
           return (
             <div
               key={entry.id}

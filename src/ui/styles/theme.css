@@ -3092,3 +3092,301 @@ body,
 .kc-saltata .kc-name { text-decoration: line-through; }
 .kc-saltata .kc-dot { border-style: dotted; }
 .kc-tag-skip { background: transparent; color: #6e7681; border: 1px dotted #6e7681; }
+
+/* =================================================================== */
+/*  Desktop simulato (postazione a destra)                              */
+/* =================================================================== */
+.dk { gap: 0; }
+
+.dk-panel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 6px;
+  background: #0d1117;
+  border-bottom: 1px solid #222a33;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 0.66rem;
+  color: #c9d1d9;
+  flex-shrink: 0;
+}
+
+.dk-menu { display: flex; align-items: center; padding: 2px 4px; color: #e6edf3; }
+.dk-ws { display: flex; gap: 2px; }
+.dk-ws i { font-style: normal; width: 14px; height: 14px; display: flex; align-items: center; justify-content: center; font-size: 0.56rem; color: #6e7681; border: 1px solid #222a33; }
+.dk-ws i.on { color: #e6edf3; border-color: #4b5563; background: #1c232c; }
+.dk-role { font-family: var(--font-mono); font-size: 0.58rem; letter-spacing: 0.06em; padding: 1px 5px; }
+.dk-role-red { color: #fca5a5; border: 1px solid #7a2d36; }
+.dk-role-blue { color: #93c5fd; border: 1px solid #2f557e; }
+.dk-spacer { flex: 1; }
+
+.dk-pill {
+  background: none;
+  border: 1px solid #2a323c;
+  color: #6e7681;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  padding: 1px 5px;
+  cursor: pointer;
+}
+.dk-pill.on { color: #4ade80; border-color: #2f6f45; }
+
+.dk-sys { display: flex; gap: 4px; color: #8b949e; }
+.dk-clock { font-variant-numeric: tabular-nums; color: #e6edf3; white-space: nowrap; }
+.dk-maxbtn { background: none; border: none; color: #8b949e; cursor: pointer; display: flex; padding: 2px; }
+.dk-maxbtn:hover { color: #fff; }
+
+.dk-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background:
+    radial-gradient(ellipse at 70% 20%, rgba(56, 189, 248, 0.10), transparent 60%),
+    linear-gradient(160deg, #0b1220 0%, #101826 55%, #0a0f18 100%);
+}
+.dk-red .dk-area {
+  background:
+    radial-gradient(ellipse at 70% 20%, rgba(248, 113, 113, 0.10), transparent 60%),
+    linear-gradient(160deg, #120b0f 0%, #1a1016 55%, #0d0a0e 100%);
+}
+
+.dk-win {
+  position: absolute;
+  inset: 6px;
+  display: flex;
+  flex-direction: column;
+  background: #0c0f14;
+  border: 1px solid #39414b;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  min-height: 0;
+}
+
+.dk-win-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 4px 0 7px;
+  background: linear-gradient(#2a313b, #222831);
+  border-bottom: 1px solid #11151b;
+  color: #d9dee5;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 0.68rem;
+  flex-shrink: 0;
+}
+.dk-win-icon { display: flex; color: #9aa4af; }
+.dk-win-name { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dk-win-ctrl { display: flex; gap: 2px; }
+.dk-win-ctrl button { width: 20px; height: 18px; display: flex; align-items: center; justify-content: center; background: none; border: none; color: #aab3bd; cursor: pointer; }
+.dk-win-ctrl button:hover { background: #3a434e; color: #fff; }
+.dk-win-ctrl .dk-close:hover { background: #c4291c; }
+
+.dk-menubar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px;
+  background: #1a1f26;
+  border-bottom: 1px solid #11151b;
+  color: #9aa4af;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 0.64rem;
+  flex-shrink: 0;
+}
+.dk-menubar button { background: none; border: 1px solid #2e3640; color: #c9d1d9; font-size: 0.62rem; padding: 1px 6px; cursor: pointer; }
+.dk-menubar button:disabled { opacity: 0.35; cursor: default; }
+.dk-menubar-right { margin-left: auto; display: flex; gap: 4px; }
+.dk-menubar-mid { flex: 1; text-align: center; }
+
+.dk-win-body { flex: 1; min-height: 0; overflow-y: auto; background: #f6f7f9; }
+.dk-win-terminale .dk-win-body { display: flex; flex-direction: column; overflow: hidden; background: #0c0f14; }
+.dk-win-terminale .kali-body { flex: 1; }
+
+.scr-window-flat { border: none; box-shadow: none; }
+
+.dk-takeover { position: absolute; inset: 0; overflow-y: auto; background: #5c0a0e; display: flex; flex-direction: column; justify-content: center; }
+.dk-takeover .scr-ransom { padding: 30px 16px; }
+.dk-takeover-x { align-self: center; margin: 8px 0 14px; background: none; border: 1px solid rgba(255,255,255,.4); color: #fff; font-size: 0.66rem; padding: 3px 10px; cursor: pointer; }
+
+.dk-taskbar {
+  display: flex;
+  gap: 2px;
+  padding: 3px 4px;
+  background: #0d1117;
+  border-top: 1px solid #222a33;
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.dk-task {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  color: #9aa4af;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 0.64rem;
+  padding: 3px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  position: relative;
+}
+.dk-task:hover { background: #161b22; color: #e6edf3; }
+.dk-task.on { background: #1c232c; color: #f0f6fc; border-color: #2e3640; border-bottom-color: #38bdf8; }
+.dk-red .dk-task.on { border-bottom-color: #f87171; }
+.dk-task.busy::after { content: ''; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: #facc15; }
+.dk-task-n { font-family: var(--font-mono); font-size: 0.56rem; background: #2e3640; color: #e6edf3; padding: 0 4px; }
+
+/* Schermo intero */
+.dk-backdrop { position: fixed; inset: 0; background: rgba(3, 5, 8, 0.72); z-index: 7990; }
+.kali-terminal.dk-max {
+  position: fixed !important;
+  inset: 3vh 3vw !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  z-index: 8000;
+}
+.dk-max .kali-body { font-size: 0.88rem; }
+.dk-max .scr-window { font-size: 0.86rem; }
+
+/* ---------------- Browser ---------------- */
+.br-tabs { display: flex; align-items: flex-end; gap: 1px; padding: 4px 4px 0; background: #1a1f26; overflow-x: auto; flex-shrink: 0; }
+.br-tab {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 150px;
+  min-width: 60px;
+  padding: 4px 6px;
+  background: #262c35;
+  color: #aab3bd;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 0.62rem;
+  cursor: pointer;
+}
+.br-tab-on { background: #f1f3f5; color: #1f2328; }
+.br-fav { width: 9px; height: 9px; flex-shrink: 0; background: #6b7c93; border-radius: 2px; }
+.br-tab-title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.br-tab-x { background: none; border: none; color: inherit; display: flex; padding: 1px; cursor: pointer; opacity: 0.7; }
+.br-tab-x:hover { opacity: 1; background: rgba(0, 0, 0, 0.1); }
+.br-newtab { color: #8b949e; padding: 0 6px 4px; font-size: 0.8rem; }
+
+.br-nav { display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: #f1f3f5; border-bottom: 1px solid #d0d5dc; flex-shrink: 0; }
+.br-btn { color: #6b7380; font-size: 0.8rem; width: 16px; text-align: center; }
+.br-url {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #d0d5dc;
+  border-radius: 12px;
+  padding: 2px 9px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: #3a4048;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.br-url-warn { border-color: #e2a3a3; }
+.br-notsafe { color: #b42318; font-family: system-ui, sans-serif; font-weight: 600; font-size: 0.58rem; flex-shrink: 0; }
+.br-bookmarks { display: flex; gap: 10px; padding: 2px 8px; background: #f1f3f5; border-bottom: 1px solid #d0d5dc; font-family: system-ui, sans-serif; font-size: 0.6rem; color: #4b535d; flex-shrink: 0; }
+
+/* ---------------- Analizzatore di rete ---------------- */
+.pk { display: flex; flex-direction: column; background: #fff; font-family: var(--font-mono); font-size: 0.62rem; }
+.pk-filter { padding: 3px 6px; background: #e6f4ea; border-bottom: 1px solid #9fd3ad; }
+.pk-filter-lbl { font-family: system-ui, sans-serif; color: #2f6f45; font-weight: 600; }
+.pk-list { max-height: 150px; overflow: auto; border-bottom: 3px solid #d0d5dc; }
+.pk-table { width: 100%; border-collapse: collapse; }
+.pk-table th { position: sticky; top: 0; background: #eef1f4; text-align: left; font-weight: 600; padding: 2px 4px; border-bottom: 1px solid #d0d5dc; font-family: system-ui, sans-serif; }
+.pk-table td { padding: 1px 4px; white-space: nowrap; }
+.pk-table tr { cursor: pointer; }
+.pk-syn td { background: #a0a0a0; color: #111; }
+.pk-synack td { background: #e7e6ff; color: #12272e; }
+.pk-tcp td { background: #e7e6ff; color: #12272e; }
+.pk-rst td { background: #a40000; color: #fffc9c; }
+.pk-dns td { background: #daeeff; color: #12272e; }
+.pk-tls td { background: #e7e6ff; color: #12272e; }
+.pk-sel td { background: #2f6fd1 !important; color: #fff !important; }
+.pk-detail { padding: 4px 6px; border-bottom: 3px solid #d0d5dc; line-height: 1.55; color: #1f2328; }
+.pk-open { color: #1f2328; font-weight: 600; }
+.pk-flags { padding-left: 14px; font-weight: 400; color: #b42318; }
+.pk-hex { margin: 0; padding: 4px 6px; background: #fff; color: #3a4048; font-size: 0.58rem; white-space: pre; overflow-x: auto; }
+
+/* ---------------- Posta ---------------- */
+.ml { display: grid; grid-template-columns: 78px 1fr; min-height: 100%; background: #fff; }
+.ml-folders { background: #eef1f4; border-right: 1px solid #d0d5dc; padding: 4px 0; font-size: 0.62rem; }
+.ml-folder { padding: 3px 6px; color: #3a4048; display: flex; justify-content: space-between; }
+.ml-on { background: #dbe4ef; font-weight: 600; }
+.ml-main { display: flex; flex-direction: column; min-width: 0; }
+.ml-list { border-bottom: 1px solid #d0d5dc; }
+.ml-item { display: grid; grid-template-columns: 6px minmax(0, 0.9fr) minmax(0, 1.3fr) auto; gap: 5px; align-items: center; padding: 3px 6px; font-size: 0.64rem; border-bottom: 1px solid #eef1f4; color: #4b535d; }
+.ml-item-on { background: #dbe8fb; color: #1f2328; font-weight: 600; }
+.ml-unread { width: 6px; height: 6px; border-radius: 50%; background: #1d4ed8; }
+.ml-from, .ml-subj { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ml-item:not(.ml-item-on) { grid-template-columns: 6px minmax(0, 0.9fr) minmax(0, 1.3fr) auto; }
+.ml-item:not(.ml-item-on)::before { content: ''; }
+.ml-time { font-size: 0.58rem; color: #6e7781; }
+.ml-hover { display: inline-block; margin-left: 6px; font-family: var(--font-mono); font-size: 0.58rem; color: #fff; background: #3a4048; padding: 1px 5px; }
+
+/* ---------------- Tema scuro per SIEM ed EDR ---------------- */
+.scr-dark { background: #10151c; color: #d9dee5; min-height: 100%; }
+.scr-dark .scr-muted { color: #8b949e; }
+.scr-dark .scr-table { background: #161b22; color: #d9dee5; }
+.scr-dark .scr-table th { background: #1c232c; color: #9aa4af; border-bottom-color: #2e3640; }
+.scr-dark .scr-table td { border-bottom-color: #222a33; }
+.scr-dark .scr-evid { background: #3a2a10 !important; box-shadow: inset 3px 0 0 #e0a200; }
+.scr-dark .scr-kpi { background: #161b22; border-color: #2e3640; color: #8b949e; }
+.scr-dark .scr-kpi b { color: #e6edf3; }
+.scr-dark .scr-kpi-crit b { color: #f87171; }
+.scr-dark .scr-kpi-high b { color: #fb923c; }
+.scr-dark .scr-tree { background: #161b22; border-color: #2e3640; }
+.scr-dark .scr-small { color: #9aa4af; }
+.scr-dark .scr-node-bad { background: #3b1d22; box-shadow: inset 3px 0 0 #f87171; }
+.scr-histo { display: flex; align-items: flex-end; gap: 2px; height: 42px; padding: 3px; background: #161b22; border: 1px solid #2e3640; }
+.scr-histo div { flex: 1; background: #2f557e; }
+.scr-histo div.hot { background: #f87171; }
+.dk-panel { overflow: hidden; }
+@media (max-width: 1320px) {
+  .dk-panel .dk-ws, .dk-panel .dk-sys, .dk-panel .dk-role { display: none; }
+  .dk-task-name { display: none; }
+  .dk-task.on .dk-task-name { display: inline; }
+}
+.dk-max .dk-panel .dk-ws, .dk-max .dk-panel .dk-sys, .dk-max .dk-panel .dk-role { display: flex; }
+.dk-max .dk-task-name { display: inline; }
+.dk-win-body { display: flex; flex-direction: column; }
+.dk-win-body > .scr-window-flat { flex: 1 0 auto; }
+.dk-win-body:has(.scr-dark) { background: #10151c; }
+.scr-window-flat:has(.scr-dark) { background: #10151c; }
+.dk-win-body:has(.scr-call) { background: #11161d; }
+.scr-window-flat:has(.scr-call) { background: #11161d; }
+
+/* =================================================================== */
+/*  Albero della Kill Chain (Red, v4)                                   */
+/* =================================================================== */
+.kc-tree {
+  background: linear-gradient(180deg, #1b1114, #140d10);
+  border: 1px solid #4a2a30;
+  border-top: 3px solid #f87171;
+  padding: 10px;
+}
+.kc-tree-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.kc-tree-head strong { font-family: var(--font-pixel); font-size: 0.72rem; color: #f4c6c2; }
+.kc-tree-head span { font-size: 0.7rem; color: var(--text-muted); }
+.kc-tree-empty { font-size: 0.78rem; color: #d1b3b3; padding: 12px; border: 1px dashed #4a2a30; }
+.kc-tree-cols { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.kc-tree-col { display: flex; flex-direction: column; gap: 6px; min-width: 132px; }
+.kc-tree-phase {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  color: #fca5a5;
+  border-bottom: 1px solid #4a2a30;
+  padding-bottom: 3px;
+}

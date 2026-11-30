@@ -10,7 +10,7 @@ import { AppWindow } from './AppScreens';
  * con le aree scoperte e alcune falle aperte, per controllarne la grafica.
  */
 export const ScreenGallery: React.FC = () => {
-  const prev: GameState = creaStato({ seed: 7, threatAgent: 'APT', modalita: 'black' });
+  const prev: GameState = creaStato({ seed: 7, threatAgent: 'APT' });
   // Stato "dopo": tutte le aree scoperte con una falla tipica
   const next: GameState = JSON.parse(JSON.stringify(prev));
   const falle: Record<AreaId, string> = { WEB: 'WEB-2', RETE: 'RETE-1', PERSONE: 'PERS-1', FISICO: 'FIS-1', FORNITORI: 'FORN-1', IOT: 'IOT-2' };
