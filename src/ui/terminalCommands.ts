@@ -1,11 +1,20 @@
 import { BLUE_CARDS, RED_CARDS, VULNS_BY_SIM_ID } from '../engine/data';
 import { AREAS, GameAction, GameState, PlayerSide } from '../engine/types';
+import { BLUE_SIM } from './kali/blue';
+import { RED_SIM } from './kali/red';
+import { creaCtx, L, SimLine } from './kali/sim';
+import { Schermo, schermoBlue, schermoRed, schermoSoc } from './kali/schermi';
+import { bloccoVistoDalRed, socView } from './kali/soc';
 
 export type TerminalLineTone = 'plain' | 'ok' | 'warn' | 'err' | 'info' | 'dim';
 
 export interface TerminalLine {
   text: string;
   tone?: TerminalLineTone;
+  /** Pausa in ms prima che la riga compaia (tempo realistico del tool). */
+  ms?: number;
+  /** Spiegazione didattica della riga. */
+  nota?: string;
 }
 
 export interface TerminalEntry {
@@ -16,6 +25,10 @@ export interface TerminalEntry {
   cardId?: string;
   command: string;
   output: TerminalLine[];
+  /** Come leggere questo output: spiegazione generale del comando. */
+  spiega?: string;
+  /** Schermata simulata dell'app usata (browser, posta, SIEM...). */
+  schermo?: Schermo | null;
 }
 
 /** Realistic Kali Linux offensive commands for all 55 Red Team cards (K1-K7) */
@@ -142,10 +155,36 @@ function vulnLabel(simId: string | null | undefined): string {
   return v ? `${v.id} (${v.name})` : simId;
 }
 
+const asLines = (l: SimLine[]): TerminalLine[] => l;
+
+/** Comando e output reali che il SOC vede quando arriva un attacco. */
+function socEntry(
+  redId: string,
+  prev: GameState,
+  next: GameState,
+  nextId: () => number,
+  extra: TerminalLine[] = []
+): TerminalEntry | null {
+  const v = socView(redId);
+  if (!v) return null;
+  const ctx = creaCtx(prev, next, `soc-${redId}`);
+  const schermo = schermoSoc(redId, ctx);
+  return {
+    id: nextId(),
+    side: 'Blue',
+    visibleTo: 'Blue',
+    round: prev.round,
+    cardId: redId,
+    command: v.cmd,
+    output: [...asLines(v.righe(ctx)), ...extra],
+    spiega: v.spiega,
+    schermo,
+  };
+}
+
 /**
- * Generates realistic Kali terminal command + dynamic output entries by diffing
- * the real game state BEFORE (`prev`) and AFTER (`next`) an action is applied.
- * Strictly enforces Fog-of-War via `visibleTo`.
+ * Genera comando + output realistici confrontando lo stato PRIMA (`prev`) e DOPO (`next`)
+ * di un'azione. Il Red vede i suoi tool, il Blue vede le tracce nei log della clinica.
  */
 export function buildTerminalEntries(
   prev: GameState,
@@ -156,97 +195,75 @@ export function buildTerminalEntries(
   const entries: TerminalEntry[] = [];
   const round = prev.round;
 
-  // 1. RED K1 RECONNAISSANCE
+  // 1. RED: RICOGNIZIONE K1
   if (action.type === 'RED_USA_K1') {
     const c = RED_CARDS[action.cardId];
     if (!c) return entries;
     const baseCmd = RED_CARD_COMMANDS[c.id] || c.command || `recon-tool ${c.id.toLowerCase()} santavenera.lab`;
-    const targetSuffix = action.targetAreas?.length ? ` --target ${action.targetAreas.join(',')}` : '';
-    const cmd = `${baseCmd}${targetSuffix}`;
+    const targetSuffix = action.targetAreas?.length ? ` # aree: ${action.targetAreas.join(',')}` : '';
+    const ctx = creaCtx(prev, next, c.id, { bersagli: action.targetAreas ?? [] });
+    const sim = RED_SIM[c.id];
 
-    const out: TerminalLine[] = [];
-    const newlyRevealed = AREAS.filter((a) => !prev.superficie[a].vistaDalRed && next.superficie[a].vistaDalRed);
-    const newlyGainedClues = next.red.indizi.filter((cl) => !prev.red.indizi.includes(cl));
-    const wafActive = prev.blue.slot.some((s) => BLUE_CARDS[s.id]?.waf);
-
-    if (c.webtool && wafActive) {
-      out.push({ text: '[-] HTTP/1.1 403 Forbidden — Request dropped by WAF (BP-04)', tone: 'err' });
-      out.push({ text: '[!] No surface data returned from WEB perimeter', tone: 'warn' });
+    let out: TerminalLine[];
+    if (c.webtool && ctx.waf) {
+      out = [
+        L('[-] HTTP/1.1 403 Forbidden', 'err', 500, 'Il WAF della clinica riconosce lo scanner dal suo comportamento e dal User-Agent e lo blocca.'),
+        L('[-] ModSecurity: Access denied with code 403 (phase 2). Matched "scanner detection" rule 913100', 'err', 100),
+        L('[!] Nessun dato raccolto sul perimetro web', 'warn', 200),
+      ];
     } else {
-      if (newlyRevealed.length > 0) {
-        for (const a of newlyRevealed) {
-          const v = next.superficie[a].vulnId;
-          out.push({
-            text: v === 'SAFE' ? `[*] Area ${a}: ${vulnLabel(v)}` : `[+] Area ${a}: FOUND ${vulnLabel(v)}`,
-            tone: v === 'SAFE' ? 'dim' : 'ok',
-          });
-        }
-      }
-      if (newlyGainedClues.length > 0) {
-        out.push({ text: `[+] Intel gathered: ${newlyGainedClues.join(', ')}`, tone: 'ok' });
-      }
-      if (c.xforce) {
-        out.push({ text: '[+] IBM X-Force CVE dossier loaded: +1 Attack bonus armed', tone: 'info' });
-      }
-      if (out.length === 0) {
-        out.push({ text: `[*] Scan completed on santavenera.lab (cost: ${prev.red.risorse - next.red.risorse} res)`, tone: 'info' });
-      }
+      out = sim ? asLines(sim.run(ctx)) : [L(`[*] Scan completed on santavenera.lab`, 'info')];
     }
 
-    // Secret Red recon stays visible ONLY to Red!
     entries.push({
       id: nextId(),
       side: 'Red',
       visibleTo: 'Red',
       round,
       cardId: c.id,
-      command: cmd,
+      command: `${baseCmd}${targetSuffix}`,
       output: out,
+      spiega: sim?.spiega,
+      schermo: c.webtool && ctx.waf ? null : schermoRed(c.id, 'run', ctx),
     });
 
-    // If WAF blocked a web scan OR an active scan left a visible red cube on an area, Blue SOC gets a real IDS/WAF log!
+    // Il Blue vede le tracce solo se la scansione è rumorosa (cubetto) o bloccata dal WAF.
     const newCubes = AREAS.filter((a) => !prev.superficie[a].cubettoRosso && next.superficie[a].cubettoRosso);
-    if (c.webtool && wafActive) {
-      entries.push({
-        id: nextId(),
-        side: 'Blue',
-        visibleTo: 'both',
-        round,
-        cardId: 'BP-04',
-        command: 'tail -n 3 /var/log/modsecurity/audit.log',
-        output: [
-          { text: '[!] WAF ALERT: Blocked automated web probe targeting santavenera.lab', tone: 'warn' },
-          { text: '[+] Action: 403 DROP · Surface exposure prevented', tone: 'ok' },
-        ],
-      });
-    } else if (c.active && newCubes.length > 0) {
+    if (c.webtool && ctx.waf) {
       entries.push({
         id: nextId(),
         side: 'Blue',
         visibleTo: 'Blue',
         round,
-        command: 'suricata-cli --alerts --last 1',
+        cardId: 'BP-04',
+        command: 'tail -n 2 /var/log/modsecurity/audit.log',
         output: [
-          { text: `[!] ANOMALY DETECTED: External probe activity on area ${newCubes.join(', ')}`, tone: 'warn' },
-          { text: '[*] Telemetry marker (CUBO) placed on clinical DMZ switchboard', tone: 'info' },
+          L(`[client 203.0.113.47] ModSecurity: Access denied with code 403. Matched rule 913100 "Found User-Agent associated with security scanner" [hostname "www.santavenera.lab"]`, 'warn', 300),
+          L('[+] Richiesta scartata: lo scanner non ha raccolto informazioni', 'ok', 200),
         ],
+        spiega: 'Il WAF ha riconosciuto lo scanner del Red e ha risposto 403. Il SOC vede il tentativo nel log di audit.',
       });
+    } else if (c.active && newCubes.length > 0) {
+      const e = socEntry(c.id, prev, next, nextId, [
+        L(`[*] Area segnata come osservata: ${newCubes.join(', ')}`, 'info', 200),
+      ]);
+      if (e) entries.push(e);
     }
-
     return entries;
   }
 
-  // 2. RED PLAYS CARD (K2-K7)
+  // 2. RED GIOCA UNA CARTA (K2-K7)
   if (action.type === 'RED_GIOCA_CARTA') {
     const cid = prev.red.mano[action.handIndex];
     const c = cid ? RED_CARDS[cid] : null;
     if (!c) return entries;
 
     const cmd = RED_CARD_COMMANDS[c.id] || `exploit-exec --module ${c.id.toLowerCase()} santavenera.lab`;
+    const sim = RED_SIM[c.id];
+    const ctx = creaCtx(prev, next, c.id);
     const isAttack = next.fase === 'RISPOSTA_BLUE' && next.attaccoInCorso;
 
     if (isAttack && next.attaccoInCorso) {
-      // Red sees its own offensive command & payload dispatch
       entries.push({
         id: nextId(),
         side: 'Red',
@@ -255,34 +272,22 @@ export function buildTerminalEntries(
         cardId: c.id,
         command: cmd,
         output: [
-          { text: `[*] Dispatching payload [${c.id}] ${c.name} -> santavenera.lab`, tone: 'warn' },
-          {
-            text: `[*] Attack score: ${next.attaccoInCorso.punteggio} · Traces: ${next.attaccoInCorso.tracce.join(', ')}`,
-            tone: 'info',
-          },
-          { text: '[*] Awaiting target response...', tone: 'dim' },
+          ...(sim ? asLines(sim.run(ctx)) : []),
+          L(`[*] Forza attacco ${next.attaccoInCorso.punteggio} · tracce lasciate: ${next.attaccoInCorso.tracce.join(', ')}`, 'dim', 200,
+            'Le tracce sono i segni che l\'attacco lascia nei sistemi: le difese del Blue che controllano quelle tracce possono fermarlo.'),
+          L('[*] In attesa della risposta del bersaglio...', 'dim', 200),
         ],
+        spiega: sim?.spiega,
+        schermo: schermoRed(c.id, 'run', ctx),
       });
 
-      // Blue sees ONLY its own SOC intrusion alert on the Blue terminal
-      entries.push({
-        id: nextId(),
-        side: 'Blue',
-        visibleTo: 'Blue',
-        round,
-        cardId: c.id,
-        command: 'wazuh-alert --live --inbound',
-        output: [
-          { text: `[!] INBOUND ATTACK DETECTED: [${c.id}] ${c.name}`, tone: 'err' },
-          {
-            text: `[*] Severity score: ${next.attaccoInCorso.punteggio} · Observed traces: ${next.attaccoInCorso.tracce.join(', ')}`,
-            tone: 'warn',
-          },
-          { text: '[*] Awaiting SOC defensive response...', tone: 'dim' },
-        ],
-      });
+      const soc = socEntry(c.id, prev, next, nextId, [
+        L(`[!] ALLARME: attività ostile in corso (forza ${next.attaccoInCorso.punteggio}). Tracce: ${next.attaccoInCorso.tracce.join(', ')}`, 'err', 300,
+          'Per bloccare, il Blue deve rispondere con difese che controllano almeno una di queste tracce e con forza sufficiente.'),
+      ]);
+      if (soc) entries.push(soc);
     } else {
-      // Secret setup / Kill Chain prep (e.g. K2) -> STRICTLY hidden from Blue!
+      // Preparazione (es. K2): avviene sul computer del Red, il Blue non vede nulla.
       entries.push({
         id: nextId(),
         side: 'Red',
@@ -291,17 +296,23 @@ export function buildTerminalEntries(
         cardId: c.id,
         command: cmd,
         output: [
-          { text: `[+] Module ${c.id} (${c.name}) staged in offensive chain`, tone: 'ok' },
+          ...(sim ? asLines(sim.run(ctx)) : [L(`[+] Modulo ${c.id} (${c.name}) pronto`, 'ok')]),
           ...(c.unlocks.length > 0
-            ? [{ text: `[*] Unlocked next vectors: ${c.unlocks.join(', ')}`, tone: 'info' as TerminalLineTone }]
+            ? [L(`[*] Prossimi passi sbloccati: ${c.unlocks.join(', ')}`, 'info', 200)]
+            : []),
+          ...(sim && ctx.tracce.length === 0 && c.phase === 2
+            ? [L('[*] Nessuna traccia lasciata: tutto è avvenuto sulla macchina del Red', 'dim', 150,
+                'L\'armamento non tocca i sistemi della clinica, per questo il SOC non può vederlo.')]
             : []),
         ],
+        spiega: sim?.spiega,
+        schermo: schermoRed(c.id, 'run', ctx),
       });
     }
     return entries;
   }
 
-  // 3. BLUE PLAYS CARD (Slot or Instant)
+  // 3. BLUE GIOCA UNA CARTA (slot o istantanea)
   if (action.type === 'BLUE_GIOCA_CARTA') {
     const cid = prev.blue.mano[action.handIndex];
     const b = cid ? BLUE_CARDS[cid] : null;
@@ -313,225 +324,138 @@ export function buildTerminalEntries(
     if (action.targetPile) cmd += ` --queue K${action.targetPile}`;
     if (action.targetPatientIds?.length) cmd += ` --patients ${action.targetPatientIds.length}`;
 
-    // Covered slot deployment -> STRICTLY hidden from Red!
+    const ctx = creaCtx(prev, next, b.id, {
+      bersagli: action.targetAreas ?? (action.targetArea ? [action.targetArea] : []),
+    });
+    const sim = BLUE_SIM[b.id];
+    const out: TerminalLine[] = sim ? [...asLines(sim.run(ctx))] : [L(`[+] Eseguito [${b.id}] ${b.name}`, 'ok')];
+
     if (b.play === 'slot') {
-      const slotNum = next.blue.slot.length;
-      const out: TerminalLine[] = [
-        { text: `[+] Control [${b.id}] ${b.name} armed in SLOT #${slotNum} (covert)`, tone: 'ok' },
-      ];
+      out.push(L(`[*] Controllo attivo nello slot #${next.blue.slot.length} (coperto: il Red non sa quale sia)`, 'dim', 200));
       if (b.checklist.length > 0) {
-        out.push({ text: `[*] Monitoring traces: ${b.checklist.join(', ')} · Defense score: ${b.score ?? 'SUPP +1'}`, tone: 'info' });
+        out.push(L(`[*] Tracce sorvegliate: ${b.checklist.join(', ')} · forza difesa: ${b.score ?? 'supporto +1'}`, 'info', 100,
+          'Questa difesa può fermare gli attacchi che lasciano almeno una di queste tracce.'));
       }
-      const newlyClosed = AREAS.filter((a) => !prev.superficie[a].chiusa && next.superficie[a].chiusa);
-      if (newlyClosed.length > 0) {
-        out.push({ text: `[+] Auto-remediated area: ${newlyClosed.join(', ')}`, tone: 'ok' });
-      }
-      entries.push({
-        id: nextId(),
-        side: 'Blue',
-        visibleTo: 'Blue',
-        round,
-        cardId: b.id,
-        command: cmd,
-        output: out,
-      });
-      return entries;
-    }
-
-    // Instant Blue action
-    const out: TerminalLine[] = [];
-    const isPrivateIntel = b.va > 0 || b.ti || b.id === 'BD-12' || b.id === 'BD-10';
-    const newlyClosed = AREAS.filter((a) => !prev.superficie[a].chiusa && next.superficie[a].chiusa);
-    const newlySeenBlue = AREAS.filter((a) => !prev.superficie[a].vistaDalBlue && next.superficie[a].vistaDalBlue);
-
-    if (newlyClosed.length > 0) {
-      for (const a of newlyClosed) {
-        out.push({ text: `[+] Remediated & CLOSED ${a}: ${vulnLabel(next.superficie[a].vulnId)}`, tone: 'ok' });
-      }
-    }
-    if (newlySeenBlue.length > 0) {
-      for (const a of newlySeenBlue) {
-        out.push({ text: `[*] Audit ${a}: ${vulnLabel(next.superficie[a].vulnId)}`, tone: 'info' });
-      }
-    }
-    if (prev.ransomwareAttivo && !next.ransomwareAttivo) {
-      out.push({ text: '[+] EHR restored from immutable offline backup — Ransomware neutralized!', tone: 'ok' });
-    }
-    if (prev.notifichePendenti.length > next.notifichePendenti.length) {
-      out.push({ text: '[+] GDPR Art. 33 breach notification filed with Garante (fine avoided)', tone: 'ok' });
-    }
-    if (prev.red.catena.length > next.red.catena.length) {
-      out.push({ text: '[+] Threat hunt succeeded: 1 active adversary artifact eradicated', tone: 'ok' });
     }
     if (prev.red.indizi.includes('I-CRED') && !next.red.indizi.includes('I-CRED')) {
-      out.push({ text: '[+] Credentials rotated — compromised tokens (I-CRED) invalidated', tone: 'ok' });
+      out.push(L('[+] Credenziali rubate dal Red (I-CRED) invalidate', 'ok', 200));
     }
-    if (b.id === 'BD-12') {
-      out.push({ text: '[+] Pentest report delivered — adversary active vectors exposed for this round', tone: 'ok' });
-    }
-    if (out.length === 0) {
-      out.push({ text: `[+] Executed [${b.id}] ${b.name}`, tone: 'ok' });
+    if (prev.notifichePendenti.length > next.notifichePendenti.length) {
+      out.push(L('[+] Notifica GDPR depositata: sanzione evitata', 'ok', 200));
     }
 
+    const isPrivate = b.play === 'slot' || b.va > 0 || b.ti || b.id === 'BD-12' || b.id === 'BD-10';
     entries.push({
       id: nextId(),
       side: 'Blue',
-      visibleTo: isPrivateIntel ? 'Blue' : 'both',
+      visibleTo: isPrivate ? 'Blue' : 'both',
       round,
       cardId: b.id,
       command: cmd,
       output: out,
+      spiega: sim?.spiega,
+      schermo: schermoBlue(b.id, ctx),
     });
     return entries;
   }
 
-  // 4. BLUE RESPONDS TO ATTACK
-  if (action.type === 'BLUE_RISPONDI' && prev.attaccoInCorso) {
+  // 4/5. ESITO DELL'ATTACCO: il Blue risponde o lascia passare
+  if ((action.type === 'BLUE_RISPONDI' || action.type === 'BLUE_PASSA_RISPOSTA') && prev.attaccoInCorso) {
     const atk = prev.attaccoInCorso;
     const atkCard = RED_CARDS[atk.cardId];
-    const blocked = next.red.scarti.length > prev.red.scarti.length;
+    const sim = RED_SIM[atk.cardId];
+    const blocked = action.type === 'BLUE_RISPONDI' && next.red.scarti.length > prev.red.scarti.length;
 
-    const primaryIds = action.primaries
-      .map((p) => {
-        if (p.source === 'slot') {
-          return prev.blue.slot.find((s) => s.uid === p.slotUid)?.id;
-        }
-        return prev.blue.mano[p.handIndex];
-      })
-      .filter((x): x is string => Boolean(x));
+    const primaryIds =
+      action.type === 'BLUE_RISPONDI'
+        ? action.primaries
+            .map((p) => (p.source === 'slot' ? prev.blue.slot.find((s) => s.uid === p.slotUid)?.id : prev.blue.mano[p.handIndex]))
+            .filter((x): x is string => Boolean(x))
+        : [];
 
-    const cmd =
+    const ctx = creaCtx(prev, next, `esito-${atk.cardId}`, { difese: primaryIds });
+    const deltaFatt = next.fatturato - prev.fatturato;
+
+    // Blue
+    const blueCmd =
       primaryIds.length > 0
         ? primaryIds.map((id) => BLUE_CARD_COMMANDS[id] || `soc-defend --card ${id}`).join(' && ')
-        : 'soc-defend --respond';
-
+        : 'journalctl -p crit -n 3 --no-pager';
     const blueOut: TerminalLine[] = [];
     if (blocked) {
-      blueOut.push({
-        text: `[+] ATTACK BLOCKED: ${atk.cardId} (${atkCard?.name ?? ''}) neutralized by ${primaryIds.join(' + ')}`,
-        tone: 'ok',
-      });
-      if (prev.red.indizi.includes('I-CRED') && !next.red.indizi.includes('I-CRED')) {
-        blueOut.push({ text: '[+] Side-effect: Stolen credentials (I-CRED) revoked', tone: 'info' });
-      }
-      if (prev.red.catena.length > next.red.catena.length) {
-        blueOut.push({ text: '[+] Host isolated: adversary persistence purged', tone: 'info' });
-      }
+      blueOut.push(L(`[+] ATTACCO BLOCCATO: ${atkCard?.name ?? atk.cardId} fermato da ${primaryIds.map((id) => BLUE_CARDS[id]?.name ?? id).join(' + ')}`, 'ok', 400,
+        'La difesa controllava una delle tracce dell\'attacco e aveva forza sufficiente.'));
+      if (prev.red.indizi.includes('I-CRED') && !next.red.indizi.includes('I-CRED')) blueOut.push(L('[+] Credenziali rubate revocate', 'ok', 150));
+      if (prev.red.catena.length > next.red.catena.length) blueOut.push(L('[+] Host isolato: accesso dell\'attaccante rimosso', 'ok', 150));
     } else {
-      blueOut.push({
-        text: `[-] DEFENSE INSUFFICIENT against ${atk.cardId} (score ${atk.punteggio}) — BREACH!`,
-        tone: 'err',
-      });
-      const deltaFatt = next.fatturato - prev.fatturato;
-      if (deltaFatt < 0) {
-        blueOut.push({ text: `[!] Clinical revenue impact: ${deltaFatt} (Fatturato: ${next.fatturato}/25)`, tone: 'err' });
-      }
+      blueOut.push(L(primaryIds.length ? `[-] Difesa insufficiente contro ${atkCard?.name ?? atk.cardId} (forza ${atk.punteggio})` : `[-] Nessuna difesa attivata contro ${atkCard?.name ?? atk.cardId}`, 'err', 400,
+        primaryIds.length ? 'La difesa non copriva le tracce dell\'attacco o era troppo debole.' : 'Senza una difesa che sorveglia le tracce giuste, l\'attacco passa.'));
+      if (deltaFatt < 0) blueOut.push(L(`[!] Impatto: ${deltaFatt} Fatturato (ora ${next.fatturato})`, 'err', 200));
+      if (next.ransomwareAttivo && !prev.ransomwareAttivo) blueOut.push(L('[!] RANSOMWARE ATTIVO: -2 Fatturato a ogni round finché non si ripristina dal backup', 'err', 200));
+      if (next.notifichePendenti.length > prev.notifichePendenti.length) blueOut.push(L('[!] Violazione di dati personali: notifica al Garante entro 72 ore (GDPR art. 33)', 'warn', 200,
+        'Nel gioco hai un tempo limitato per giocare "Notifica al Garante" ed evitare la multa.'));
     }
-
     entries.push({
       id: nextId(),
       side: 'Blue',
       visibleTo: 'both',
       round,
-      cardId: primaryIds[0],
-      command: cmd,
+      cardId: primaryIds[0] ?? atk.cardId,
+      command: blueCmd,
       output: blueOut,
     });
 
-    // Matching outcome feedback on Red's terminal
+    // Red
     entries.push({
       id: nextId(),
       side: 'Red',
       visibleTo: 'both',
       round,
       cardId: atk.cardId,
-      command: `# result: ${atk.cardId} -> santavenera.lab`,
+      command: `# esito: ${atkCard?.name ?? atk.cardId}`,
       output: blocked
-        ? [
-            { text: `[-] CONNECTION RESET BY PEER — Blocked by ${primaryIds.join(' + ')}`, tone: 'err' },
-            { text: '[-] Exploit discarded', tone: 'warn' },
-          ]
+        ? [...asLines(bloccoVistoDalRed(ctx)), L('[-] Carta scartata', 'warn', 200)]
         : [
-            { text: `[+] PERIMETER BREACHED — ${atk.cardId} succeeded despite Blue response`, tone: 'ok' },
-            { text: `[*] Target Fatturato now: ${next.fatturato}/25`, tone: 'info' },
+            ...(sim?.ok ? asLines(sim.ok(ctx)) : [L(`[+] ${atkCard?.name ?? atk.cardId}: riuscito`, 'ok', 400)]),
+            ...(deltaFatt < 0 ? [L(`[+] Danno alla clinica: ${deltaFatt} Fatturato`, 'ok', 200)] : []),
           ],
+      schermo: blocked ? null : schermoRed(atk.cardId, 'ok', ctx),
     });
     return entries;
   }
 
-  // 5. BLUE PASSES RESPONSE (UNBLOCKED BREACH)
-  if (action.type === 'BLUE_PASSA_RISPOSTA' && prev.attaccoInCorso) {
-    const atk = prev.attaccoInCorso;
-    const atkCard = RED_CARDS[atk.cardId];
-    const deltaFatt = next.fatturato - prev.fatturato;
-
-    entries.push({
-      id: nextId(),
-      side: 'Red',
-      visibleTo: 'both',
-      round,
-      cardId: atk.cardId,
-      command: `# result: ${atk.cardId} -> santavenera.lab`,
-      output: [
-        { text: `[+] EXPLOIT SUCCEEDED (no mitigation) — ${atkCard?.name ?? atk.cardId}`, tone: 'ok' },
-        ...(deltaFatt < 0
-          ? [{ text: `[+] Direct impact: ${deltaFatt} Fatturato (${next.fatturato}/25 remaining)`, tone: 'ok' as TerminalLineTone }]
-          : []),
-        ...(next.ransomwareAttivo && !prev.ransomwareAttivo
-          ? [{ text: '[+] RANSOMWARE ENCRYPTION ACTIVE (-2 Fatturato/round)', tone: 'warn' as TerminalLineTone }]
-          : []),
-      ],
-    });
-
-    entries.push({
-      id: nextId(),
-      side: 'Blue',
-      visibleTo: 'both',
-      round,
-      cardId: atk.cardId,
-      command: 'journalctl -u santavenera-soc --priority=crit -n 2',
-      output: [
-        { text: `[!] CRITICAL BREACH: Unmitigated ${atk.cardId} (${atkCard?.name ?? ''})`, tone: 'err' },
-        { text: `[!] System integrity: Fatturato ${next.fatturato}/25 · GDPR pending: ${next.notifichePendenti.length}`, tone: 'warn' },
-      ],
-    });
-    return entries;
-  }
-
-  // 6. RED SELECTS TARGET PATIENTS FOR DATA BREACH
+  // 6. RED SCEGLIE I PAZIENTI (furto, lettura, alterazione)
   if (action.type === 'RED_SCEGLI_PAZIENTI') {
     const names = action.patientIds.map((pid) => prev.pazienti.find((p) => p.id === pid)?.shortName ?? pid);
     const leftCount = next.pazientiUsciti - prev.pazientiUsciti;
+    const cardId = prev.bersaglioPendente?.cardId ?? 'K7-01';
+    const sim = RED_SIM[cardId];
+    const ctx = creaCtx(prev, next, `pazienti-${cardId}`, { pazienti: names });
+
     entries.push({
       id: nextId(),
       side: 'Red',
       visibleTo: 'Red',
       round,
-      command: `ehr-exfil --records ${names.map((n) => `"${n}"`).join(',')}`,
+      cardId,
+      command: RED_CARD_COMMANDS[cardId] ?? `ehr-exfil --records ${names.join(',')}`,
       output: [
-        { text: `[+] Compromised patient records: ${names.join(', ')}`, tone: 'ok' },
-        ...(leftCount > 0
-          ? [{ text: `[+] ${leftCount} patient(s) lost trust and left Clinica Santa Venera!`, tone: 'warn' as TerminalLineTone }]
-          : []),
+        ...(sim?.dati ? asLines(sim.dati(ctx)) : [L(`[+] Cartelle compromesse: ${names.join(', ')}`, 'ok')]),
+        ...(leftCount > 0 ? [L(`[+] ${leftCount} paziente/i hanno perso fiducia e lasciato la clinica`, 'warn', 200)] : []),
       ],
+      spiega: 'Ogni riga è la cartella clinica di una persona: diagnosi, terapie, esami. Per questo i dati sanitari sono tra i più protetti dal GDPR.',
+      schermo: schermoRed(cardId, 'dati', ctx),
     });
-    entries.push({
-      id: nextId(),
-      side: 'Blue',
-      visibleTo: 'Blue',
-      round,
-      command: 'dlp-ehr --incident-report --last',
-      output: [
-        { text: `[!] DATA BREACH ALERT: Patient records compromised (${names.join(', ')})`, tone: 'err' },
-        ...(leftCount > 0
-          ? [{ text: `[!] ${leftCount} patient(s) withdrew trust and left the clinic`, tone: 'warn' as TerminalLineTone }]
-          : []),
-      ],
-    });
+
+    const soc = socEntry(cardId, prev, next, nextId, [
+      L(`[!] Cartelle coinvolte: ${names.join(', ')}`, 'err', 200),
+      ...(leftCount > 0 ? [L(`[!] ${leftCount} paziente/i hanno lasciato la clinica`, 'warn', 200)] : []),
+    ]);
+    if (soc) entries.push(soc);
     return entries;
   }
 
-  // 7. RED CVE FREE AREA PEEK (Red-only!)
+  // 7. EVENTO: il Red guarda gratis un'area (bollettino CVE)
   if (action.type === 'EVENTO_SCEGLI_AREA') {
     const v = next.superficie[action.area].vulnId;
     entries.push({
@@ -539,8 +463,9 @@ export function buildTerminalEntries(
       side: 'Red',
       visibleTo: 'Red',
       round,
-      command: `cve-scanner --advisory-2026 --target-area ${action.area}`,
-      output: [{ text: `[+] Area ${action.area}: ${vulnLabel(v)}`, tone: v === 'SAFE' ? 'dim' : 'ok' }],
+      command: `cve-feed --advisory-2026 --match ${action.area}`,
+      output: [L(`[+] Area ${action.area}: ${vulnLabel(v)}`, v === 'SAFE' ? 'dim' : 'ok', 500)],
+      spiega: 'Quando esce un bollettino di sicurezza, gli attaccanti controllano subito chi è ancora vulnerabile.',
     });
     return entries;
   }

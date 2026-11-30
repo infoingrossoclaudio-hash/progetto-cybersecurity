@@ -14,6 +14,7 @@ import { GameAction, GameState, PlayerSide, TraceId } from './engine/types';
 import { ActionModals } from './ui/components/ActionModals';
 import { AudioModal } from './ui/components/AudioModal';
 import { ActiveFx, EffectsLayer } from './ui/components/EffectsLayer';
+import { FirstGameTour, tourGiaVisto } from './ui/components/FirstGameTour';
 import { GameBoard } from './ui/components/GameBoard';
 import { MainMenu, MatchStartConfig } from './ui/components/MainMenu';
 import { PassDeviceOverlay } from './ui/components/PassDeviceOverlay';
@@ -33,6 +34,9 @@ export const App: React.FC = () => {
 
   // Hot-seat privacy curtain
   const [passCurtainSide, setPassCurtainSide] = useState<PlayerSide | null>(null);
+
+  // Tutorial guidato: parte da solo alla prima partita, poi si riapre dal pulsante in alto
+  const [tourOpen, setTourOpen] = useState(false);
   const prevHotseatActorRef = useRef<PlayerSide | null>(null);
 
   // Modals & FX
@@ -70,6 +74,7 @@ export const App: React.FC = () => {
     setManualOpen(null);
     setTerminalEntries([]);
     autoOpenedAttackRef.current = null;
+    setTourOpen(!cfg.replay && !tourGiaVisto());
 
     if (cfg.replay) {
       const rebuilt = ricostruisciDaReplay(cfg.replay);
@@ -169,6 +174,8 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (screen !== 'game' || !gameState || !matchConfig || matchConfig.playMode !== 'vs_ai') return;
     if (!activeActor || activeActor === matchConfig.humanSide || gameState.fase === 'FINE_PARTITA') return;
+    // L'IA aspetta finché il giocatore legge il tutorial
+    if (tourOpen) return;
 
     const timer = window.setTimeout(() => {
       const aiVista = vista(gameState, activeActor);
@@ -186,7 +193,7 @@ export const App: React.FC = () => {
     }, 360);
 
     return () => window.clearTimeout(timer);
-  }, [screen, gameState, matchConfig, activeActor]);
+  }, [screen, gameState, matchConfig, activeActor, tourOpen]);
 
   // Auto-open Aegis Codex for human Blue when Red reveals an attack (Full v3 mode only)
   const viewerSide: PlayerSide = useMemo(() => {
@@ -199,7 +206,7 @@ export const App: React.FC = () => {
 
   // In Simplified Mode, auto-resolve tedious Red setup/draw phases (Ricerca Mirata x3, Scarto >7, Evento CVE)
   useEffect(() => {
-    if (screen !== 'game' || !gameState || !matchConfig || !simplifiedMode || passCurtainSide) return;
+    if (screen !== 'game' || !gameState || !matchConfig || !simplifiedMode || passCurtainSide || tourOpen) return;
     if (activeActor !== 'Red') return;
     if (matchConfig.playMode === 'vs_ai' && matchConfig.humanSide !== 'Red') return;
 
@@ -220,7 +227,7 @@ export const App: React.FC = () => {
     }, 140);
 
     return () => window.clearTimeout(timer);
-  }, [screen, gameState, matchConfig, simplifiedMode, activeActor, passCurtainSide]);
+  }, [screen, gameState, matchConfig, simplifiedMode, activeActor, passCurtainSide, tourOpen]);
 
   useEffect(() => {
     if (screen !== 'game' || !gameState || passCurtainSide || simplifiedMode) return;
@@ -324,7 +331,18 @@ export const App: React.FC = () => {
                   soundEngine.playClick();
                   setScreen('menu');
                 }}
+                onOpenTour={() => {
+                  soundEngine.playPanelOpen();
+                  setTourOpen(true);
+                }}
               />
+
+              {tourOpen && (
+                <FirstGameTour
+                  side={matchConfig.playMode === 'hotseat' ? 'both' : matchConfig.humanSide}
+                  onClose={() => setTourOpen(false)}
+                />
+              )}
 
               {activeActor === viewerSide &&
                 !(

@@ -9,6 +9,7 @@ import {
 import { GameAction, GameVista, PlayerSide, TraceId } from '../../engine/types';
 import { CardBackView, CardView } from './CardView';
 import { CyberTerminal } from './CyberTerminal';
+import { KillChainGuide } from './KillChainGuide';
 import { EventLog } from './EventLog';
 import { PlagueClinicMap, PlagueDualBars } from './TelemetryWidgets';
 import { CLUE_LABEL, clueTip } from '../glossary';
@@ -43,6 +44,7 @@ interface GameBoardProps {
   onOpenManual: (side: PlayerSide, traces?: TraceId[]) => void;
   onOpenAudio: () => void;
   onExitToMenu: () => void;
+  onOpenTour: () => void;
 }
 
 function computeRedCostVista(v: GameVista, cardId: string): number {
@@ -92,6 +94,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   onOpenManual,
   onOpenAudio,
   onExitToMenu,
+  onOpenTour,
 }) => {
   const [inspectedCard, setInspectedCard] = useState<{ side: 'Red' | 'Blue'; id: string } | null>(null);
   const [leftTab, setLeftTab] = useState<LeftTab>('card');
@@ -366,7 +369,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         </div>
 
         {/* Operations Controls */}
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} data-tour="guide">
+          <button type="button" className="btn-pixel" onClick={onOpenTour} title="Riapri il tutorial guidato">
+            Tutorial
+          </button>
           <button type="button" className="btn-pixel btn-blue" onClick={() => onOpenManual('Blue', vista.attaccoInCorso?.tracce)}>
             <IconBook size={14} /> Guida Difesa
           </button>
@@ -456,6 +462,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           {/* UPPER ROW: Compact Booth Inspector (left) + SOC Desk Board (right) */}
           <div className="arena-upper-row">
             <aside className="booth-sidebar">
+              <KillChainGuide vista={vista} legal={legal} viewerSide={viewerSide} />
               <div className="booth-tabs">
                 <button
                   type="button"
@@ -682,7 +689,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
           {/* Quick Recon Bar for Red */}
           {viewerSide === 'Red' && isMyTurn && vista.fase === 'OPERAZIONI_RED' && (
-            <div className="pixel-box-red" style={{ padding: 10 }}>
+            <div className="pixel-box-red" style={{ padding: 10 }} data-tour="recon">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
                 <strong style={{ fontFamily: 'var(--font-pixel)', color: 'var(--paper-cream)', fontSize: '0.7rem' }}>
                   STRUMENTI DI RICOGNIZIONE

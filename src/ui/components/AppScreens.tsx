@@ -1,0 +1,514 @@
+import React from 'react';
+import type { Schermo, Segnale, Sev } from '../kali/schermi';
+
+/**
+ * Le "finestre" simulate della postazione: browser, posta, dashboard SOC, EDR...
+ * Grafica volutamente generica: nessun marchio reale.
+ */
+
+const Segnali: React.FC<{ segnali?: Segnale[]; note: boolean }> = ({ segnali, note }) =>
+  note && segnali?.length ? (
+    <div className="scr-segnali">
+      <div className="scr-segnali-tag">SEGNALI D'ALLARME</div>
+      <ol>
+        {segnali.map((s, i) => (
+          <li key={i}>{s.testo}</li>
+        ))}
+      </ol>
+    </div>
+  ) : null;
+
+const SEV_CLASS: Record<Sev, string> = {
+  Critica: 'scr-sev-crit',
+  Alta: 'scr-sev-high',
+  Media: 'scr-sev-med',
+  Bassa: 'scr-sev-low',
+  Info: 'scr-sev-info',
+};
+
+function Corpo({ s, note }: { s: Schermo; note: boolean }): React.ReactElement {
+  switch (s.app) {
+    case 'ricerca':
+      return (
+        <div className="scr-pad">
+          <div className="scr-searchbox">{s.query}</div>
+          {s.risultati.map((r, i) => (
+            <div key={i} className={`scr-result ${r.evid ? 'scr-evid' : ''}`}>
+              <div className="scr-result-url">{r.url}</div>
+              <div className="scr-result-title">{r.titolo}</div>
+              <div className="scr-result-snip">{r.snippet}</div>
+            </div>
+          ))}
+        </div>
+      );
+
+    case 'shodan':
+      return (
+        <div className="scr-pad">
+          <div className="scr-searchbox">{s.query}</div>
+          <div className="scr-muted">Risultati totali: {s.totale}</div>
+          {s.hosts.map((h, i) => (
+            <div key={i} className={`scr-card ${h.evid ? 'scr-evid' : ''}`}>
+              <div className="scr-row">
+                <strong>{h.ip}</strong>
+                <span className="scr-muted">{h.host}</span>
+              </div>
+              <div className="scr-ports">
+                {h.porte.map((p) => (
+                  <span key={p} className="scr-chip">
+                    {p}
+                  </span>
+                ))}
+              </div>
+              <div className="scr-mono">{h.banner}</div>
+              {h.vulns.length > 0 && (
+                <div className="scr-vulns">
+                  {h.vulns.map((v) => (
+                    <span key={v} className="scr-chip scr-chip-red">
+                      {v}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      );
+
+    case 'breach':
+      return (
+        <div className="scr-pad">
+          <div className="scr-big">
+            {s.righe.length ? `${s.righe.length} account di ${s.dominio} compromessi` : `Nessun account di ${s.dominio} trovato`}
+          </div>
+          {s.righe.map((r, i) => (
+            <div key={i} className="scr-card scr-evid">
+              <div className="scr-mono">{r.email}</div>
+              {r.password && <div className="scr-mono scr-red">password: {r.password}</div>}
+              <div className="scr-muted">{r.fonti.join(' · ')}</div>
+            </div>
+          ))}
+        </div>
+      );
+
+    case 'social':
+      return (
+        <div className="scr-pad">
+          {s.profili.map((p, i) => (
+            <div key={i} className="scr-card scr-profile">
+              <div className="scr-avatar">{p.nome.split(' ').map((x) => x[0]).join('')}</div>
+              <div>
+                <div className="scr-result-title">{p.nome}</div>
+                <div className="scr-muted">{p.ruolo}</div>
+                {p.righe.map((r, j) => (
+                  <div key={j} className="scr-small">
+                    {r}
+                  </div>
+                ))}
+                {note && p.evid && <div className="scr-flag">{p.evid}</div>}
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+
+    case 'report':
+      return (
+        <div className="scr-pad">
+          <div className="scr-big">{s.intestazione}</div>
+          <table className="scr-table">
+            <tbody>
+              {s.righe.map((r, i) => (
+                <tr key={i} className={r.evid ? 'scr-evid' : ''}>
+                  <td className="scr-k">{r.k}</td>
+                  <td>{r.v}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+
+    case 'vulnscan':
+      return (
+        <div className="scr-pad">
+          <div className="scr-muted">Target: {s.target}</div>
+          <table className="scr-table">
+            <thead>
+              <tr>
+                <th>Gravità</th>
+                <th>Vulnerabilità</th>
+                <th>CVSS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {s.righe.map((r, i) => (
+                <tr key={i}>
+                  <td>
+                    <span className={`scr-sev ${SEV_CLASS[r.sev]}`}>{r.sev}</span>
+                  </td>
+                  <td>
+                    {r.nome}
+                    <div className="scr-muted">{r.host}</div>
+                  </td>
+                  <td className="scr-mono">{r.cvss}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+
+    case 'documento':
+      return (
+        <div className="scr-doc">
+          <div className="scr-doc-bar">{s.barra}</div>
+          <div className="scr-doc-page">
+            {s.corpo.map((c, i) => (
+              <p key={i} className={i === 0 ? 'scr-doc-head' : ''}>
+                {c}
+              </p>
+            ))}
+          </div>
+        </div>
+      );
+
+    case 'mail':
+      return (
+        <div className="scr-mail">
+          <div className="scr-muted scr-pad-x">{s.cartella}</div>
+          {s.banner && <div className="scr-mail-banner">{s.banner}</div>}
+          <div className="scr-mail-head">
+            <div className="scr-mail-subj">{s.oggetto}</div>
+            <div>
+              <span className="scr-muted">Da: </span>
+              <span className={note ? 'scr-red' : ''}>{s.da}</span>
+            </div>
+            <div>
+              <span className="scr-muted">A: </span>
+              {s.a}
+            </div>
+          </div>
+          <div className="scr-mail-body">
+            {s.corpo.map((c, i) => (
+              <p key={i}>{c}</p>
+            ))}
+            {s.link && <span className="scr-mail-btn">{s.link}</span>}
+            {s.allegato && <div className="scr-attach">{s.allegato}</div>}
+          </div>
+          <Segnali segnali={s.segnali} note={note} />
+        </div>
+      );
+
+    case 'login':
+      return (
+        <div className="scr-pad">
+          <div className="scr-login">
+            <div className="scr-login-brand">{s.marchio}</div>
+            <div className="scr-input">nome.cognome@santavenera.lab</div>
+            <div className="scr-input">••••••••••</div>
+            <div className="scr-login-btn">Accedi</div>
+          </div>
+          {s.catturate.length > 0 && (
+            <table className="scr-table">
+              <tbody>
+                {s.catturate.map((c, i) => (
+                  <tr key={i} className="scr-evid">
+                    <td>{c.ora}</td>
+                    <td className="scr-mono">{c.utente}</td>
+                    <td className="scr-mono">{c.password}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <Segnali segnali={s.segnali} note={note} />
+        </div>
+      );
+
+    case 'campagna': {
+      const tot = Math.max(1, s.inviate);
+      const barre: [string, number, string][] = [
+        ['Inviate', s.inviate, '#8b949e'],
+        ['Aperte', s.aperte, '#38bdf8'],
+        ['Click sul link', s.click, '#facc15'],
+        ['Password inserite', s.credenziali, '#f87171'],
+      ];
+      return (
+        <div className="scr-pad">
+          <div className="scr-big">{s.nome}</div>
+          {barre.map(([l, v, c]) => (
+            <div key={l} className="scr-bar-row">
+              <span>{l}</span>
+              <div className="scr-bar">
+                <div style={{ width: `${Math.max(2, (v / tot) * 100)}%`, background: c }} />
+              </div>
+              <span className="scr-mono">{v}</span>
+            </div>
+          ))}
+          <div className="scr-timeline">
+            {s.eventi.map((e, i) => (
+              <div key={i}>
+                <span className="scr-mono scr-muted">{e.ora}</span> {e.testo}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    case 'chiamata':
+      return (
+        <div className="scr-call">
+          <div className="scr-call-head">
+            <div className="scr-big">{s.contatto}</div>
+            <div className="scr-muted">
+              {s.numero} · {s.durata}
+            </div>
+          </div>
+          <div className="scr-call-body">
+            {s.battute.map((b, i) => (
+              <div key={i} className={`scr-bubble ${b.chi === 'attaccante' ? 'scr-bubble-a' : 'scr-bubble-v'}`}>
+                {b.testo}
+              </div>
+            ))}
+          </div>
+          {s.esito && <div className="scr-call-esito">{s.esito}</div>}
+        </div>
+      );
+
+    case 'dispositivo':
+      return (
+        <div className="scr-pad">
+          <div className="scr-big">{s.intestazione}</div>
+          <pre className="scr-pre">{s.righe.join('\n')}</pre>
+        </div>
+      );
+
+    case 'ehr':
+      return (
+        <div className="scr-pad">
+          <div className="scr-muted">Utente collegato: {s.utente}</div>
+          <table className="scr-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Paziente</th>
+                <th>Reparto</th>
+                <th>Dato</th>
+              </tr>
+            </thead>
+            <tbody>
+              {s.righe.map((r, i) => (
+                <tr key={i} className={r.alterato ? 'scr-evid' : ''}>
+                  <td className="scr-mono">{r.id}</td>
+                  <td>{r.paziente}</td>
+                  <td>{r.reparto}</td>
+                  <td className={r.alterato ? 'scr-red' : ''}>{r.dato}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+
+    case 'riscatto':
+      return (
+        <div className="scr-ransom">
+          <div className="scr-ransom-title">I TUOI FILE SONO STATI CIFRATI</div>
+          <p>{s.file.toLocaleString('it-IT')} file dell'archivio clinico sono stati cifrati con AES-256.</p>
+          <p>Per riavere i dati paga {s.importo}. Dopo la scadenza la chiave verrà distrutta e i dati pubblicati.</p>
+          <div className="scr-ransom-timer">{s.scadenza}</div>
+        </div>
+      );
+
+    case 'leak':
+      return (
+        <div className="scr-leak">
+          <div className="scr-leak-name">{s.vittima}</div>
+          <div className="scr-row">
+            <span>Dati: {s.dimensione}</span>
+            <span className="scr-red scr-mono">{s.countdown}</span>
+          </div>
+          <p>{s.descrizione}</p>
+        </div>
+      );
+
+    case 'post':
+      return (
+        <div className="scr-pad">
+          <div className={`scr-post ${s.tipo === 'news' ? 'scr-post-news' : ''}`}>
+            <div className="scr-row">
+              <strong>{s.autore}</strong>
+              {s.verificato && <span className="scr-chip">verificato</span>}
+            </div>
+            <p>{s.testo}</p>
+            <div className="scr-muted">{s.condivisioni.toLocaleString('it-IT')} condivisioni</div>
+          </div>
+          <Segnali segnali={s.segnali} note={note} />
+        </div>
+      );
+
+    case 'servizio': {
+      const max = Math.max(...s.richieste, 1);
+      return (
+        <div className="scr-pad">
+          <div className="scr-503">{s.stato}</div>
+          <div className="scr-muted">Richieste al secondo</div>
+          <div className="scr-spark">
+            {s.richieste.map((v, i) => (
+              <div key={i} style={{ height: `${Math.max(3, (v / max) * 100)}%` }} className={v > 1000 ? 'hot' : ''} />
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    case 'siem':
+      return (
+        <div className="scr-pad">
+          <div className="scr-kpis">
+            <div className="scr-kpi scr-kpi-crit">
+              <b>{s.contatori.critici}</b>critici
+            </div>
+            <div className="scr-kpi scr-kpi-high">
+              <b>{s.contatori.alti}</b>alti
+            </div>
+            <div className="scr-kpi">
+              <b>{s.contatori.medi}</b>medi
+            </div>
+          </div>
+          <table className="scr-table">
+            <thead>
+              <tr>
+                <th>Ora</th>
+                <th>Liv.</th>
+                <th>Descrizione</th>
+              </tr>
+            </thead>
+            <tbody>
+              {s.regole.map((r, i) => (
+                <tr key={i} className={r.evid ? 'scr-evid' : ''}>
+                  <td className="scr-mono">{r.ora}</td>
+                  <td>
+                    <span className={`scr-sev ${r.livello >= 12 ? 'scr-sev-crit' : r.livello >= 8 ? 'scr-sev-high' : 'scr-sev-info'}`}>{r.livello}</span>
+                  </td>
+                  <td>
+                    {r.descrizione}
+                    <div className="scr-muted scr-mono">src {r.sorgente}</div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+
+    case 'edr':
+      return (
+        <div className="scr-pad">
+          <div className="scr-muted">Albero dei processi — {s.host}</div>
+          <div className="scr-tree">
+            {s.albero.map((n, i) => (
+              <div key={i} className={`scr-node ${n.sospetto ? 'scr-node-bad' : ''}`} style={{ marginLeft: n.livello * 12 }}>
+                <span className="scr-mono">{n.livello > 0 ? '└ ' : ''}{n.processo}</span>
+                {n.cmd && <div className="scr-small scr-mono">{n.cmd}</div>}
+              </div>
+            ))}
+          </div>
+          {s.azione && <div className="scr-flag">{s.azione}</div>}
+        </div>
+      );
+
+    case 'quarantena':
+      return (
+        <div className="scr-pad">
+          <table className="scr-table">
+            <thead>
+              <tr>
+                <th>Mittente / oggetto</th>
+                <th>Punt.</th>
+                <th>Stato</th>
+              </tr>
+            </thead>
+            <tbody>
+              {s.righe.map((r, i) => (
+                <tr key={i} className={r.evid ? 'scr-evid' : ''}>
+                  <td>
+                    <div className="scr-mono">{r.da}</div>
+                    <div className="scr-muted">{r.oggetto}</div>
+                  </td>
+                  <td className="scr-mono">{r.punteggio}</td>
+                  <td>{r.stato}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+
+    case 'pacchetti':
+      return (
+        <div className="scr-pad">
+          <div className="scr-filter">{s.filtro}</div>
+          <table className="scr-table scr-table-dense">
+            <thead>
+              <tr>
+                <th>N.</th>
+                <th>Origine</th>
+                <th>Proto</th>
+                <th>Info</th>
+              </tr>
+            </thead>
+            <tbody>
+              {s.righe.map((r, i) => (
+                <tr key={i} className={r.evid ? 'scr-evid' : ''}>
+                  <td className="scr-mono">{r.n}</td>
+                  <td className="scr-mono">{r.src}</td>
+                  <td>{r.proto}</td>
+                  <td className="scr-mono">{r.info}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+
+    case 'cctv':
+      return (
+        <div className="scr-pad">
+          <div className="scr-cctv">
+            <span className="scr-rec">REC</span> Varco {s.varco}
+          </div>
+          {s.eventi.map((e, i) => (
+            <div key={i} className={`scr-card ${e.evid ? 'scr-evid' : ''}`}>
+              <span className="scr-mono scr-muted">{e.ora}</span> {e.testo}
+            </div>
+          ))}
+        </div>
+      );
+  }
+}
+
+export const AppWindow: React.FC<{ schermo: Schermo; note: boolean }> = ({ schermo, note }) => (
+  <div className="scr-window">
+    <div className="scr-titlebar">
+      <span className="scr-dots" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
+      <span className="scr-title">{schermo.titolo}</span>
+    </div>
+    {schermo.url && (
+      <div className="scr-urlbar">
+        <span className="scr-lock" aria-hidden="true" />
+        <span className={schermo.url.includes('santavenera-') ? 'scr-red' : ''}>{schermo.url}</span>
+      </div>
+    )}
+    <div className="scr-content">
+      <Corpo s={schermo} note={note} />
+    </div>
+    {note && schermo.nota && <div className="scr-nota">{schermo.nota}</div>}
+  </div>
+);
