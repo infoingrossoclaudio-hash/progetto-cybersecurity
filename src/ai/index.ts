@@ -131,6 +131,14 @@ function valoreCartaBlue(v: GameVista, a: Extract<GameAction, { type: 'BLUE_GIOC
   switch (b.ruolo) {
     case 'difesa': {
       const cat = b.categoria!;
+      const maxInUso = v.blue.slot.reduce((mx, s) => {
+        const sb = s.id ? BLUE_CARDS[s.id] : null;
+        return sb?.ruolo === 'difesa' && sb.categoria === cat ? Math.max(mx, sb.score ?? 0) : mx;
+      }, 0);
+      if ((b.score ?? 0) < maxInUso) return -999;
+      if (sostituita && BLUE_CARDS[sostituita]?.ruolo === 'difesa' && (BLUE_CARDS[sostituita].score ?? 0) > (b.score ?? 0)) {
+        return -999;
+      }
       const ora = difesaAttuale(v, cat);
       const dopo = Math.max(ora, (b.score ?? 0) + (ora > 0 ? 0 : bonusSupporti(v, cat)));
       const guadagno = Math.min(dopo, m[cat] + 1) - Math.min(ora, m[cat] + 1);

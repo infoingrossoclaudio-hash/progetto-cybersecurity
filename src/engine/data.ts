@@ -240,7 +240,7 @@ export const THREAT_AGENTS_CONFIG: Record<ThreatAgentId, ThreatAgentConfig> = {
     id: 'APT',
     livello: 'Difficile',
     resources: 6,
-    winPts: 14,
+    winPts: 13,
     maxAttacks: 2,
     descrizione: 'Gruppo sponsorizzato da uno Stato: molte risorse, obiettivo ambizioso.',
   },

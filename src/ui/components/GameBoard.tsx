@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { soundEngine } from '../../audio/soundEngine';
 import {
   BLUE_CARDS,
@@ -12,11 +12,11 @@ import { CardBackView, CardView } from './CardView';
 import { CyberTerminal } from './CyberTerminal';
 import { KillChainGuide } from './KillChainGuide';
 import { EventLog } from './EventLog';
-import { PlagueClinicMap, PlagueDualBars } from './TelemetryWidgets';
-import { PHASE_LABEL } from '../glossary';
-import { KILL_CHAIN, realeCarta } from '../didattica';
-import { motivoBloccoRed } from '../killChainGuide';
+import { PlagueClinicMap } from './TelemetryWidgets';
+import { KILL_CHAIN, realeCarta, spiegaMossa } from '../didattica';
+import { calcolaGuida, motivoBloccoRed } from '../killChainGuide';
 import { CoachPanel } from './Didattica';
+import { CreditsModal } from './CreditsModal';
 import { TerminalEntry } from '../terminalCommands';
 import {
   IconBook,
@@ -49,7 +49,6 @@ interface GameBoardProps {
   onOpenTour: () => void;
 }
 
-/** Etichetta breve del motivo per cui una carta Red non si può comprare. */
 function bloccoBreve(v: GameVista, cardId: string): string {
   const m = motivoBloccoRed(v, cardId) ?? '';
   if (m.startsWith('Prima serve')) return 'Serve fase prima';
@@ -62,7 +61,8 @@ function bloccoBreve(v: GameVista, cardId: string): string {
   return 'Attendi';
 }
 
-type LeftTab = 'card' | 'patients' | 'log';
+type RightTab = 'kali' | 'patients' | 'log' | 'card' | 'kc';
+type RedDockTab = 'recon' | 'chain';
 
 export const GameBoard: React.FC<GameBoardProps> = ({
   vista,
@@ -81,10 +81,25 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   onExitToMenu,
   onOpenTour,
 }) => {
-  const [inspectedCard, setInspectedCard] = useState<{ side: 'Red' | 'Blue'; id: string } | null>(null);
-  const [leftTab, setLeftTab] = useState<LeftTab>('card');
+  const [rightTab, setRightTab] = useState<RightTab>('kali');
+  const [redDockTab, setRedDockTab] = useState<RedDockTab>('recon');
+  const [showLockedRed, setShowLockedRed] = useState(false);
+  const [showCoach, setShowCoach] = useState(false);
+  const [showPauseMenu, setShowPauseMenu] = useState(false);
+  const [showCredits, setShowCredits] = useState(false);
   const [showRealWorld, setShowRealWorld] = useState(false);
-  const [showAllK1, setShowAllK1] = useState(false);
+  const [hoveredRec, setHoveredRec] = useState(false);
+  const [inspectedCard, setInspectedCard] = useState<{ side: 'Red' | 'Blue'; id: string } | null>(null);
+
+  useEffect(() => {
+    setHoveredRec(false);
+  }, [recommendedAction, vista.round, vista.fase, activeActor]);
+
+  const kcGuida = useMemo(() => calcolaGuida(vista, legal, viewerSide), [vista, legal, viewerSide]);
+  const recExplanation = useMemo(
+    () => (simplifiedMode && activeActor === viewerSide && recommendedAction ? spiegaMossa(vista, recommendedAction) : null),
+    [simplifiedMode, activeActor, viewerSide, recommendedAction, vista]
+  );
 
   const isMyTurn = activeActor === viewerSide;
   const lastEntry = vista.registro.length ? vista.registro[vista.registro.length - 1] : null;
@@ -92,10 +107,14 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const agentCfg = THREAT_AGENTS_CONFIG[vista.threatAgent];
   const canEndBlue = legal.some((a) => a.type === 'BLUE_TERMINA_TURNO');
   const canEndRed = legal.some((a) => a.type === 'RED_TERMINA_TURNO');
+  const livePatients = vista.pazienti.filter((p) => !p.uscito).length;
 
-  const handleInspect = (side: 'Red' | 'Blue', id: string) => {
+  const fattPct = Math.max(0, Math.min(100, Math.round((vista.fatturato / 25) * 100)));
+  const atkPct = Math.max(0, Math.min(100, Math.round((vista.puntiCartelle / Math.max(1, agentCfg.winPts)) * 100)));
+
+  const handleInspect = (side: 'Red' | 'Blue', id: string, openRight = false) => {
     setInspectedCard({ side, id });
-    setLeftTab('card');
+    if (openRight) setRightTab('card');
   };
 
   const playableK1Ids = useMemo(
@@ -108,23 +127,29 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     [legal]
   );
 
-  const quickK1List = useMemo(() => {
+  const visibleK1List = useMemo(() => {
     const recK1 = recommendedAction?.type === 'RED_USA_K1' ? recommendedAction.cardId : null;
-    const playable = k1Cards.filter((c) => playableK1Ids.has(c.id));
-    playable.sort((a, b) => {
+    const list = showLockedRed ? [...k1Cards] : k1Cards.filter((c) => playableK1Ids.has(c.id));
+    list.sort((a, b) => {
       if (a.id === recK1) return -1;
       if (b.id === recK1) return 1;
+      const aOk = Number(playableK1Ids.has(a.id));
+      const bOk = Number(playableK1Ids.has(b.id));
+      if (aOk !== bOk) return bOk - aOk;
       return a.cost - b.cost;
     });
-    return playable.slice(0, 4);
-  }, [k1Cards, playableK1Ids, recommendedAction, vista]);
+    return showLockedRed ? list : list.slice(0, 5);
+  }, [k1Cards, playableK1Ids, recommendedAction, showLockedRed]);
 
   const handleBlueCardClick = (handIndex: number, cardId: string) => {
     const matching = legal.filter(
       (a): a is Extract<GameAction, { type: 'BLUE_GIOCA_CARTA' }> =>
         a.type === 'BLUE_GIOCA_CARTA' && a.handIndex === handIndex
     );
-    if (matching.length === 0) return;
+    if (matching.length === 0) {
+      handleInspect('Blue', cardId, true);
+      return;
+    }
     soundEngine.playClick();
     if (matching.length === 1) {
       onDispatch(matching[0]);
@@ -138,7 +163,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       (a): a is Extract<GameAction, { type: 'RED_USA_K1' }> =>
         a.type === 'RED_USA_K1' && a.cardId === cardId
     );
-    if (matching.length === 0) return;
+    if (matching.length === 0) {
+      handleInspect('Red', cardId, true);
+      return;
+    }
     soundEngine.playClick();
     const peek = RED_CARDS[cardId].peek;
     const scelta = Array.isArray(peek) && (peek.includes('ANY') || peek.includes('RETE|IOT'));
@@ -155,608 +183,919 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
   const handleRedBuy = (cardId: string) => {
     const act = legal.find((a) => a.type === 'RED_COMPRA' && a.cardId === cardId);
-    if (!act) return;
+    if (!act) {
+      handleInspect('Red', cardId, true);
+      return;
+    }
     soundEngine.playClick();
     onDispatch(act);
   };
 
-  // Albero della Kill Chain: carte sbloccate dalla catena (fasi 2-7), divise per fase
   const alberoRed = useMemo(() => {
     const unl = getUnlockedSet(vista.red.catena);
-    const ids = [...unl].filter((id) => RED_CARDS[id] && RED_CARDS[id].phase >= 2 && !(vista.red.catena.includes(id) && RED_CARDS[id].phase < 7));
+    const ids = [...unl].filter(
+      (id) => RED_CARDS[id] && RED_CARDS[id].phase >= 2 && !(vista.red.catena.includes(id) && RED_CARDS[id].phase < 7)
+    );
     const perFase: Record<number, string[]> = {};
     for (const id of ids) (perFase[RED_CARDS[id].phase] ??= []).push(id);
     return perFase;
   }, [vista.red.catena]);
+
   const acquistabili = useMemo(
     () => new Set(legal.filter((a) => a.type === 'RED_COMPRA').map((a) => (a as { cardId: string }).cardId)),
     [legal]
   );
 
-  // Ultra-concise 1-line prompt
-  const shortPrompt = (() => {
-    if (!isMyTurn) return `Turno ${activeActor === 'Red' ? 'Attacco' : 'Difesa'}...`;
-    if (vista.fase === 'TURNO_BLUE') return `Budget: ${vista.blue.budget} · Schiera difese o gioca carte, poi termina il turno`;
-    if (vista.fase === 'TURNO_RED') return `Risorse: ${vista.red.risorse} · Ricognizione o compra carte dalla Kill Chain, poi termina il turno`;
-    if (vista.fase === 'RISPOSTA_BLUE') return 'Attacco in arrivo: decidi se usare una carta Risposta';
-    return `Round ${vista.round} — Scegli un'opzione`;
-  })();
+  const unlockedChainIds = useMemo(() => {
+    const all = Object.entries(alberoRed)
+      .sort(([a], [b]) => Number(a) - Number(b))
+      .flatMap(([, ids]) => ids);
+    const filtered = showLockedRed ? all : all.filter((id) => acquistabili.has(id));
+    return filtered.sort((x, y) => Number(acquistabili.has(y)) - Number(acquistabili.has(x)));
+  }, [alberoRed, acquistabili, showLockedRed]);
 
-  const renderBlueHalf = (isBottom: boolean) => (
-    <div className="board-half board-half-blue">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-pixel)', fontWeight: 700, color: '#c2dcf2', fontSize: '0.72rem' }}>
-          <IconShield size={14} />
-          DIFESA {isBottom ? '(TU)' : '(AVVERSARIO)'}
-        </span>
-        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-          {isBottom ? (
-            <>
-              <span className="badge badge-blue">BUDGET {vista.blue.budget}</span>
-              <span className="badge badge-blue">MANO {vista.blue.manoCount}</span>
-              <span className="badge badge-blue">MAZZO {vista.blue.mazzoCount}</span>
-              {vista.blue.irPlanAttivo && <span className="badge badge-green">+2 PIANO</span>}
-            </>
-          ) : (
-            <span className="badge badge-blue">
-              <IconLock size={10} /> RISORSE NASCOSTE
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* 5 Blue Defense Slots */}
-      <div className="slots-row">
-        {[0, 1, 2, 3, 4].map((slotIdx) => {
-          const sl = vista.blue.slot[slotIdx];
-          if (!sl) {
-            return (
-              <div key={slotIdx} className="slot-empty">
-                <span>DIFESA {slotIdx + 1}</span>
-              </div>
-            );
-          }
-          if (!sl.id) {
-            return <CardBackView key={sl.uid} side="Blue" label="COPERTA" />;
-          }
-          return (
-            <div key={sl.uid} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-              <CardView
-                side="Blue"
-                cardId={sl.id}
-                size="compact"
-                playable
-                onInspect={(id) => handleInspect('Blue', id)}
-                onClick={() => handleInspect('Blue', sl.id!)}
-              />
-              <div
-                style={{
-                  textAlign: 'center',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: '0.58rem',
-                  fontWeight: 600,
-                  color: 'var(--text-secondary)',
-                  background: 'var(--bg-base)',
-                  padding: '3px 6px',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 5,
-                }}
-              >
-                {sl.rivelata ? 'Scoperta dal Red' : 'Coperta'}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-
-  const renderRedHalf = (isBottom: boolean) => (
-    <div className="board-half board-half-red">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: isBottom ? 8 : 2, flexWrap: 'wrap', gap: 6 }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-pixel)', fontWeight: 700, color: '#f4c6c2', fontSize: '0.72rem' }}>
-          <IconSkull size={14} />
-          {isBottom ? `ATTACCO · ${vista.threatAgent} (TU)` : 'ATTACCO (AVVERSARIO)'}
-        </span>
-        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-          {isBottom ? (
-            <>
-              <span className="badge badge-red">RISORSE {vista.red.risorse}</span>
-              <span className="badge badge-amber">
-                ATTACCHI {vista.red.attacchiFattiQuestoRound}/{agentCfg.maxAttacks}
-              </span>
-              <span className="badge badge-red">PUNTI {vista.puntiCartelle}/{agentCfg.winPts}</span>
-              {vista.red.xforceAttivo && <span className="badge badge-green">BONUS +1</span>}
-            </>
-          ) : (
-            <span className="badge badge-red">
-              <IconLock size={10} /> RISORSE NASCOSTE
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Catena del Red (visibile solo al Red) */}
-      {isBottom && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 4 }}>
-          <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.58rem', color: 'var(--text-muted)' }}>
-            CATENA ({vista.red.catena.length}):
-          </span>
-          {vista.red.catena.length === 0 ? (
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Vuota</span>
-          ) : (
-            vista.red.catena.map((cid, idx) => (
-              <button
-                key={`${cid}-${idx}`}
-                type="button"
-                className="badge badge-red"
-                style={{ cursor: 'pointer' }}
-                onMouseEnter={() => handleInspect('Red', cid)}
-                onClick={() => handleInspect('Red', cid)}
-              >
-                {RED_CARDS[cid]?.name ?? cid}
-              </button>
-            ))
-          )}
-        </div>
-      )}
-    </div>
-  );
-
-  const blueIsBottom = viewerSide === 'Blue';
-  const livePatients = vista.pazienti.filter((p) => !p.uscito).length;
+  const inspectedSummary = useMemo(() => {
+    if (!inspectedCard) return null;
+    if (inspectedCard.side === 'Blue') {
+      const c = BLUE_CARDS[inspectedCard.id];
+      return c ? `${c.name} (${c.cost}): ${c.effettoV4}` : null;
+    }
+    const c = RED_CARDS[inspectedCard.id];
+    return c ? `${c.name} (${c.cost}): ${c.effect || c.description || ''}` : null;
+  }, [inspectedCard]);
 
   return (
-    <div className={`duel-layout ${breachShake ? 'fx-breach-shake' : ''}`}>
-      {/* PLAGUE INC. TOP BAR: BRAND + BREAKING NEWS TICKER + ROUND CLOCK & CONTROLS */}
-      <header className="top-hud-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+    <div className={`scratch-layout ${breachShake ? 'fx-breach-shake' : ''}`}>
+      {/* SINGLE SLIM HUD BAR */}
+      <header className="slim-hud-bar">
+        <div className="slim-hud-left">
           <strong className="plague-brand-badge">BREACH</strong>
           <span className={`badge ${viewerSide === 'Blue' ? 'badge-blue' : 'badge-red'}`}>
-            {playMode === 'hotseat' ? '2 GIOCATORI' : viewerSide === 'Blue' ? 'DIFESA' : 'ATTACCO'}
+            {playMode === 'hotseat' ? '2P' : viewerSide === 'Blue' ? 'DIFESA' : 'ATTACCO'}
           </span>
-          <div className="plague-round-box" title={`Round ${vista.round} di 10`}>
-            <span>ROUND {vista.round}/10</span>
-            <span className="plague-round-pips" aria-hidden="true">
-              {Array.from({ length: 10 }, (_, i) => (
-                <span key={i} className={`plague-round-pip ${i < vista.round ? 'filled' : ''}`} />
-              ))}
-            </span>
+          <span className="slim-pill" title={`Round ${vista.round} di 10`}>
+            ROUND <strong>{vista.round}/10</strong>
+          </span>
+
+          {/* Compact Fatturato Meter */}
+          <div className="slim-meter" title={`Fatturato Clinica: ${vista.fatturato}/25`}>
+            <span className="slim-meter-lbl">FATTURATO</span>
+            <div className="slim-meter-track">
+              <div className={`slim-meter-fill ${vista.fatturato <= 6 ? 'fill-crit' : 'fill-blue'}`} style={{ width: `${fattPct}%` }} />
+            </div>
+            <strong className="slim-meter-val">{vista.fatturato}/25</strong>
           </div>
-        </div>
 
-        {/* Iconic Plague Inc. Breaking News Ticker */}
-        <div className="plague-news-ticker" title={lastEntry ? `${lastEntry.title}: ${lastEntry.detail}` : shortPrompt}>
-          <span className={`plague-news-tag ${activeActor === 'Blue' ? 'tag-blue' : ''}`}>
-            {activeActor === 'Red' ? 'ATTACCO' : 'DIFESA'}
-          </span>
-          <span className="plague-news-text">
-            {lastEntry ? `${lastEntry.title} — ${lastEntry.detail}` : shortPrompt}
-          </span>
-        </div>
+          {/* Compact Attack Meter */}
+          <div className="slim-meter" title={`Obiettivo ${vista.threatAgent}: ${vista.puntiCartelle}/${agentCfg.winPts}`}>
+            <span className="slim-meter-lbl">ATTACCO</span>
+            <div className="slim-meter-track">
+              <div className="slim-meter-fill fill-red" style={{ width: `${atkPct}%` }} />
+            </div>
+            <strong className="slim-meter-val">{vista.puntiCartelle}/{agentCfg.winPts}</strong>
+          </div>
 
-        {/* Operations Controls */}
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} data-tour="guide">
-          <button type="button" className="btn-pixel" onClick={onOpenTour} title="Riapri il tutorial guidato">
-            Tutorial
-          </button>
-          <button type="button" className="btn-pixel btn-blue" onClick={() => onOpenManual('Blue', vista.attaccoInCorso?.tracce)}>
-            <IconBook size={14} /> Guida Difesa
-          </button>
-          <button type="button" className="btn-pixel btn-red" onClick={() => onOpenManual('Red')}>
-            <IconRadar size={14} /> Guida Attacco
-          </button>
-          <button type="button" className="btn-pixel" onClick={onOpenAudio} title="Opzioni Audio">
-            <IconVolume size={14} />
-          </button>
-          <button type="button" className="btn-pixel" onClick={onExitToMenu}>
-            Menu
-          </button>
-        </div>
-      </header>
+          {/* Active Player Resources (matching Fatturato / Attacco meter style) */}
+          {viewerSide === 'Blue' ? (
+            <div className="slim-meter slim-meter-blue" title={`Budget disponibile: ${vista.blue.budget}`}>
+              <span className="slim-meter-lbl">BUDGET</span>
+              <div className="slim-meter-track">
+                <div
+                  className="slim-meter-fill fill-blue"
+                  style={{ width: `${Math.min(100, Math.round((vista.blue.budget / 5) * 100))}%` }}
+                />
+              </div>
+              <strong className="slim-meter-val">{vista.blue.budget}</strong>
+            </div>
+          ) : (
+            <>
+              <div className="slim-meter slim-meter-red" title={`Risorse attacco: ${vista.red.risorse}`}>
+                <span className="slim-meter-lbl">RISORSE</span>
+                <div className="slim-meter-track">
+                  <div
+                    className="slim-meter-fill fill-red"
+                    style={{ width: `${Math.min(100, Math.round((vista.red.risorse / Math.max(1, agentCfg.resources)) * 100))}%` }}
+                  />
+                </div>
+                <strong className="slim-meter-val">{vista.red.risorse}</strong>
+              </div>
+              <div className="slim-meter" title={`Attacchi usati in questo round: ${vista.red.attacchiFattiQuestoRound}/${agentCfg.maxAttacks}`}>
+                <span className="slim-meter-lbl">ATTACCHI</span>
+                <div className="slim-meter-track">
+                  <div
+                    className="slim-meter-fill fill-red"
+                    style={{ width: `${Math.min(100, Math.round((vista.red.attacchiFattiQuestoRound / Math.max(1, agentCfg.maxAttacks)) * 100))}%` }}
+                  />
+                </div>
+                <strong className="slim-meter-val">{vista.red.attacchiFattiQuestoRound}/{agentCfg.maxAttacks}</strong>
+              </div>
+            </>
+          )}
 
-      {/* PLAGUE INC. TWIN OPPOSING PROGRESS BARS (BLUE CURE vs. RED BREACH) */}
-      <PlagueDualBars
-        fatturato={vista.fatturato}
-        attackCurrent={vista.puntiCartelle}
-        attackTarget={agentCfg.winPts}
-        attackLabel="PUNTI ATTACCO"
-        threatAgent={vista.threatAgent}
-        pazienti={vista.pazienti}
-        onOpenPatients={() => setLeftTab('patients')}
-      />
-
-      {/* CONCISE 1-LINE ACTION STRIP */}
-      <div className="guided-banner">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span className={`badge ${activeActor === 'Red' ? 'badge-red' : 'badge-blue'}`}>
-            {activeActor ? (activeActor === 'Red' ? 'TURNO ATTACCO' : 'TURNO DIFESA') : 'FINE'}
-          </span>
-          <span style={{ fontSize: '0.8rem' }}>{shortPrompt}</span>
           {vista.sanzioniDaAnnullare > 0 && (
-            <span className="badge badge-yellow" title="Furti di dati non ancora notificati: la carta Notifica al Garante annulla la sanzione">
-              DA NOTIFICARE AL GARANTE: {vista.sanzioniDaAnnullare}
+            <span className="badge badge-yellow" title="Notifica al Garante annulla la sanzione">
+              GARANTE: {vista.sanzioniDaAnnullare}
             </span>
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div className="slim-hud-right">
+          {!isMyTurn && (
+            <span className="badge badge-amber">Turno {activeActor === 'Red' ? 'Attacco' : 'Difesa'}...</span>
+          )}
+
+          {simplifiedMode && isMyTurn && recommendedAction && vista.fase !== 'RISPOSTA_BLUE' && (
+            <button
+              type="button"
+              className={`btn-pixel hud-uniform-btn ${showCoach ? 'btn-blue' : ''}`}
+              onClick={() => setShowCoach((v) => !v)}
+              title="Mostra o nascondi la mossa consigliata"
+            >
+              MOSSA CONSIGLIATA
+            </button>
+          )}
+
           {canEndBlue && (
             <button
               type="button"
-              className="btn-pixel btn-blue"
+              className="btn-pixel btn-blue btn-end-turn hud-uniform-btn"
               onClick={() => {
                 soundEngine.playClick();
                 onDispatch({ type: 'BLUE_TERMINA_TURNO' });
               }}
             >
-              FINE TURNO DIFESA
+              FINE TURNO
             </button>
           )}
           {canEndRed && (
             <button
               type="button"
-              className="btn-pixel btn-red"
+              className="btn-pixel btn-red btn-end-turn hud-uniform-btn"
               onClick={() => {
                 soundEngine.playClick();
                 onDispatch({ type: 'RED_TERMINA_TURNO' });
               }}
             >
-              FINE TURNO ATTACCO
+              FINE TURNO
             </button>
           )}
-        </div>
-      </div>
 
-      {/* COMPACT 1-LINE COLLAPSIBLE COACH BAR (with direct APPLICA button) */}
-      {simplifiedMode && isMyTurn && recommendedAction && vista.fase !== 'RISPOSTA_BLUE' && (
+          <button
+            type="button"
+            className="btn-pixel btn-menu-trigger hud-uniform-btn"
+            data-tour="guide"
+            onClick={() => {
+              soundEngine.playClick();
+              setShowPauseMenu(true);
+            }}
+            title="Apri menu di pausa"
+          >
+            MENU
+          </button>
+        </div>
+      </header>
+
+      {/* OPTIONAL 1-LINE COACH TIP (ONLY WHEN ? CLICKED) */}
+      {showCoach && simplifiedMode && isMyTurn && recommendedAction && vista.fase !== 'RISPOSTA_BLUE' && (
         <CoachPanel
           vista={vista}
           action={recommendedAction}
           onApply={() => {
             soundEngine.playClick();
             onDispatch(recommendedAction);
+            setShowCoach(false);
           }}
         />
       )}
 
-      {/* 2-COLUMN WORKSPACE: MAIN STAGE (LEFT+CENTER) + KALI TERMINAL (RIGHT) */}
-      <main className="arena-two-col">
-        <div className="arena-main-stage">
-          {/* UPPER ROW: Compact Booth Inspector (left) + SOC Desk Board (right) */}
-          <div className="arena-upper-row">
-            <aside className="booth-sidebar">
-              <KillChainGuide vista={vista} legal={legal} viewerSide={viewerSide} />
-              <div className="booth-tabs">
-                <button
-                  type="button"
-                  className={`booth-tab-btn ${leftTab === 'card' ? 'active' : ''}`}
-                  onClick={() => setLeftTab('card')}
-                >
-                  CARTA
-                </button>
-                <button
-                  type="button"
-                  className={`booth-tab-btn ${leftTab === 'patients' ? 'active' : ''}`}
-                  onClick={() => setLeftTab('patients')}
-                >
-                  PAZIENTI
-                </button>
-                <button
-                  type="button"
-                  className={`booth-tab-btn ${leftTab === 'log' ? 'active' : ''}`}
-                  onClick={() => setLeftTab('log')}
-                >
-                  STORIA
-                </button>
-              </div>
-
-              {/* TAB 1: COMPACT CARD INSPECTOR */}
-              {leftTab === 'card' && (
-                <div className="booth-window">
-                  <div className="booth-window-header">
-                    <span>DETTAGLI CARTA</span>
-                    <span>{inspectedCard ? (inspectedCard.side === 'Red' ? 'ATTACCO' : 'DIFESA') : '—'}</span>
-                  </div>
-
-                  {inspectedCard ? (
-                    <>
-                      <CardView
-                        side={inspectedCard.side}
-                        cardId={inspectedCard.id}
-                        size="large"
-                        playable
-                      />
-                      {realeCarta(inspectedCard.side, inspectedCard.id) && (
-                        <div style={{ marginTop: 6 }}>
-                          <button
-                            type="button"
-                            className="pp-accordion-btn"
-                            style={{ padding: '5px 7px', fontSize: '0.56rem' }}
-                            onClick={() => setShowRealWorld((v) => !v)}
-                          >
-                            <span>NEL MONDO REALE</span>
-                            <span>{showRealWorld ? '▲' : '▼'}</span>
-                          </button>
-                          {showRealWorld && (
-                            <div className="real-box" style={{ marginTop: 4 }}>
-                              {inspectedCard.side === 'Red' && RED_CARDS[inspectedCard.id] && (
-                                <div style={{ marginBottom: 4 }}>
-                                  <span className="coach-label">FASE {RED_CARDS[inspectedCard.id].phase}</span>{' '}
-                                  {KILL_CHAIN[RED_CARDS[inspectedCard.id].phase].nome}
-                                </div>
-                              )}
-                              {realeCarta(inspectedCard.side, inspectedCard.id)}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <div
-                      style={{
-                        padding: 16,
-                        textAlign: 'center',
-                        minHeight: 118,
-                        background: 'var(--bg-base)',
-                        border: '1px dashed var(--border-default)',
-                        borderRadius: 8,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'center',
-                        gap: 5,
-                      }}
+      {/* 2-COLUMN WORKSPACE: TACTICAL TABLE (LEFT) + KALI TERMINAL (RIGHT) */}
+      <main className="scratch-workspace">
+        {/* LEFT COLUMN: BOARD + BOTTOM ACTION DOCK */}
+        <section className="scratch-stage">
+          {/* BOARD: STATIC KILL CHAIN TRACKER + 6-ZONE MAP + DEFENSE SLOTS / RED CHAIN */}
+          <div className="scratch-board">
+            {/* STATIC 7-STEP KILL CHAIN TRACKER (DETAILS LIVE IN RIGHT TAB "FASI KILLCHAIN") */}
+            <div className={`kc-tracker-wrap ${viewerSide === 'Red' ? 'kc-wrap-red' : 'kc-wrap-blue'}`} data-tour="killchain">
+              <div className="kc-tracker-bar kc-tracker-static">
+                <span className="kc-tracker-title">
+                  KILL CHAIN · {viewerSide === 'Red' ? 'SEI QUI' : 'ATTACCO QUI'}
+                </span>
+                <div className="kc-tracker-pips">
+                  {kcGuida.fasi.map((f) => (
+                    <span
+                      key={f.n}
+                      className={`kc-tracker-pip kc-pip-${f.stato}`}
+                      title={`Fase ${f.n}: ${f.nome}`}
                     >
-                      <strong style={{ color: 'var(--text-secondary)', fontSize: '0.74rem' }}>
-                        Passa su una carta
-                      </strong>
-                      <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>
-                        Qui vedi dettagli, comandi e regole complete.
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* TAB 2: PATIENTS */}
-              {leftTab === 'patients' && (
-                <div className="pixel-box" style={{ padding: 9, display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 2, letterSpacing: '0.03em' }}>
-                    PAZIENTI CLINICA ({livePatients}/8 ATTIVI)
-                  </div>
-                  {vista.pazienti.map((p) => (
-                    <div
-                      key={p.id}
-                      title={`${p.traits} — ${p.reaction}`}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '6px 8px',
-                        borderRadius: 6,
-                        background: p.uscito ? 'var(--accent-red-bg)' : p.violato ? 'var(--accent-amber-bg)' : 'var(--bg-base)',
-                        color: 'var(--text-main)',
-                        border: `1px solid ${p.uscito ? '#6b2b30' : p.violato ? '#634c22' : 'var(--border-subtle)'}`,
-                        fontSize: '0.72rem',
-                        opacity: p.uscito ? 0.78 : 1,
-                        cursor: 'help',
-                      }}
-                    >
-                      <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>
-                        {p.shortName}{' '}
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.64rem', color: 'var(--accent-blue-soft)' }}>
-                          ({p.value} pt)
-                        </span>
-                      </span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        {p.violato && <span className="stamp-tag stamp-tag-red">VIOLATO</span>}
-                        {p.uscito ? (
-                          <span className="stamp-tag stamp-tag-red">USCITO</span>
-                        ) : (
-                          <span
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 3,
-                              fontFamily: 'var(--font-mono)',
-                              fontSize: '0.7rem',
-                              fontWeight: 700,
-                              color: p.trust <= 1 ? 'var(--accent-red-soft)' : 'var(--accent-emerald-soft)',
-                            }}
-                          >
-                            <IconHeart size={12} /> {p.trust}
-                          </span>
-                        )}
-                      </span>
-                    </div>
+                      <span className="kc-pip-num">{f.stato === 'fatta' ? '✓' : f.n}</span>
+                      <span className="kc-pip-name">{f.nome}</span>
+                    </span>
                   ))}
                 </div>
-              )}
+              </div>
+            </div>
 
-              {/* TAB 4: FULL EVENT LOG */}
-              {leftTab === 'log' && (
-                <div className="pixel-box" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {lastEntry && (
-                    <div className="last-event">
-                      <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.56rem', color: 'var(--stamp-red)', marginBottom: 3 }}>
-                        ULTIMO AVVENIMENTO · {lastEntry.actor.toUpperCase()}
+            <PlagueClinicMap superficie={vista.superficie} />
+
+            {/* DEFENSE SLOTS (ALWAYS VISIBLE SO BOTH SIDES SEE THE FIELD) */}
+            <div className="board-half board-half-blue">
+              <div className="scratch-half-head">
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-pixel)', fontSize: '0.72rem', color: '#c2dcf2' }}>
+                  <IconShield size={14} />
+                  DIFESE SCHIERATE ({vista.blue.slot.filter(Boolean).length}/5)
+                </span>
+                {viewerSide === 'Blue' ? (
+                  <span className="badge badge-blue">MANO {vista.blue.manoCount} · MAZZO {vista.blue.mazzoCount}</span>
+                ) : (
+                  <span className="badge badge-blue"><IconLock size={10} /> RISORSE NASCOSTE</span>
+                )}
+              </div>
+
+              <div className="slots-row">
+                {[0, 1, 2, 3, 4].map((slotIdx) => {
+                  const sl = vista.blue.slot[slotIdx];
+                  if (!sl) {
+                    return (
+                      <div key={slotIdx} className="slot-empty">
+                        <span>DIFESA {slotIdx + 1}</span>
                       </div>
-                      <div style={{ fontWeight: 700, color: 'var(--ink-black)' }}>{lastEntry.title}</div>
-                      <div style={{ color: 'var(--ink-sepia)', marginTop: 2 }}>{lastEntry.detail}</div>
-                      <div style={{ color: 'var(--stamp-green)', marginTop: 4, fontWeight: 600 }}>
-                        <span className="coach-label">PERCHÉ CONTA</span> {lastEntry.concept}
+                    );
+                  }
+                  if (!sl.id) {
+                    return <CardBackView key={sl.uid} side="Blue" label="COPERTA" />;
+                  }
+                  return (
+                    <div key={sl.uid} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <CardView
+                        side="Blue"
+                        cardId={sl.id}
+                        size="compact"
+                        playable
+                        onInspect={(id) => handleInspect('Blue', id)}
+                        onClick={() => handleInspect('Blue', sl.id!, true)}
+                      />
+                      <div className="scratch-slot-tag">
+                        {sl.rivelata ? 'Scoperta' : 'Coperta'}
                       </div>
                     </div>
-                  )}
-                  <EventLog vista={vista} />
-                </div>
-              )}
-            </aside>
-
-            {/* SOC DESK BOARD */}
-            <div className="arena-board-25d">
-              {blueIsBottom ? renderRedHalf(false) : renderBlueHalf(false)}
-
-              {/* PLAGUE INC. INTERACTIVE CLINICAL NETWORK MAP (6 ZONES) */}
-              <PlagueClinicMap superficie={vista.superficie} />
-
-              {blueIsBottom ? renderBlueHalf(true) : renderRedHalf(true)}
-            </div>
-          </div>
-
-          {/* LOWER FULL-LEFT TRAYS: PENETRATION TEST, RICOGNIZIONE, AND PLAYER HAND */}
-          <section className="arena-lower-trays">
-
-          {/* Threat Intelligence / Pentest: il Blue vede cosa può comprare il Red */}
-          {viewerSide === 'Blue' && vista.blue.vedeOpzioniRed && vista.red.disponibili && (
-            <div className="pixel-box-blue" style={{ padding: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-pixel)', color: '#c2dcf2', fontSize: '0.7rem', marginBottom: 8 }}>
-                <IconEye size={14} /> THREAT INTELLIGENCE: ATTACCHI CHE IL RED PUÒ PREPARARE
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {vista.red.disponibili.length === 0 && <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Nessun attacco pronto.</span>}
-                {vista.red.disponibili.map((cid) => (
-                  <CardView key={cid} side="Red" cardId={cid} size="compact" onInspect={(id) => handleInspect('Red', id)} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Quick Recon Bar for Red */}
-          {viewerSide === 'Red' && isMyTurn && vista.fase === 'TURNO_RED' && (
-            <div className="pixel-box-red" style={{ padding: 10 }} data-tour="recon">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
-                <strong style={{ fontFamily: 'var(--font-pixel)', color: 'var(--paper-cream)', fontSize: '0.7rem' }}>
-                  STRUMENTI DI RICOGNIZIONE
-                </strong>
-                <button
-                  type="button"
-                  className="btn-pixel btn-red"
-                  style={{ padding: '4px 9px', fontSize: '0.62rem' }}
-                  onClick={() => setShowAllK1((p) => !p)}
-                >
-                  {showAllK1 ? 'SOLO RAPIDI' : 'MOSTRA TUTTI (15)'}
-                </button>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {(showAllK1 ? k1Cards : quickK1List).map((c) => {
-                  const canUse = playableK1Ids.has(c.id);
-                  const isRec =
-                    simplifiedMode &&
-                    recommendedAction?.type === 'RED_USA_K1' &&
-                    recommendedAction.cardId === c.id;
-                  return (
-                    <CardView
-                      key={c.id}
-                      side="Red"
-                      cardId={c.id}
-                      size="compact"
-                      playable={canUse}
-                      recommended={isRec}
-                      disabledReason={!canUse ? (vista.red.strumentiUsatiQuestoRound.includes(c.id) ? 'Già usato' : c.cost > vista.red.risorse ? 'Poche risorse' : 'Serve falla') : undefined}
-                      onClick={() => handleK1Click(c.id)}
-                      onInspect={(id) => handleInspect('Red', id)}
-                    />
                   );
                 })}
               </div>
             </div>
-          )}
 
-          {/* BLUE: MANO · RED: ALBERO DELLA KILL CHAIN */}
-          {viewerSide === 'Blue' ? (
-            <div className="hand-fan hand-fan-blue" data-tour="hand">
-              <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, flexWrap: 'wrap', gap: 6 }}>
-                <strong style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.72rem', color: '#c2dcf2' }}>
-                  MANO ({vista.blue.mano?.length ?? 0})
-                </strong>
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                  Passa su una carta per i dettagli · Clicca per giocarla · A ogni round peschi 5 carte nuove
-                </span>
+            {/* RED CHAIN STRIP (ONLY WHEN PLAYING RED) */}
+            {viewerSide === 'Red' && (
+              <div className="board-half board-half-red">
+                <div className="scratch-half-head">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-pixel)', fontSize: '0.72rem', color: '#f4c6c2' }}>
+                    <IconSkull size={14} />
+                    CATENA ATTACCO ({vista.red.catena.length})
+                  </span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                    {vista.red.catena.length === 0 ? (
+                      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Vuota — inizia dalla Ricognizione</span>
+                    ) : (
+                      vista.red.catena.map((cid, idx) => (
+                        <button
+                          key={`${cid}-${idx}`}
+                          type="button"
+                          className="badge badge-red"
+                          style={{ cursor: 'pointer' }}
+                          onMouseEnter={() => handleInspect('Red', cid)}
+                          onClick={() => handleInspect('Red', cid, true)}
+                        >
+                          {RED_CARDS[cid]?.name ?? cid}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
               </div>
-              {(vista.blue.mano ?? []).map((cid, idx) => {
+            )}
+
+            {/* OPTIONAL THREAT INTEL FOR BLUE */}
+            {viewerSide === 'Blue' && vista.blue.vedeOpzioniRed && vista.red.disponibili && vista.red.disponibili.length > 0 && (
+              <div className="pixel-box-blue" style={{ padding: '6px 10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-pixel)', color: '#c2dcf2', fontSize: '0.72rem', marginBottom: 6 }}>
+                  <IconEye size={13} /> THREAT INTELLIGENCE: ATTACCHI PRONTI DEL RED
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {vista.red.disponibili.map((cid) => (
+                    <CardView key={cid} side="Red" cardId={cid} size="compact" onInspect={(id) => handleInspect('Red', id)} onClick={() => handleInspect('Red', cid, true)} />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* BOTTOM ACTION DOCK: CLEAN CARDS + 1-LINE INSPECT STRIP */}
+          <div className={`scratch-dock ${viewerSide === 'Blue' ? 'dock-blue' : 'dock-red'}`} data-tour="hand">
+            {hoveredRec && recExplanation && (
+              <div className="rec-hover-popover" role="tooltip">
+                <div className="rec-hover-title">
+                  <span className="stamp-tag stamp-tag-green">PERCHÉ È CONSIGLIATA</span>
+                  <strong>{recExplanation.titolo}</strong>
+                </div>
+                <ul className="rec-hover-list">
+                  {recExplanation.perche.map((line, i) => (
+                    <li key={i}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="scratch-dock-head">
+              {viewerSide === 'Blue' ? (
+                <strong style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.74rem', color: '#c2dcf2', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  MANO ({vista.blue.mano?.length ?? 0})
+                  {simplifiedMode && isMyTurn && recommendedAction?.type === 'BLUE_GIOCA_CARTA' && (
+                    <span className="rec-tab-dot rec-tab-dot-blue" title="C'è una carta consigliata in mano">!</span>
+                  )}
+                </strong>
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className={`btn-pixel ${redDockTab === 'recon' ? 'btn-red' : ''}`}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    onClick={() => setRedDockTab('recon')}
+                  >
+                    <span>1 · Ricognizione</span>
+                    {simplifiedMode && isMyTurn && recommendedAction?.type === 'RED_USA_K1' && (
+                      <span className="rec-tab-dot rec-tab-dot-red" title="La mossa consigliata è in Ricognizione">!</span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn-pixel ${redDockTab === 'chain' ? 'btn-red' : ''}`}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    onClick={() => setRedDockTab('chain')}
+                  >
+                    <span>2–7 · Kill Chain ({Object.values(alberoRed).reduce((s, a) => s + a.length, 0)})</span>
+                    {simplifiedMode && isMyTurn && recommendedAction?.type === 'RED_COMPRA' && (
+                      <span className="rec-tab-dot rec-tab-dot-red" title="La mossa consigliata è nella Kill Chain">!</span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-pixel"
+                    onClick={() => setShowLockedRed((v) => !v)}
+                  >
+                    {showLockedRed ? 'Solo giocabili' : 'Mostra tutte'}
+                  </button>
+                </div>
+              )}
+
+              <div className="scratch-dock-preview">
+                {inspectedSummary ? (
+                  <>
+                    <span className="truncate">{inspectedSummary}</span>
+                    <button
+                      type="button"
+                      className="btn-pixel"
+                      style={{ padding: '2px 7px', fontSize: '0.72rem', flexShrink: 0 }}
+                      onClick={() => setRightTab('card')}
+                    >
+                      Dettagli
+                    </button>
+                  </>
+                ) : (
+                  <span style={{ color: 'var(--text-muted)' }}>Passa su una carta per l&apos;anteprima · Clicca per giocarla</span>
+                )}
+              </div>
+            </div>
+
+            {viewerSide === 'Blue' ? (() => {
+              const blueItems = (vista.blue.mano ?? []).map((cid, idx) => {
                 const b = BLUE_CARDS[cid];
                 const canPlay = isMyTurn && vista.fase === 'TURNO_BLUE' && legal.some((a) => a.type === 'BLUE_GIOCA_CARTA' && a.handIndex === idx);
-                const isRec = simplifiedMode && recommendedAction?.type === 'BLUE_GIOCA_CARTA' && recommendedAction.handIndex === idx;
+                const isRec = Boolean(simplifiedMode && recommendedAction?.type === 'BLUE_GIOCA_CARTA' && recommendedAction.handIndex === idx);
                 const motivo =
                   b.ruolo === 'risposta'
-                    ? 'Solo durante un attacco'
+                    ? 'Solo su attacco'
                     : !isMyTurn
                       ? 'Attendi'
                       : b.cost > vista.blue.budget
                         ? 'Budget'
                         : vista.blue.slot.some((s) => s.id === cid)
-                          ? 'Già in campo'
-                          : 'Non serve ora';
-                return (
-                  <CardView
-                    key={`${cid}-${idx}`}
-                    side="Blue"
-                    cardId={cid}
-                    playable={canPlay}
-                    recommended={isRec}
-                    disabledReason={!canPlay ? motivo : undefined}
-                    onClick={() => handleBlueCardClick(idx, cid)}
-                    onInspect={(id) => handleInspect('Blue', id)}
-                  />
-                );
-              })}
-            </div>
-          ) : (
-            <div className="kc-tree" data-tour="hand">
-              <div className="kc-tree-head">
-                <strong>ALBERO DELLA KILL CHAIN</strong>
-                <span>Le carte che hai sbloccato. Compra quelle evidenziate: ogni attacco riuscito ne sblocca altre.</span>
-              </div>
-              {Object.keys(alberoRed).length === 0 ? (
-                <div className="kc-tree-empty">
-                  Ancora niente di sbloccato: usa uno strumento di ricognizione qui sopra per scoprire la clinica e sbloccare le prime armi.
-                </div>
-              ) : (
-                <div className="kc-tree-cols">
-                  {[2, 3, 4, 5, 6, 7]
-                    .filter((ph) => alberoRed[ph]?.length)
-                    .map((ph) => (
-                      <div key={ph} className="kc-tree-col">
-                        <div className="kc-tree-phase">
-                          FASE {ph} · {PHASE_LABEL[ph].toUpperCase()}
+                          ? 'In campo'
+                          : 'Non serve';
+                return {
+                  key: `${cid}-${idx}`,
+                  isRec,
+                  canPlay,
+                  node: (
+                    <CardView
+                      key={`${cid}-${idx}`}
+                      side="Blue"
+                      cardId={cid}
+                      size="compact"
+                      playable={canPlay}
+                      recommended={isRec}
+                      disabledReason={!canPlay ? motivo : undefined}
+                      onClick={() => handleBlueCardClick(idx, cid)}
+                      onInspect={(id) => handleInspect('Blue', id)}
+                    />
+                  ),
+                };
+              });
+              const recItems = blueItems.filter((x) => x.isRec);
+              const otherItems = blueItems.filter((x) => !x.isRec).sort((a, b) => Number(b.canPlay) - Number(a.canPlay));
+              const shuffleKey = `blue-${vista.round}-${(vista.blue.mano ?? []).join(',')}`;
+              return (
+                <div key={shuffleKey} className="scratch-cards-row">
+                  {recItems.length > 0 && (
+                    <>
+                      <div className="dock-section">
+                        <span className="dock-bookmark dock-bookmark-blue">CONSIGLIATA</span>
+                        <div
+                          className="dock-section-cards"
+                          onMouseEnter={() => setHoveredRec(true)}
+                          onMouseLeave={() => setHoveredRec(false)}
+                          onClickCapture={() => setHoveredRec(false)}
+                        >
+                          {recItems.map((x, idx) => (
+                            <div key={x.key} className="shuffle-card-slot" style={{ '--card-idx': idx } as React.CSSProperties}>
+                              {x.node}
+                            </div>
+                          ))}
                         </div>
-                        {alberoRed[ph]
-                          .sort((x, y) => Number(acquistabili.has(y)) - Number(acquistabili.has(x)))
-                          .map((cid) => {
-                            const ok = isMyTurn && acquistabili.has(cid);
-                            const isRec = simplifiedMode && recommendedAction?.type === 'RED_COMPRA' && recommendedAction.cardId === cid;
-                            return (
-                              <div key={cid} title={!ok ? motivoBloccoRed(vista, cid) ?? undefined : undefined}>
-                                <CardView
-                                  side="Red"
-                                  cardId={cid}
-                                  size="compact"
-                                  playable={ok}
-                                  recommended={isRec}
-                                  disabledReason={!ok ? (isMyTurn ? bloccoBreve(vista, cid) : 'Attendi') : undefined}
-                                  onClick={() => handleRedBuy(cid)}
-                                  onInspect={(id) => handleInspect('Red', id)}
-                                />
-                              </div>
-                            );
-                          })}
                       </div>
-                    ))}
+                      {otherItems.length > 0 && <div className="dock-divider" aria-hidden="true" />}
+                    </>
+                  )}
+                  {otherItems.length > 0 && (
+                    <div className="dock-section">
+                      {recItems.length > 0 && (
+                        <span className="dock-bookmark dock-bookmark-other">
+                          {otherItems.some((x) => x.canPlay) ? 'ALTRE GIOCABILI' : 'ALTRE CARTE'}
+                        </span>
+                      )}
+                      <div className="dock-section-cards">
+                        {otherItems.map((x, idx) => (
+                          <div key={x.key} className="shuffle-card-slot" style={{ '--card-idx': recItems.length + idx } as React.CSSProperties}>
+                            {x.node}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          )}
-          </section>
-        </div>
+              );
+            })() : redDockTab === 'recon' ? (
+              isMyTurn && vista.fase === 'TURNO_RED' ? (() => {
+                if (visibleK1List.length === 0) {
+                  return (
+                    <div className="scratch-cards-row" data-tour="recon">
+                      <div className="kc-tree-empty" style={{ width: '100%' }}>
+                        Nessuna ricognizione disponibile ora. Passa al tab &quot;2–7 · Kill Chain&quot; o termina il turno.
+                      </div>
+                    </div>
+                  );
+                }
+                const k1Items = visibleK1List.map((c) => {
+                  const canUse = playableK1Ids.has(c.id);
+                  const isRec = Boolean(simplifiedMode && recommendedAction?.type === 'RED_USA_K1' && recommendedAction.cardId === c.id);
+                  return {
+                    isRec,
+                    canPlay: canUse,
+                    node: (
+                      <CardView
+                        key={c.id}
+                        side="Red"
+                        cardId={c.id}
+                        size="compact"
+                        playable={canUse}
+                        recommended={isRec}
+                        disabledReason={!canUse ? (vista.red.strumentiUsatiQuestoRound.includes(c.id) ? 'Già usato' : c.cost > vista.red.risorse ? 'Risorse' : 'Serve falla') : undefined}
+                        onClick={() => handleK1Click(c.id)}
+                        onInspect={(id) => handleInspect('Red', id)}
+                      />
+                    ),
+                  };
+                });
+                const recItems = k1Items.filter((x) => x.isRec);
+                const otherItems = k1Items.filter((x) => !x.isRec).sort((a, b) => Number(b.canPlay) - Number(a.canPlay));
+                const shuffleKey = `k1-${vista.round}-${vista.red.risorse}-${vista.red.strumentiUsatiQuestoRound.join(',')}-${showLockedRed}`;
+                return (
+                  <div key={shuffleKey} className="scratch-cards-row" data-tour="recon">
+                    {recItems.length > 0 && (
+                      <>
+                        <div className="dock-section">
+                          <span className="dock-bookmark dock-bookmark-red">CONSIGLIATA</span>
+                          <div
+                            className="dock-section-cards"
+                            onMouseEnter={() => setHoveredRec(true)}
+                            onMouseLeave={() => setHoveredRec(false)}
+                            onClickCapture={() => setHoveredRec(false)}
+                          >
+                            {recItems.map((x, idx) => (
+                              <div key={idx} className="shuffle-card-slot" style={{ '--card-idx': idx } as React.CSSProperties}>
+                                {x.node}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        {otherItems.length > 0 && <div className="dock-divider" aria-hidden="true" />}
+                      </>
+                    )}
+                    {otherItems.length > 0 && (
+                      <div className="dock-section">
+                        {recItems.length > 0 && (
+                          <span className="dock-bookmark dock-bookmark-other">
+                            {otherItems.some((x) => x.canPlay) ? 'ALTRE GIOCABILI' : 'ALTRE CARTE'}
+                          </span>
+                        )}
+                        <div className="dock-section-cards">
+                          {otherItems.map((x, idx) => (
+                            <div key={idx} className="shuffle-card-slot" style={{ '--card-idx': recItems.length + idx } as React.CSSProperties}>
+                              {x.node}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })() : (
+                <div className="kc-tree-empty">La ricognizione è attiva durante il turno d&apos;attacco.</div>
+              )
+            ) : unlockedChainIds.length === 0 ? (
+              <div className="kc-tree-empty">
+                {Object.keys(alberoRed).length === 0
+                  ? 'Nessuna carta sbloccata: usa prima la Ricognizione.'
+                  : 'Nessuna carta acquistabile con le risorse attuali (premi "Mostra tutte" per vederle).'}
+              </div>
+            ) : (() => {
+              const chainItems = unlockedChainIds.map((cid) => {
+                const ok = isMyTurn && acquistabili.has(cid);
+                const isRec = Boolean(simplifiedMode && recommendedAction?.type === 'RED_COMPRA' && recommendedAction.cardId === cid);
+                return {
+                  isRec,
+                  canPlay: ok,
+                  node: (
+                    <div key={cid} title={!ok ? motivoBloccoRed(vista, cid) ?? undefined : undefined}>
+                      <CardView
+                        side="Red"
+                        cardId={cid}
+                        size="compact"
+                        playable={ok}
+                        recommended={isRec}
+                        disabledReason={!ok ? (isMyTurn ? bloccoBreve(vista, cid) : 'Attendi') : undefined}
+                        onClick={() => handleRedBuy(cid)}
+                        onInspect={(id) => handleInspect('Red', id)}
+                      />
+                    </div>
+                  ),
+                };
+              });
+              const recItems = chainItems.filter((x) => x.isRec);
+              const otherItems = chainItems.filter((x) => !x.isRec).sort((a, b) => Number(b.canPlay) - Number(a.canPlay));
+              const shuffleKey = `chain-${vista.round}-${vista.red.risorse}-${vista.red.catena.length}-${unlockedChainIds.join(',')}-${showLockedRed}`;
+              return (
+                <div key={shuffleKey} className="scratch-cards-row">
+                  {recItems.length > 0 && (
+                    <>
+                      <div className="dock-section">
+                        <span className="dock-bookmark dock-bookmark-red">CONSIGLIATA</span>
+                        <div
+                          className="dock-section-cards"
+                          onMouseEnter={() => setHoveredRec(true)}
+                          onMouseLeave={() => setHoveredRec(false)}
+                          onClickCapture={() => setHoveredRec(false)}
+                        >
+                          {recItems.map((x, idx) => (
+                            <div key={idx} className="shuffle-card-slot" style={{ '--card-idx': idx } as React.CSSProperties}>
+                              {x.node}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      {otherItems.length > 0 && <div className="dock-divider" aria-hidden="true" />}
+                    </>
+                  )}
+                  {otherItems.length > 0 && (
+                    <div className="dock-section">
+                      {recItems.length > 0 && (
+                        <span className="dock-bookmark dock-bookmark-other">
+                          {otherItems.some((x) => x.canPlay) ? 'ALTRE GIOCABILI' : 'ALTRE CARTE'}
+                        </span>
+                      )}
+                      <div className="dock-section-cards">
+                        {otherItems.map((x, idx) => (
+                          <div key={idx} className="shuffle-card-slot" style={{ '--card-idx': recItems.length + idx } as React.CSSProperties}>
+                            {x.node}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+          </div>
+        </section>
 
-        {/* RIGHT COLUMN: LIVE KALI LINUX TERMINAL (ALWAYS ON THE RIGHT) */}
-        <CyberTerminal
-          entries={terminalEntries}
-          viewerSide={viewerSide}
-          activeActor={activeActor}
-        />
+        {/* RIGHT COLUMN: IDENTICAL KALI TERMINAL + COMPACT TAB SWITCHER */}
+        <aside className="scratch-right-col">
+          <div className="booth-tabs">
+            <button
+              type="button"
+              className={`booth-tab-btn ${rightTab === 'kali' ? 'active' : ''}`}
+              onClick={() => setRightTab('kali')}
+            >
+              KALI
+            </button>
+            <button
+              type="button"
+              className={`booth-tab-btn ${rightTab === 'patients' ? 'active' : ''}`}
+              onClick={() => setRightTab('patients')}
+            >
+              PAZIENTI ({livePatients}/8)
+            </button>
+            <button
+              type="button"
+              className={`booth-tab-btn ${rightTab === 'log' ? 'active' : ''}`}
+              onClick={() => setRightTab('log')}
+            >
+              CRONOLOGIA MOSSE
+            </button>
+            <button
+              type="button"
+              className={`booth-tab-btn ${rightTab === 'kc' ? 'active' : ''}`}
+              onClick={() => setRightTab('kc')}
+            >
+              FASI KILLCHAIN
+            </button>
+            <button
+              type="button"
+              className={`booth-tab-btn ${rightTab === 'card' ? 'active' : ''}`}
+              onClick={() => setRightTab('card')}
+            >
+              DETTAGLI CARTA
+            </button>
+          </div>
+
+          <div className="scratch-right-body">
+            {rightTab === 'kali' && (
+              <CyberTerminal
+                entries={terminalEntries}
+                viewerSide={viewerSide}
+                activeActor={activeActor}
+              />
+            )}
+
+            {rightTab === 'patients' && (
+              <div className="pixel-box" style={{ padding: 9, display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 2 }}>
+                  PAZIENTI CLINICA ({livePatients}/8 ATTIVI)
+                </div>
+                {vista.pazienti.map((p) => (
+                  <div
+                    key={p.id}
+                    title={`${p.traits} — ${p.reaction}`}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '6px 8px',
+                      borderRadius: 6,
+                      background: p.uscito ? 'var(--accent-red-bg)' : p.violato ? 'var(--accent-amber-bg)' : 'var(--bg-base)',
+                      color: 'var(--text-main)',
+                      border: `1px solid ${p.uscito ? '#6b2b30' : p.violato ? '#634c22' : 'var(--border-subtle)'}`,
+                      fontSize: '0.78rem',
+                      opacity: p.uscito ? 0.78 : 1,
+                    }}
+                  >
+                    <span style={{ fontWeight: 600 }}>
+                      {p.shortName}{' '}
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: 'var(--accent-blue-soft)' }}>
+                        ({p.value} pt)
+                      </span>
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      {p.violato && <span className="stamp-tag stamp-tag-red">VIOLATO</span>}
+                      {p.uscito ? (
+                        <span className="stamp-tag stamp-tag-red">USCITO</span>
+                      ) : (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontFamily: 'var(--font-mono)', fontSize: '0.76rem', fontWeight: 700, color: p.trust <= 1 ? 'var(--accent-red-soft)' : 'var(--accent-emerald-soft)' }}>
+                          <IconHeart size={12} /> {p.trust}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {rightTab === 'log' && (
+              <div className="pixel-box" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {lastEntry && (
+                  <div className="last-event">
+                    <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.72rem', color: 'var(--stamp-red)', marginBottom: 3 }}>
+                      ULTIMO AVVENIMENTO · {lastEntry.actor.toUpperCase()}
+                    </div>
+                    <div style={{ fontWeight: 700, color: 'var(--ink-black)' }}>{lastEntry.title}</div>
+                    <div style={{ color: 'var(--ink-sepia)', marginTop: 2 }}>{lastEntry.detail}</div>
+                  </div>
+                )}
+                <EventLog vista={vista} />
+              </div>
+            )}
+
+            {rightTab === 'kc' && (
+              <KillChainGuide vista={vista} legal={legal} viewerSide={viewerSide} />
+            )}
+
+            {rightTab === 'card' && (
+              <div className="booth-window">
+                <div className="booth-window-header">
+                  <span>DETTAGLI CARTA</span>
+                  <span>{inspectedCard ? (inspectedCard.side === 'Red' ? 'ATTACCO' : 'DIFESA') : '—'}</span>
+                </div>
+                {inspectedCard ? (
+                  <>
+                    <CardView side={inspectedCard.side} cardId={inspectedCard.id} size="large" playable />
+                    {realeCarta(inspectedCard.side, inspectedCard.id) && (
+                      <div style={{ marginTop: 6 }}>
+                        <button
+                          type="button"
+                          className="pp-accordion-btn"
+                          style={{ padding: '6px 8px', fontSize: '0.72rem' }}
+                          onClick={() => setShowRealWorld((v) => !v)}
+                        >
+                          <span>NEL MONDO REALE</span>
+                          <span>{showRealWorld ? '▲' : '▼'}</span>
+                        </button>
+                        {showRealWorld && (
+                          <div className="real-box" style={{ marginTop: 4 }}>
+                            {inspectedCard.side === 'Red' && RED_CARDS[inspectedCard.id] && (
+                              <div style={{ marginBottom: 4 }}>
+                                <span className="coach-label">FASE {RED_CARDS[inspectedCard.id].phase}</span>{' '}
+                                {KILL_CHAIN[RED_CARDS[inspectedCard.id].phase].nome}
+                              </div>
+                            )}
+                            {realeCarta(inspectedCard.side, inspectedCard.id)}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                    Passa su una carta per vederne i dettagli completi.
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
       </main>
+
+      {/* PAUSE MENU OVERLAY */}
+      {showPauseMenu && (
+        <div
+          className="pause-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu di pausa"
+          onClick={() => setShowPauseMenu(false)}
+        >
+          <div className="pause-card" onClick={(e) => e.stopPropagation()}>
+            <div className="pause-head">
+              <strong className="plague-brand-badge">PAUSA</strong>
+              <span className="badge badge-blue">ROUND {vista.round}/10</span>
+              <span className={`badge ${viewerSide === 'Blue' ? 'badge-blue' : 'badge-red'}`}>
+                {viewerSide === 'Blue' ? 'DIFESA' : 'ATTACCO'}
+              </span>
+            </div>
+
+            <div className="pause-info-grid">
+              <div className="pause-info-item">
+                <div className="pause-info-top">
+                  <span>FATTURATO CLINICA</span>
+                  <strong>{vista.fatturato}/25</strong>
+                </div>
+                <div className="slim-meter-track" style={{ width: '100%' }}>
+                  <div className={`slim-meter-fill ${vista.fatturato <= 6 ? 'fill-crit' : 'fill-blue'}`} style={{ width: `${fattPct}%` }} />
+                </div>
+              </div>
+              <div className="pause-info-item">
+                <div className="pause-info-top">
+                  <span>PUNTI ATTACCO</span>
+                  <strong>{vista.puntiCartelle}/{agentCfg.winPts}</strong>
+                </div>
+                <div className="slim-meter-track" style={{ width: '100%' }}>
+                  <div className="slim-meter-fill fill-red" style={{ width: `${atkPct}%` }} />
+                </div>
+              </div>
+              <div className="pause-info-item">
+                <div className="pause-info-top">
+                  <span>PAZIENTI ATTIVI</span>
+                  <strong>{livePatients}/8</strong>
+                </div>
+                <div className="slim-meter-track" style={{ width: '100%' }}>
+                  <div className="slim-meter-fill fill-blue" style={{ width: `${Math.round((livePatients / 8) * 100)}%` }} />
+                </div>
+              </div>
+              <div className="pause-info-item">
+                <div className="pause-info-top">
+                  <span>MINACCIA</span>
+                  <strong className="pause-threat-val">{vista.threatAgent.toUpperCase()}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div className="pause-actions">
+              <button
+                type="button"
+                className="btn-pixel btn-pause-resume"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setShowPauseMenu(false);
+                }}
+              >
+                RIPRENDI PARTITA
+              </button>
+
+              <div className="pause-guides-row">
+                <button
+                  type="button"
+                  className="btn-pixel btn-pause-red"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setShowPauseMenu(false);
+                    onOpenManual('Red');
+                  }}
+                >
+                  <IconRadar size={14} /> GUIDA ATTACCO
+                </button>
+                <button
+                  type="button"
+                  className="btn-pixel btn-pause-blue"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setShowPauseMenu(false);
+                    onOpenManual('Blue', vista.attaccoInCorso?.tracce);
+                  }}
+                >
+                  <IconBook size={14} /> GUIDA DIFESA
+                </button>
+              </div>
+
+              <div className="pause-guides-row">
+                <button
+                  type="button"
+                  className="btn-pixel"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setShowPauseMenu(false);
+                    onOpenTour();
+                  }}
+                >
+                  TUTORIAL
+                </button>
+                <button
+                  type="button"
+                  className="btn-pixel"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setShowPauseMenu(false);
+                    onOpenAudio();
+                  }}
+                >
+                  <IconVolume size={14} /> AUDIO
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="btn-pixel btn-pause-credits"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setShowPauseMenu(false);
+                  setShowCredits(true);
+                }}
+              >
+                CREDITI
+              </button>
+
+              <button
+                type="button"
+                className="btn-pixel btn-pause-quit"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setShowPauseMenu(false);
+                  onExitToMenu();
+                }}
+              >
+                ABBANDONA PARTITA
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showCredits && <CreditsModal onClose={() => setShowCredits(false)} />}
     </div>
   );
 };

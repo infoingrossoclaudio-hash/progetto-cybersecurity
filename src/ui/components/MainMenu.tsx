@@ -188,17 +188,20 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   if (overlay === 'disconnected') {
     return (
       <div className="pp-menu-screen">
-        <div className="paper-sheet modal-card" style={{ textAlign: 'center', maxWidth: 500 }}>
-          <PixelTerminalIcon size={32} color="#2c6b3f" />
-          <h2 className="pixel-title" style={{ color: 'var(--stamp-green)', marginTop: 12, fontSize: '1.1rem' }}>
+        <div className="pause-card modal-card" style={{ textAlign: 'center', maxWidth: 480 }}>
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <PixelTerminalIcon size={32} color="#34d399" />
+          </div>
+          <h2 className="pixel-title" style={{ color: '#34d399', margin: '8px 0 4px', fontSize: '1.1rem' }}>
             SESSIONE TERMINATA
           </h2>
-          <p style={{ color: 'var(--ink-sepia)', fontSize: '0.84rem', lineHeight: 1.5 }}>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.86rem', lineHeight: 1.5, margin: '0 0 12px' }}>
             Connessione alla console di sicurezza della Clinica Santa Venera chiusa correttamente.
           </p>
           <button
             type="button"
-            className="pixel-btn pixel-btn-green"
+            className="btn-pixel btn-pause-resume"
+            style={{ justifyContent: 'center', padding: '10px 16px', fontSize: '0.84rem' }}
             onClick={() => {
               soundEngine.playClick();
               setOverlay('none');
@@ -214,9 +217,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   return (
     <div className="pp-menu-screen">
       <div className="pp-menu-frame">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 6 }}>
-          <span className="badge badge-amber">SOC // CLINICA SANTA VENERA</span>
-          <span style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.62rem', color: 'var(--text-muted)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <strong className="plague-brand-badge">BREACH</strong>
+            <span className="badge badge-blue">SOC // CLINICA SANTA VENERA</span>
+          </div>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
             CYBER-DUEL v4 · TASTIERA O MOUSE
           </span>
         </div>
@@ -252,13 +258,13 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           style={{
             marginTop: 18,
             paddingTop: 10,
-            borderTop: '2px solid var(--booth-edge)',
+            borderTop: '1px solid #3c444d',
             display: 'flex',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: 8,
-            fontFamily: 'var(--font-pixel)',
-            fontSize: '0.62rem',
+            fontFamily: 'var(--font-mono)',
+            fontSize: '0.74rem',
             color: 'var(--text-muted)',
           }}
         >
@@ -267,44 +273,29 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </div>
       </div>
 
-      {/* SETUP MODAL — CLEAN QUICK-START + COLLAPSIBLE ADVANCED SPECS */}
+      {/* SETUP MODAL — UNIFIED DARK CLINICAL TACTICAL STYLE */}
       {overlay === 'setup' && (
         <div className="modal-backdrop">
-          <div className="paper-sheet modal-card" style={{ maxWidth: 640 }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                paddingBottom: 10,
-                marginBottom: 14,
-                borderBottom: '3px double var(--ink-black)',
-              }}
-            >
-              <div>
-                <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.58rem', color: 'var(--stamp-red)' }}>
-                  CLINICA SANTA VENERA
-                </div>
-                <h2 className="pixel-title" style={{ margin: '2px 0 0', fontSize: '1rem', color: 'var(--ink-black)' }}>
-                  NUOVA PARTITA
-                </h2>
+          <div className="pause-card modal-card" style={{ maxWidth: 620 }}>
+            <div className="pause-head" style={{ justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <strong className="plague-brand-badge">NUOVA PARTITA</strong>
+                <span className="badge badge-blue">CLINICA SANTA VENERA</span>
               </div>
-              <button type="button" className="pixel-btn pixel-btn-red" onClick={() => setOverlay('none')}>
+              <button type="button" className="btn-pixel btn-red" onClick={() => setOverlay('none')}>
                 CHIUDI
               </button>
             </div>
 
-            {/* QUICK START — 3 ESSENTIAL CHOICES */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {/* QUICK START — ESSENTIALS */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
-                <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.66rem', color: 'var(--ink-black)', marginBottom: 6 }}>
-                  1. MODALITÀ
-                </div>
+                <div className="menu-section-label">1. MODALITÀ</div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
                     type="button"
-                    className={`pixel-btn ${playMode === 'vs_ai' ? 'pixel-btn-green' : ''}`}
-                    style={{ flex: 1 }}
+                    className={`btn-pixel ${playMode === 'vs_ai' ? 'btn-pause-resume' : ''}`}
+                    style={{ flex: 1, justifyContent: 'center' }}
                     onClick={() => {
                       soundEngine.playClick();
                       setPlayMode('vs_ai');
@@ -314,8 +305,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   </button>
                   <button
                     type="button"
-                    className={`pixel-btn ${playMode === 'hotseat' ? 'pixel-btn-green' : ''}`}
-                    style={{ flex: 1 }}
+                    className={`btn-pixel ${playMode === 'hotseat' ? 'btn-pause-resume' : ''}`}
+                    style={{ flex: 1, justifyContent: 'center' }}
                     onClick={() => {
                       soundEngine.playClick();
                       setPlayMode('hotseat');
@@ -328,14 +319,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
               {playMode === 'vs_ai' && (
                 <div>
-                  <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.66rem', color: 'var(--ink-black)', marginBottom: 6 }}>
-                    2. FAZIONE
-                  </div>
+                  <div className="menu-section-label">2. FAZIONE</div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button
                       type="button"
-                      className={`pixel-btn ${humanSide === 'Blue' ? 'btn-blue' : ''}`}
-                      style={{ flex: 1 }}
+                      className={`btn-pixel ${humanSide === 'Blue' ? 'btn-blue' : ''}`}
+                      style={{ flex: 1, justifyContent: 'center' }}
                       onClick={() => {
                         soundEngine.playClick();
                         setHumanSide('Blue');
@@ -345,8 +334,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     </button>
                     <button
                       type="button"
-                      className={`pixel-btn ${humanSide === 'Red' ? 'pixel-btn-red' : ''}`}
-                      style={{ flex: 1 }}
+                      className={`btn-pixel ${humanSide === 'Red' ? 'btn-red' : ''}`}
+                      style={{ flex: 1, justifyContent: 'center' }}
                       onClick={() => {
                         soundEngine.playClick();
                         setHumanSide('Red');
@@ -359,14 +348,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               )}
 
               <div>
-                <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.66rem', color: 'var(--ink-black)', marginBottom: 6 }}>
-                  {playMode === 'vs_ai' ? '3. CONSIGLI' : '2. CONSIGLI'}
-                </div>
+                <div className="menu-section-label">{playMode === 'vs_ai' ? '3. CONSIGLI' : '2. CONSIGLI'}</div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
                     type="button"
-                    className={`pixel-btn ${simplifiedMode ? 'pixel-btn-green' : ''}`}
-                    style={{ flex: 1 }}
+                    className={`btn-pixel ${simplifiedMode ? 'btn-pause-resume' : ''}`}
+                    style={{ flex: 1, justifyContent: 'center' }}
                     onClick={() => {
                       soundEngine.playClick();
                       setSimplifiedMode(true);
@@ -376,8 +363,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   </button>
                   <button
                     type="button"
-                    className={`pixel-btn ${!simplifiedMode ? 'pixel-btn-green' : ''}`}
-                    style={{ flex: 1 }}
+                    className={`btn-pixel ${!simplifiedMode ? 'btn-pause-resume' : ''}`}
+                    style={{ flex: 1, justifyContent: 'center' }}
                     onClick={() => {
                       soundEngine.playClick();
                       setSimplifiedMode(false);
@@ -389,9 +376,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               </div>
 
               <div>
-                <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.66rem', color: 'var(--ink-black)', marginBottom: 6 }}>
-                  {playMode === 'vs_ai' ? '4. ATTACCANTE (DIFFICOLTÀ)' : '3. ATTACCANTE (DIFFICOLTÀ)'}
-                </div>
+                <div className="menu-section-label">{playMode === 'vs_ai' ? '4. ATTACCANTE (DIFFICOLTÀ)' : '3. ATTACCANTE (DIFFICOLTÀ)'}</div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   {THREAT_AGENTS.map((ag) => {
                     const cfg = THREAT_AGENTS_CONFIG[ag];
@@ -399,8 +384,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       <button
                         key={ag}
                         type="button"
-                        className={`pixel-btn ${threatAgentChoice === ag ? 'pixel-btn-green' : ''}`}
-                        style={{ flex: 1, flexDirection: 'column', gap: 2, fontSize: '0.62rem' }}
+                        className={`btn-pixel ${threatAgentChoice === ag ? 'btn-pause-resume' : ''}`}
+                        style={{ flex: 1, flexDirection: 'column', gap: 2, padding: '8px 6px', justifyContent: 'center' }}
                         title={`${cfg.descrizione} Risorse ${cfg.resources} a round, vince con ${cfg.winPts} punti.`}
                         onClick={() => {
                           soundEngine.playClick();
@@ -408,7 +393,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                         }}
                       >
                         <span>{cfg.livello.toUpperCase()}</span>
-                        <span style={{ fontFamily: 'var(--font-ui)', fontSize: '0.6rem', opacity: 0.8 }}>{ag}</span>
+                        <span style={{ fontFamily: 'var(--font-ui)', fontSize: '0.72rem', opacity: 0.85 }}>{ag}</span>
                       </button>
                     );
                   })}
@@ -417,19 +402,19 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
               <button
                 type="button"
-                className="pixel-btn pixel-btn-green"
-                style={{ width: '100%', padding: '12px 18px', fontSize: '0.84rem', marginTop: 4 }}
+                className="btn-pixel btn-pause-resume"
+                style={{ width: '100%', padding: '12px 18px', fontSize: '0.9rem', justifyContent: 'center', marginTop: 4 }}
                 onClick={handleLaunchGame}
               >
                 <PixelRadarIcon size={15} /> AVVIA PARTITA
               </button>
             </div>
 
-            {/* COLLAPSIBLE ADVANCED SPECS (All features preserved!) */}
-            <div style={{ marginTop: 16 }}>
+            {/* COLLAPSIBLE ADVANCED SPECS */}
+            <div style={{ marginTop: 8 }}>
               <button
                 type="button"
-                className="pp-accordion-btn-paper"
+                className="pp-accordion-btn"
                 onClick={() => {
                   soundEngine.playClick();
                   setShowAdvancedSetup((v) => !v);
@@ -444,8 +429,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   style={{
                     marginTop: 8,
                     padding: 12,
-                    background: 'var(--paper-aged)',
-                    border: '2px solid var(--ink-black)',
+                    background: 'rgba(15, 19, 24, 0.65)',
+                    border: '1px solid #3c444d',
+                    borderRadius: 3,
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 12,
@@ -453,14 +439,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 >
                   {playMode === 'vs_ai' && (
                     <div>
-                      <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.62rem', color: 'var(--ink-black)', marginBottom: 5 }}>
-                        DIFFICOLTÀ IA
-                      </div>
+                      <div className="menu-section-label">DIFFICOLTÀ IA</div>
                       <div style={{ display: 'flex', gap: 8 }}>
                         <button
                           type="button"
-                          className={`pixel-btn ${aiDifficulty === 'normal' ? 'pixel-btn-green' : ''}`}
-                          style={{ flex: 1 }}
+                          className={`btn-pixel ${aiDifficulty === 'normal' ? 'btn-pause-resume' : ''}`}
+                          style={{ flex: 1, justifyContent: 'center' }}
                           onClick={() => {
                             soundEngine.playClick();
                             setAiDifficulty('normal');
@@ -470,8 +454,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                         </button>
                         <button
                           type="button"
-                          className={`pixel-btn ${aiDifficulty === 'hard' ? 'pixel-btn-yellow' : ''}`}
-                          style={{ flex: 1 }}
+                          className={`btn-pixel ${aiDifficulty === 'hard' ? 'btn-pause-credits' : ''}`}
+                          style={{ flex: 1, justifyContent: 'center' }}
                           onClick={() => {
                             soundEngine.playClick();
                             setAiDifficulty('hard');
@@ -484,9 +468,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   )}
 
                   <div>
-                    <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.62rem', color: 'var(--ink-black)', marginBottom: 5 }}>
-                      SEME PARTITA (FACOLTATIVO)
-                    </div>
+                    <div className="menu-section-label">SEME PARTITA (FACOLTATIVO)</div>
                     <input
                       className="pp-input"
                       value={seedInput}
@@ -495,10 +477,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     />
                   </div>
 
-                  <div style={{ paddingTop: 8, borderTop: '2px dashed var(--ink-muted)' }}>
-                    <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.62rem', color: 'var(--ink-sepia)', marginBottom: 5 }}>
-                      CARICA REPLAY SALVATO (JSON)
-                    </div>
+                  <div style={{ paddingTop: 8, borderTop: '1px dashed #3c444d' }}>
+                    <div className="menu-section-label">CARICA REPLAY SALVATO (JSON)</div>
                     <div style={{ display: 'flex', gap: 8 }}>
                       <input
                         className="pp-input"
@@ -507,12 +487,12 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                         placeholder='{"version":1,"seed":...}'
                         style={{ flex: 1 }}
                       />
-                      <button type="button" className="pixel-btn" onClick={handleLoadReplay}>
+                      <button type="button" className="btn-pixel btn-blue" onClick={handleLoadReplay}>
                         CARICA
                       </button>
                     </div>
                     {replayError && (
-                      <div style={{ color: 'var(--stamp-red)', fontSize: '0.72rem', fontWeight: 700, marginTop: 5 }}>
+                      <div style={{ color: '#f87171', fontSize: '0.76rem', fontWeight: 700, marginTop: 5 }}>
                         {replayError}
                       </div>
                     )}
@@ -611,20 +591,18 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </div>
       )}
 
-      {/* CREDITI OVERLAY — ARCHIVAL PROJECT DOSSIER */}
+      {/* CREDITI OVERLAY — UNIFIED DARK CLINICAL STYLE */}
       {overlay === 'credits' && (
         <div className="modal-backdrop">
-          <div className="paper-sheet modal-card" style={{ maxWidth: 540, textAlign: 'center' }}>
-            <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.62rem', color: 'var(--stamp-red)', marginBottom: 4 }}>
-              ARCHIVIO PROGETTO CYBERSECURITY
+          <div className="pause-card modal-card" style={{ maxWidth: 520, textAlign: 'center' }}>
+            <div className="pause-head" style={{ justifyContent: 'space-between' }}>
+              <strong className="plague-brand-badge">CREDITI</strong>
+              <span className="badge badge-blue">ARCHITETTI DI SISTEMA</span>
             </div>
-            <h2 className="pixel-title" style={{ color: 'var(--ink-black)', fontSize: '1.05rem', margin: '0 0 6px' }}>
-              CREDITI // ARCHITETTI DI SISTEMA
-            </h2>
-            <p style={{ fontSize: '0.78rem', color: 'var(--ink-sepia)', margin: '0 0 18px', borderBottom: '2px double var(--ink-black)', paddingBottom: 10 }}>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: 0 }}>
               BREACH — Cyber-Duel (Clinica Santa Venera)
             </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 18 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {[
                 'Salvatore Paolo Alfieri',
                 'Claudio Ingrosso',
@@ -633,30 +611,28 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               ].map((name, i) => (
                 <div
                   key={name}
-                  className="pixel-title"
+                  className="pause-info-item"
                   style={{
-                    fontSize: '0.82rem',
-                    padding: '9px 12px',
-                    border: '2px solid var(--ink-black)',
-                    background: 'var(--paper-aged)',
-                    color: 'var(--ink-black)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
+                    flexDirection: 'row',
                     alignItems: 'center',
+                    gap: 12,
+                    padding: '10px 14px',
                   }}
                 >
-                  <span style={{ color: 'var(--stamp-blue)', fontSize: '0.68rem' }}>0{i + 1}</span>
-                  <span>{name}</span>
-                  <span className="stamp-tag stamp-tag-green">OK</span>
+                  <span style={{ fontFamily: 'var(--font-mono)', color: '#60a5fa', fontSize: '0.78rem', fontWeight: 700 }}>
+                    0{i + 1}
+                  </span>
+                  <strong style={{ fontSize: '0.92rem' }}>{name}</strong>
                 </div>
               ))}
             </div>
-            <p style={{ fontSize: '0.74rem', color: 'var(--ink-sepia)', marginBottom: 16 }}>
-              Team di progettazione regolamento cybersecurity, simulazione e design pixel-art.
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
+              Team di progettazione regolamento cybersecurity, simulazione e interfaccia tattica.
             </p>
             <button
               type="button"
-              className="pixel-btn"
+              className="btn-pixel btn-blue"
+              style={{ justifyContent: 'center', padding: '9px 14px' }}
               onClick={() => {
                 soundEngine.playClick();
                 setOverlay('none');
@@ -671,18 +647,21 @@ export const MainMenu: React.FC<MainMenuProps> = ({
       {/* EXIT CONFIRMATION */}
       {overlay === 'exit' && (
         <div className="modal-backdrop">
-          <div className="paper-sheet-red modal-card" style={{ maxWidth: 460, textAlign: 'center' }}>
-            <PixelAlertIcon size={28} color="#9b2923" />
-            <h2 className="pixel-title" style={{ color: 'var(--stamp-red)', fontSize: '0.92rem', marginTop: 10 }}>
+          <div className="pause-card modal-card" style={{ maxWidth: 440, textAlign: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <PixelAlertIcon size={28} color="#f87171" />
+            </div>
+            <h2 className="pixel-title" style={{ color: '#f87171', fontSize: '0.96rem', margin: '4px 0 0' }}>
               [Y/N] DISCONNETTERE DAL SISTEMA?
             </h2>
-            <p style={{ fontSize: '0.78rem', color: 'var(--ink-sepia)' }}>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: 0 }}>
               Premi Y per chiudere la sessione operativa o N per restare nel menu.
             </p>
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 16 }}>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 6 }}>
               <button
                 type="button"
-                className="pixel-btn pixel-btn-red"
+                className="btn-pixel btn-pause-quit"
+                style={{ marginTop: 0 }}
                 onClick={() => {
                   soundEngine.playClick();
                   soundEngine.stopBgm();
@@ -693,7 +672,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               </button>
               <button
                 type="button"
-                className="pixel-btn pixel-btn-green"
+                className="btn-pixel btn-pause-resume"
                 onClick={() => {
                   soundEngine.playClick();
                   setOverlay('none');

@@ -146,9 +146,22 @@ export const ActionModals: React.FC<ActionModalsProps> = ({
                 const v = vista.superficie[o.targetArea].vulnId;
                 label = `${o.targetArea}: ${v ? VULNS_BY_SIM_ID[v]?.name ?? v : '—'}`;
               }
+              const isRecOption =
+                simplifiedMode &&
+                recommendedAction?.type === 'BLUE_GIOCA_CARTA' &&
+                recommendedAction.handIndex === o.handIndex &&
+                ((o.sostituisciSlotUid && recommendedAction.sostituisciSlotUid === o.sostituisciSlotUid) ||
+                  (o.targetArea && recommendedAction.targetArea === o.targetArea));
               return (
-                <button key={i} type="button" className="btn-pixel btn-blue" onClick={() => onDispatch(o)}>
-                  {label}
+                <button
+                  key={i}
+                  type="button"
+                  className={`btn-pixel btn-blue ${isRecOption ? 'recommended-glow' : ''}`}
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}
+                  onClick={() => onDispatch(o)}
+                >
+                  <span>{label}</span>
+                  {isRecOption && <span className="stamp-tag stamp-tag-green">CONSIGLIATA DA RIMUOVERE</span>}
                 </button>
               );
             })}

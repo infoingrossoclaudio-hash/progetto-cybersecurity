@@ -25,33 +25,33 @@ export const ExitModal: React.FC<ExitModalProps> = ({ onConfirm, onCancel }) => 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Conferma uscita">
       <div className="modal-card pixel-box-red" style={{ maxWidth: 460 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--sys-yellow)', marginBottom: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--sys-yellow)', marginBottom: 10 }}>
           <IconAlert size={18} />
-          <strong>TERMINATE SESSION</strong>
+          <strong>ABBANDONARE LA PARTITA?</strong>
         </div>
-        <p style={{ margin: '0 0 18px', fontSize: '0.92rem' }}>
-          [Y/N] Disconnettere dal mainframe?
+        <p style={{ margin: '0 0 18px', fontSize: '0.9rem', lineHeight: 1.45, color: 'var(--text-main)' }}>
+          Sei sicuro di voler uscire? La partita in corso verrà terminata e tornerai al menu principale.
         </p>
-        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
+        <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           <button
             type="button"
-            className="btn-pixel"
+            className="btn-pixel btn-pause-resume"
             onClick={() => {
               soundEngine.playClick();
               onCancel();
             }}
           >
-            [N] ANNULLA
+            NO, RIPRENDI
           </button>
           <button
             type="button"
-            className="btn-pixel btn-red"
+            className="btn-pixel btn-pause-quit"
             onClick={() => {
               soundEngine.playClick();
               onConfirm();
             }}
           >
-            [Y] DISCONNETTI
+            SÌ, ABBANDONA PARTITA
           </button>
         </div>
       </div>

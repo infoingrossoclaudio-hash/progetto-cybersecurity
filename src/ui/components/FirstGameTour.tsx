@@ -296,7 +296,7 @@ export const FirstGameTour: React.FC<FirstGameTourProps> = ({ side, onClose }) =
           <span className="tour-step">
             TUTORIAL · {idx + 1}/{passi.length}
           </span>
-          <button type="button" className="tour-skip" onClick={chiudi}>
+          <button type="button" className="btn-pixel" style={{ padding: '4px 10px', fontSize: '0.76rem' }} onClick={chiudi}>
             Salta tutorial
           </button>
         </div>

@@ -14,7 +14,8 @@ import {
 import { GameAction, GameState, PlayerSide, TraceId } from './engine/types';
 import { ActionModals } from './ui/components/ActionModals';
 import { AudioModal } from './ui/components/AudioModal';
-import { ActiveFx, EffectsLayer } from './ui/components/EffectsLayer';
+import { EffectsLayer, ActiveFx } from './ui/components/EffectsLayer';
+import { ExitModal } from './ui/components/ExitModal';
 import { FirstGameTour, tourGiaVisto } from './ui/components/FirstGameTour';
 import { GameBoard } from './ui/components/GameBoard';
 import { MainMenu, MatchStartConfig } from './ui/components/MainMenu';
@@ -38,7 +39,22 @@ export const App: React.FC = () => {
 
   // Tutorial guidato: parte da solo alla prima partita, poi si riapre dal pulsante in alto
   const [tourOpen, setTourOpen] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
   const prevHotseatActorRef = useRef<PlayerSide | null>(null);
+  const prevWinnerRef = useRef<PlayerSide | null>(null);
+
+  useEffect(() => {
+    const winner = gameState?.vincitore ?? null;
+    if (winner && prevWinnerRef.current !== winner && matchConfig) {
+      if (matchConfig.playMode === 'vs_ai') {
+        if (winner === matchConfig.humanSide) soundEngine.playVictory();
+        else soundEngine.playDefeat();
+      } else {
+        soundEngine.playVictory();
+      }
+    }
+    prevWinnerRef.current = winner;
+  }, [gameState?.vincitore, matchConfig]);
 
   // Modals & FX
   const [pendingTarget, setPendingTarget] = useState<
@@ -285,7 +301,7 @@ export const App: React.FC = () => {
                 }}
                 onExitToMenu={() => {
                   soundEngine.playClick();
-                  setScreen('menu');
+                  setShowExitConfirm(true);
                 }}
                 onOpenTour={() => {
                   soundEngine.playPanelOpen();
@@ -312,6 +328,16 @@ export const App: React.FC = () => {
                   />
                 )}
             </>
+          )}
+
+          {showExitConfirm && (
+            <ExitModal
+              onConfirm={() => {
+                setShowExitConfirm(false);
+                setScreen('menu');
+              }}
+              onCancel={() => setShowExitConfirm(false)}
+            />
           )}
 
           {manualOpen && (

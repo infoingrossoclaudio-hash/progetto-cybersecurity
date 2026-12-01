@@ -209,7 +209,15 @@ export function spiegaMossa(v: GameVista, a: GameAction): SpiegazioneMossa {
       if (b.ruolo === 'supporto') p.push(b.categoria ? `+1 a tutte le tue difese ${CAT_LABEL[b.categoria]}.` : '+1 a tutte le tue difese.');
       if (b.closes.length && b.ruolo === 'difesa') p.push('Chiude anche le falle collegate.');
       if (b.ruolo === 'effetto' || b.ruolo === 'istantanea') p.push(b.effettoV4);
-      if (a.sostituisciSlotUid) p.push('I tuoi 5 posti sono pieni: sostituisce la difesa meno utile.');
+      if (a.sostituisciSlotUid) {
+        const slotDaTogliere = v.blue.slot.find((s) => s.uid === a.sostituisciSlotUid);
+        const cardDaTogliere = slotDaTogliere?.id ? BLUE_CARDS[slotDaTogliere.id] : null;
+        p.push(
+          cardDaTogliere
+            ? `I tuoi 5 posti sono pieni: ti consiglio di rimuovere "${cardDaTogliere.name}"${cardDaTogliere.score ? ` (Difesa ${cardDaTogliere.score})` : ''}.`
+            : 'I tuoi 5 posti sono pieni: sostituisce la difesa meno utile.'
+        );
+      }
       p.push(`Costo ${b.cost} su ${v.blue.budget} di budget disponibile.`);
       return { titolo: `Gioca ${b.name} (${b.family})`, perche: p, mondoReale: realeCarta('Blue', cid) };
     }

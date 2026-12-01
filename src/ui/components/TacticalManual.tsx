@@ -52,7 +52,7 @@ function splitMarkdownSections(md: string): ParsedSection[] {
 
 const CARD_ID_REGEX = /\b(BP-\d{2}|BD-\d{2}|BR-\d{2}|K[1-7]-\d{2})\b/g;
 
-function renderAnnotatedText(
+function renderInlineTokens(
   text: string,
   ownedInHand: Set<string>,
   ownedInSlot: Set<string>,
@@ -81,7 +81,7 @@ function renderAnnotatedText(
         {badges.length > 0 && (
           <span
             className="stamp-tag stamp-tag-green"
-            style={{ marginLeft: 4, fontSize: '0.54rem', verticalAlign: 'middle' }}
+            style={{ marginLeft: 4, fontSize: '0.62rem', verticalAlign: 'middle' }}
           >
             {badges[0]}
           </span>
@@ -94,6 +94,48 @@ function renderAnnotatedText(
     parts.push(text.slice(lastIndex));
   }
   return parts;
+}
+
+function renderAnnotatedText(
+  text: string,
+  ownedInHand: Set<string>,
+  ownedInSlot: Set<string>,
+  ownedInChain: Set<string>,
+  inToolkit: boolean
+): React.ReactNode[] {
+  // Parse **bold** and `code` cleanly so no raw markdown symbols leak into the UI
+  const cleaned = text.replace(/^>\s*/, '').replace(/^[-*]\s+/, '• ');
+  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  const out: React.ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+
+  while ((m = tokenRegex.exec(cleaned)) !== null) {
+    if (m.index > last) {
+      out.push(...renderInlineTokens(cleaned.slice(last, m.index), ownedInHand, ownedInSlot, ownedInChain, inToolkit));
+    }
+    const tok = m[0];
+    if (tok.startsWith('**') && tok.endsWith('**')) {
+      const inner = tok.slice(2, -2);
+      out.push(
+        <strong key={`b-${m.index}`}>
+          {renderInlineTokens(inner, ownedInHand, ownedInSlot, ownedInChain, inToolkit)}
+        </strong>
+      );
+    } else if (tok.startsWith('`') && tok.endsWith('`')) {
+      const inner = tok.slice(1, -1);
+      out.push(
+        <code key={`c-${m.index}`} style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', background: 'rgba(0,0,0,0.08)', padding: '0 4px', borderRadius: 2 }}>
+          {inner}
+        </code>
+      );
+    }
+    last = tokenRegex.lastIndex;
+  }
+  if (last < cleaned.length) {
+    out.push(...renderInlineTokens(cleaned.slice(last), ownedInHand, ownedInSlot, ownedInChain, inToolkit));
+  }
+  return out;
 }
 
 const MarkdownBlock: React.FC<{
