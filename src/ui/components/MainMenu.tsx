@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { AudioVolumes, soundEngine } from '../../audio/soundEngine';
 import { PlayerSide, THREAT_AGENTS, ThreatAgentId } from '../../engine/types';
 import { THREAT_AGENTS_CONFIG } from '../../engine/data';
-import { ReplayData } from '../../engine/replay';
 import {
   PixelAlertIcon,
   PixelBookIcon,
@@ -14,7 +13,7 @@ import {
   PixelTerminalIcon,
 } from './PixelIcons';
 
-export type PlayMode = 'vs_ai' | 'hotseat';
+export type PlayMode = 'vs_ai' | 'hotseat' | 'online';
 export type AiDifficulty = 'normal' | 'hard';
 
 export interface MatchStartConfig {
@@ -24,7 +23,8 @@ export interface MatchStartConfig {
   simplifiedMode: boolean;
   threatAgent?: ThreatAgentId;
   seed?: string;
-  replay?: ReplayData;
+  /** Solo online: nomi dei giocatori. */
+  nomi?: { Red?: string; Blue?: string };
 }
 
 interface MainMenuProps {
@@ -32,12 +32,14 @@ interface MainMenuProps {
   onUpdateAudio: (partial: Partial<AudioVolumes>) => void;
   onStartMatch: (cfg: MatchStartConfig) => void;
   onStartTutorial: () => void;
+  onOpenOnline: () => void;
 }
 
 type OverlayView = 'none' | 'setup' | 'audio' | 'credits' | 'exit' | 'disconnected';
 
 const MENU_ITEMS = [
   { key: 'setup', label: 'NUOVA PARTITA', sub: 'Avvia Simulazione Cyber' },
+  { key: 'online', label: 'GIOCA ONLINE', sub: 'Lobby con codice' },
   { key: 'tutorial', label: 'TUTORIAL', sub: 'Addestramento SOC' },
   { key: 'audio', label: 'OPZIONI AUDIO', sub: 'Console Audio & CRT' },
   { key: 'credits', label: 'CREDITI', sub: 'Team di Progetto' },
@@ -87,6 +89,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onUpdateAudio,
   onStartMatch,
   onStartTutorial,
+  onOpenOnline,
 }) => {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [overlay, setOverlay] = useState<OverlayView>('none');
@@ -98,8 +101,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   const [simplifiedMode, setSimplifiedMode] = useState(true);
   const [threatAgentChoice, setThreatAgentChoice] = useState<ThreatAgentId | 'random'>('Criminalità organizzata');
   const [seedInput, setSeedInput] = useState('');
-  const [replayJson, setReplayJson] = useState('');
-  const [replayError, setReplayError] = useState<string | null>(null);
   const [showAdvancedSetup, setShowAdvancedSetup] = useState(false);
 
   const activateMenuKey = (key: (typeof MENU_ITEMS)[number]['key']) => {
@@ -108,6 +109,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     soundEngine.startBgm();
     if (key === 'tutorial') {
       onStartTutorial();
+      return;
+    }
+    if (key === 'online') {
+      onOpenOnline();
       return;
     }
     setOverlay(key);
@@ -163,27 +168,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     });
   };
 
-  const handleLoadReplay = () => {
-    try {
-      const parsed = JSON.parse(replayJson) as ReplayData;
-      if (!parsed || !Array.isArray(parsed.actions) || !parsed.threatAgent) {
-        setReplayError('Formato replay non valido.');
-        return;
-      }
-      setReplayError(null);
-      soundEngine.playDeploy();
-      onStartMatch({
-        playMode: 'vs_ai',
-        humanSide: 'Blue',
-        aiDifficulty: 'normal',
-        simplifiedMode: false,
-        threatAgent: parsed.threatAgent,
-        replay: parsed,
-      });
-    } catch {
-      setReplayError('JSON replay non valido.');
-    }
-  };
+
 
   if (overlay === 'disconnected') {
     return (
@@ -420,7 +405,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   setShowAdvancedSetup((v) => !v);
                 }}
               >
-                <span>OPZIONI AVANZATE (IA, SEME, REPLAY)</span>
+                <span>OPZIONI AVANZATE (IA, SEME)</span>
                 <span>{showAdvancedSetup ? '▲' : '▼'}</span>
               </button>
 
@@ -477,26 +462,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     />
                   </div>
 
-                  <div style={{ paddingTop: 8, borderTop: '1px dashed #3c444d' }}>
-                    <div className="menu-section-label">CARICA REPLAY SALVATO (JSON)</div>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <input
-                        className="pp-input"
-                        value={replayJson}
-                        onChange={(e) => setReplayJson(e.target.value)}
-                        placeholder='{"version":1,"seed":...}'
-                        style={{ flex: 1 }}
-                      />
-                      <button type="button" className="btn-pixel btn-blue" onClick={handleLoadReplay}>
-                        CARICA
-                      </button>
-                    </div>
-                    {replayError && (
-                      <div style={{ color: '#f87171', fontSize: '0.76rem', fontWeight: 700, marginTop: 5 }}>
-                        {replayError}
-                      </div>
-                    )}
-                  </div>
                 </div>
               )}
             </div>

@@ -6,9 +6,7 @@ import {
   applica,
   azioniLegali,
   creaStato,
-  esportaReplay,
   RED_CARDS,
-  ricostruisciDaReplay,
   vista,
 } from './engine';
 import { GameAction, GameState, PlayerSide, TraceId } from './engine/types';
@@ -23,9 +21,13 @@ import { PassDeviceOverlay } from './ui/components/PassDeviceOverlay';
 import { TacticalManual } from './ui/components/TacticalManual';
 import { TutorialMode } from './ui/components/TutorialMode';
 import { VictoryOverlay } from './ui/components/VictoryOverlay';
+import { HostLobby, InfoLobby, OspiteLobby } from './net/online';
+import { OnlineGuestGame } from './ui/components/OnlineGuestGame';
+import { OnlineLobby } from './ui/components/OnlineLobby';
+import { generaReportPdf } from './ui/report';
 import { buildTerminalEntries, TerminalEntry } from './ui/terminalCommands';
 
-type Screen = 'menu' | 'tutorial' | 'game';
+type Screen = 'menu' | 'tutorial' | 'game' | 'online' | 'online-ospite';
 
 export const App: React.FC = () => {
   const [screen, setScreen] = useState<Screen>('menu');
@@ -33,6 +35,11 @@ export const App: React.FC = () => {
   const [matchConfig, setMatchConfig] = useState<MatchStartConfig | null>(null);
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [actionsHistory, setActionsHistory] = useState<GameAction[]>([]);
+
+  // Online: chi ospita la lobby tiene il motore e fa da server
+  const hostRef = useRef<HostLobby | null>(null);
+  const [ospiteOnline, setOspiteOnline] = useState<{ ospite: OspiteLobby; info: InfoLobby; lato: PlayerSide } | null>(null);
+  const [avversarioUscito, setAvversarioUscito] = useState(false);
 
   // Hot-seat privacy curtain
   const [passCurtainSide, setPassCurtainSide] = useState<PlayerSide | null>(null);
@@ -46,7 +53,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     const winner = gameState?.vincitore ?? null;
     if (winner && prevWinnerRef.current !== winner && matchConfig) {
-      if (matchConfig.playMode === 'vs_ai') {
+      if (matchConfig.playMode === 'vs_ai' || matchConfig.playMode === 'online') {
         if (winner === matchConfig.humanSide) soundEngine.playVictory();
         else soundEngine.playDefeat();
       } else {
@@ -91,16 +98,7 @@ export const App: React.FC = () => {
     setManualOpen(null);
     setTerminalEntries([]);
     autoOpenedAttackRef.current = null;
-    setTourOpen(!cfg.replay && !tourGiaVisto());
-
-    if (cfg.replay) {
-      const rebuilt = ricostruisciDaReplay(cfg.replay);
-      setGameState(rebuilt);
-      setActionsHistory(cfg.replay.actions);
-      setPassCurtainSide(null);
-      setScreen('game');
-      return;
-    }
+    setTourOpen(!tourGiaVisto());
 
     const initial = creaStato({
       seed: cfg.seed ?? Date.now(),
@@ -151,7 +149,7 @@ export const App: React.FC = () => {
 
     if (next.fase === 'FINE_PARTITA') {
       const humanWon =
-        matchConfig.playMode === 'vs_ai' ? next.vincitore === matchConfig.humanSide : true;
+        matchConfig.playMode === 'vs_ai' || matchConfig.playMode === 'online' ? next.vincitore === matchConfig.humanSide : true;
       if (humanWon) soundEngine.playVictory();
       else soundEngine.playDefeat();
     }
@@ -173,6 +171,61 @@ export const App: React.FC = () => {
       prevHotseatActorRef.current = nextActor;
     }
   };
+
+  // Online (host): le mosse dell'ospite passano dal motore solo se sono legali
+  const dispatchRef = useRef(dispatchAction);
+  dispatchRef.current = dispatchAction;
+  const gameStateRef = useRef(gameState);
+  gameStateRef.current = gameState;
+
+  const chiudiOnline = () => {
+    hostRef.current?.chiudi();
+    hostRef.current = null;
+    ospiteOnline?.ospite.chiudi();
+    setOspiteOnline(null);
+    setAvversarioUscito(false);
+  };
+
+  const avviaComeHost = (host: HostLobby, nomeOspite: string) => {
+    hostRef.current = host;
+    setAvversarioUscito(false);
+    host.impostaHandler({
+      onMossa: (action) => {
+        const st = gameStateRef.current;
+        if (!st) return;
+        const legali = azioniLegali(st, host.latoOspite);
+        if (legali.some((a) => JSON.stringify(a) === JSON.stringify(action))) dispatchRef.current(action);
+      },
+      onOspiteUscito: () => setAvversarioUscito(true),
+    });
+    startMatch({
+      playMode: 'online',
+      humanSide: host.info.hostLato,
+      aiDifficulty: 'normal',
+      simplifiedMode: host.info.consigli,
+      threatAgent: host.info.threatAgent,
+      nomi: { [host.info.hostLato]: host.info.hostNome, [host.latoOspite]: nomeOspite },
+    });
+  };
+
+  // Online (host): dopo ogni mossa l'ospite riceve la SUA vista, le sue mosse possibili e il suo terminale
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || !gameState || matchConfig?.playMode !== 'online') return;
+    const lato = host.latoOspite;
+    const attivo = activePlayerForPhase(gameState);
+    host.invia({
+      t: 'stato',
+      vista: vista(gameState, lato),
+      legal: attivo === lato ? azioniLegali(gameState, lato) : [],
+      attivo,
+      terminale: terminalEntries.filter((e) => e.side === lato && (e.visibleTo === 'both' || e.visibleTo === lato)),
+      fine:
+        gameState.fase === 'FINE_PARTITA'
+          ? { seed: gameState.seed, threatAgent: gameState.threatAgent, actions: actionsHistory, giocatori: matchConfig.nomi }
+          : null,
+    });
+  }, [gameState, terminalEntries, matchConfig, actionsHistory]);
 
   // Urgency BGM speed-up when Fatturato <= 6 (<25%)
   useEffect(() => {
@@ -211,7 +264,7 @@ export const App: React.FC = () => {
 
   const viewerSide: PlayerSide = useMemo(() => {
     if (!matchConfig) return 'Blue';
-    if (matchConfig.playMode === 'vs_ai') return matchConfig.humanSide;
+    if (matchConfig.playMode === 'vs_ai' || matchConfig.playMode === 'online') return matchConfig.humanSide;
     return activeActor ?? 'Blue';
   }, [matchConfig, activeActor]);
 
@@ -240,10 +293,10 @@ export const App: React.FC = () => {
     }
   }, [simplifiedMode, currentVista, currentLegal, activeActor, viewerSide, gameState]);
 
-  const replayData = useMemo(() => {
-    if (!gameState) return null;
-    return esportaReplay(gameState, actionsHistory);
-  }, [gameState, actionsHistory]);
+  const esportaPdf = () => {
+    if (!gameState) return;
+    generaReportPdf({ seed: gameState.seed, threatAgent: gameState.threatAgent, actions: actionsHistory, giocatori: matchConfig?.nomi });
+  };
 
   return (
     <div className={`app-shell ${audio.scanlines ? 'crt-enabled' : ''}`}>
@@ -253,6 +306,31 @@ export const App: React.FC = () => {
           onUpdateAudio={handleUpdateAudio}
           onStartMatch={startMatch}
           onStartTutorial={() => setScreen('tutorial')}
+          onOpenOnline={() => setScreen('online')}
+        />
+      )}
+
+      {screen === 'online' && (
+        <OnlineLobby
+          onAvviaHost={avviaComeHost}
+          onAvviaOspite={(ospite, info, lato) => {
+            setOspiteOnline({ ospite, info, lato });
+            setScreen('online-ospite');
+          }}
+          onIndietro={() => setScreen('menu')}
+        />
+      )}
+
+      {screen === 'online-ospite' && ospiteOnline && (
+        <OnlineGuestGame
+          ospite={ospiteOnline.ospite}
+          info={ospiteOnline.info}
+          lato={ospiteOnline.lato}
+          onAudio={() => setShowInGameAudio(true)}
+          onEsci={() => {
+            chiudiOnline();
+            setScreen('menu');
+          }}
         />
       )}
 
@@ -330,10 +408,30 @@ export const App: React.FC = () => {
             </>
           )}
 
+          {matchConfig.playMode === 'online' && avversarioUscito && gameState.fase !== 'FINE_PARTITA' && (
+            <div className="modal-backdrop">
+              <div className="pause-card modal-card" style={{ maxWidth: 460, textAlign: 'center' }}>
+                <strong className="plague-brand-badge">AVVERSARIO DISCONNESSO</strong>
+                <p style={{ marginTop: 14 }}>L'avversario ha lasciato la partita o la connessione si è interrotta.</p>
+                <button
+                  type="button"
+                  className="btn-pixel btn-blue"
+                  onClick={() => {
+                    chiudiOnline();
+                    setScreen('menu');
+                  }}
+                >
+                  TORNA AL MENU
+                </button>
+              </div>
+            </div>
+          )}
+
           {showExitConfirm && (
             <ExitModal
               onConfirm={() => {
                 setShowExitConfirm(false);
+                chiudiOnline();
                 setScreen('menu');
               }}
               onCancel={() => setShowExitConfirm(false)}
@@ -360,12 +458,15 @@ export const App: React.FC = () => {
             />
           )}
 
-          {currentVista.fase === 'FINE_PARTITA' && replayData && (
+          {currentVista.fase === 'FINE_PARTITA' && (
             <VictoryOverlay
               vista={currentVista}
-              replay={replayData}
-              onRematch={() => startMatch(matchConfig)}
-              onMainMenu={() => setScreen('menu')}
+              onExportPdf={esportaPdf}
+              onRematch={matchConfig.playMode === 'online' ? undefined : () => startMatch(matchConfig)}
+              onMainMenu={() => {
+                chiudiOnline();
+                setScreen('menu');
+              }}
             />
           )}
         </>

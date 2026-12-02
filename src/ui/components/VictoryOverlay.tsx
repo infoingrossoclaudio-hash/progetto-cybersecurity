@@ -1,35 +1,34 @@
 import React, { useState } from 'react';
 import { GameVista } from '../../engine/types';
-import { ReplayData } from '../../engine/replay';
 import { IconShield, IconSkull } from './PixelIcons';
 
 interface VictoryOverlayProps {
   vista: GameVista;
-  replay: ReplayData;
-  onRematch: () => void;
+  onExportPdf: () => void;
+  onRematch?: () => void;
   onMainMenu: () => void;
 }
 
 export const VictoryOverlay: React.FC<VictoryOverlayProps> = ({
   vista,
-  replay,
+  onExportPdf,
   onRematch,
   onMainMenu,
 }) => {
-  const [copied, setCopied] = useState(false);
+  const [stato, setStato] = useState<'pronto' | 'creo' | 'fatto' | 'errore'>('pronto');
   const isRedWin = vista.vincitore === 'Red';
-  const replayText = JSON.stringify(replay);
 
-  const handleCopy = () => {
-    navigator.clipboard
-      ?.writeText(replayText)
-      .then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      })
-      .catch(() => {
-        /* appunti non disponibili: il replay resta visibile nella casella di testo */
-      });
+  const handleExport = () => {
+    setStato('creo');
+    // Lascio aggiornare il pulsante prima di generare il PDF
+    window.setTimeout(() => {
+      try {
+        onExportPdf();
+        setStato('fatto');
+      } catch {
+        setStato('errore');
+      }
+    }, 50);
   };
 
   return (
@@ -96,34 +95,29 @@ export const VictoryOverlay: React.FC<VictoryOverlayProps> = ({
             <span style={{ color: 'var(--text-muted)' }}>PAZIENTI USCITI</span>
             <span style={{ color: 'var(--stamp-amber-bright)' }}>{vista.pazientiUsciti} / 8</span>
           </div>
-          <div className="ledger-row" style={{ borderBottom: 'none' }}>
-            <span style={{ color: 'var(--text-muted)' }}>SEME SIMULAZIONE</span>
-            <span style={{ color: 'var(--paper-cream)' }}>{replay.seed}</span>
-          </div>
+
         </div>
 
-        {/* Deterministic Replay Export */}
+        {/* Report PDF della partita */}
         <div style={{ textAlign: 'left', marginBottom: 18 }}>
           <div style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.62rem', color: 'var(--text-muted)', marginBottom: 5 }}>
-            REPLAY DETERMINISTICO ({replay.actions.length} AZIONI REGISTRATE)
+            DOCUMENTAZIONE DELLA PARTITA
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <input
-              className="pp-input-dark"
-              readOnly
-              value={replayText}
-              style={{ flex: 1, fontSize: '0.7rem' }}
-            />
-            <button type="button" className="btn-pixel btn-green" onClick={handleCopy}>
-              {copied ? 'COPIATO' : 'COPIA JSON'}
-            </button>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: 8 }}>
+            Un PDF con la Kill Chain del Red, la cronologia di tutte le mosse, l'andamento round per round, le falle, le
+            difese, i pazienti e cosa insegna ogni mossa nel mondo reale.
           </div>
+          <button type="button" className="btn-pixel btn-green" onClick={handleExport} disabled={stato === 'creo'}>
+            {stato === 'creo' ? 'CREO IL PDF...' : stato === 'fatto' ? 'PDF SCARICATO - SCARICA DI NUOVO' : stato === 'errore' ? 'ERRORE - RIPROVA' : 'SCARICA REPORT PDF'}
+          </button>
         </div>
 
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-          <button type="button" className="btn-pixel btn-blue" onClick={onRematch}>
-            NUOVA PARTITA
-          </button>
+          {onRematch && (
+            <button type="button" className="btn-pixel btn-blue" onClick={onRematch}>
+              NUOVA PARTITA
+            </button>
+          )}
           <button type="button" className="btn-pixel" onClick={onMainMenu}>
             MENU PRINCIPALE
           </button>

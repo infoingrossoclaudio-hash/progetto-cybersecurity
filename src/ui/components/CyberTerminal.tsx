@@ -164,8 +164,9 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
 
   // Una schermata compare quando il comando che l'ha prodotta ha finito di girare nel terminale.
   const screens = useMemo(
-    () => ownEntries.filter((e) => e.schermo && e.id <= doneUpTo[viewerSide]),
-    [ownEntries, doneUpTo, viewerSide]
+    // Le schermate si aprono subito, insieme al comando che le produce
+    () => ownEntries.filter((e) => e.schermo && (e.id <= doneUpTo[viewerSide] || e.id === typingEntryId)),
+    [ownEntries, doneUpTo, viewerSide, typingEntryId]
   );
 
   const [activeWin, setActiveWin] = useState<Win>('terminale');
@@ -214,9 +215,20 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     }
   }, [screens, autoScr]);
 
-  // Nuovo comando in esecuzione: il terminale torna in primo piano
+  // Nuovo comando in esecuzione: se apre un'app (browser, posta, rete...) la porta subito in primo piano,
+  // altrimenti mostra il terminale
   useEffect(() => {
-    if (activeTypingEntry) setActiveWin('terminale');
+    if (!activeTypingEntry) return;
+    const sch = activeTypingEntry.schermo;
+    if (sch && autoScr) {
+      const f = finestraDi(sch);
+      lastScreenIdRef.current = activeTypingEntry.id;
+      if (f === 'browser') setBrowserTab(activeTypingEntry.id);
+      setStorico((h) => ({ ...h, [f]: undefined }));
+      setActiveWin(f);
+    } else {
+      setActiveWin('terminale');
+    }
   }, [activeTypingEntry?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Se la finestra attiva sparisce, si torna al terminale

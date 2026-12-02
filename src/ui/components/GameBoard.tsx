@@ -34,7 +34,7 @@ interface GameBoardProps {
   legal: GameAction[];
   viewerSide: PlayerSide;
   activeActor: PlayerSide | null;
-  playMode: 'vs_ai' | 'hotseat';
+  playMode: 'vs_ai' | 'hotseat' | 'online';
   simplifiedMode: boolean;
   recommendedAction: GameAction | null;
   breachShake: boolean;
@@ -111,6 +111,17 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
   const fattPct = Math.max(0, Math.min(100, Math.round((vista.fatturato / 25) * 100)));
   const atkPct = Math.max(0, Math.min(100, Math.round((vista.puntiCartelle / Math.max(1, agentCfg.winPts)) * 100)));
+
+  // Quando una mossa apre un'app (phishing, browser, SIEM...) si torna subito sulla postazione Kali
+  const ultimaSchermataRef = React.useRef<number>(0);
+  useEffect(() => {
+    const mie = terminalEntries.filter((e) => e.side === viewerSide && (e.visibleTo === 'both' || e.visibleTo === viewerSide) && e.schermo);
+    const ultima = mie[mie.length - 1];
+    if (ultima && ultima.id !== ultimaSchermataRef.current) {
+      setRightTab('kali');
+      ultimaSchermataRef.current = ultima.id;
+    }
+  }, [terminalEntries, viewerSide]);
 
   const handleInspect = (side: 'Red' | 'Blue', id: string, openRight = false) => {
     setInspectedCard({ side, id });
@@ -231,7 +242,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         <div className="slim-hud-left">
           <strong className="plague-brand-badge">BREACH</strong>
           <span className={`badge ${viewerSide === 'Blue' ? 'badge-blue' : 'badge-red'}`}>
-            {playMode === 'hotseat' ? '2P' : viewerSide === 'Blue' ? 'DIFESA' : 'ATTACCO'}
+            {playMode === 'hotseat' ? '2P' : playMode === 'online' ? (viewerSide === 'Blue' ? 'ONLINE · DIFESA' : 'ONLINE · ATTACCO') : viewerSide === 'Blue' ? 'DIFESA' : 'ATTACCO'}
           </span>
           <span className="slim-pill" title={`Round ${vista.round} di 10`}>
             ROUND <strong>{vista.round}/10</strong>
@@ -836,13 +847,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           </div>
 
           <div className="scratch-right-body">
-            {rightTab === 'kali' && (
-              <CyberTerminal
-                entries={terminalEntries}
-                viewerSide={viewerSide}
-                activeActor={activeActor}
-              />
-            )}
+            {/* Il terminale resta sempre montato (non perde animazioni e finestre) */}
+            <div style={{ display: rightTab === 'kali' ? 'contents' : 'none' }}>
+              <CyberTerminal entries={terminalEntries} viewerSide={viewerSide} activeActor={activeActor} />
+            </div>
 
             {rightTab === 'patients' && (
               <div className="pixel-box" style={{ padding: 9, display: 'flex', flexDirection: 'column', gap: 5 }}>
