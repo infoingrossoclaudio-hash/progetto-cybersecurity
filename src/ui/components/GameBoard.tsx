@@ -17,6 +17,7 @@ import { KILL_CHAIN, realeCarta, spiegaMossa } from '../didattica';
 import { calcolaGuida, motivoBloccoRed } from '../killChainGuide';
 import { CoachPanel } from './Didattica';
 import { CreditsModal } from './CreditsModal';
+import type { TourStepId } from './FirstGameTour';
 import { TerminalEntry } from '../terminalCommands';
 import {
   IconBook,
@@ -47,6 +48,7 @@ interface GameBoardProps {
   onOpenAudio: () => void;
   onExitToMenu: () => void;
   onOpenTour: () => void;
+  tourStepId?: TourStepId | null;
 }
 
 function bloccoBreve(v: GameVista, cardId: string): string {
@@ -80,6 +82,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   onOpenAudio,
   onExitToMenu,
   onOpenTour,
+  tourStepId = null,
 }) => {
   const [rightTab, setRightTab] = useState<RightTab>('kali');
   const [redDockTab, setRedDockTab] = useState<RedDockTab>('recon');
@@ -212,6 +215,21 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     return perFase;
   }, [vista.red.catena]);
 
+  const prevTourStepRef = React.useRef<TourStepId | null>(null);
+  useEffect(() => {
+    const prev = prevTourStepRef.current;
+    prevTourStepRef.current = tourStepId;
+    if (tourStepId === 'recon' && viewerSide === 'Red') {
+      setRedDockTab('recon');
+    } else if (tourStepId === 'hand' && viewerSide === 'Red') {
+      setRedDockTab('chain');
+    } else if (tourStepId === 'kali') {
+      setRightTab('kali');
+    } else if (prev !== null && tourStepId === null && viewerSide === 'Red' && Object.keys(alberoRed).length === 0) {
+      setRedDockTab('recon');
+    }
+  }, [tourStepId, viewerSide, alberoRed]);
+
   const acquistabili = useMemo(
     () => new Set(legal.filter((a) => a.type === 'RED_COMPRA').map((a) => (a as { cardId: string }).cardId)),
     [legal]
@@ -248,22 +266,24 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             ROUND <strong>{vista.round}/10</strong>
           </span>
 
-          {/* Compact Fatturato Meter */}
-          <div className="slim-meter" title={`Fatturato Clinica: ${vista.fatturato}/25`}>
-            <span className="slim-meter-lbl">FATTURATO</span>
-            <div className="slim-meter-track">
-              <div className={`slim-meter-fill ${vista.fatturato <= 6 ? 'fill-crit' : 'fill-blue'}`} style={{ width: `${fattPct}%` }} />
+          <div className="slim-hud-scores" data-tour="scores">
+            {/* Compact Fatturato Meter */}
+            <div className="slim-meter" title={`Fatturato Clinica: ${vista.fatturato}/25`}>
+              <span className="slim-meter-lbl">FATTURATO</span>
+              <div className="slim-meter-track">
+                <div className={`slim-meter-fill ${vista.fatturato <= 6 ? 'fill-crit' : 'fill-blue'}`} style={{ width: `${fattPct}%` }} />
+              </div>
+              <strong className="slim-meter-val">{vista.fatturato}/25</strong>
             </div>
-            <strong className="slim-meter-val">{vista.fatturato}/25</strong>
-          </div>
 
-          {/* Compact Attack Meter */}
-          <div className="slim-meter" title={`Obiettivo ${vista.threatAgent}: ${vista.puntiCartelle}/${agentCfg.winPts}`}>
-            <span className="slim-meter-lbl">ATTACCO</span>
-            <div className="slim-meter-track">
-              <div className="slim-meter-fill fill-red" style={{ width: `${atkPct}%` }} />
+            {/* Compact Attack Meter */}
+            <div className="slim-meter" title={`Obiettivo ${vista.threatAgent}: ${vista.puntiCartelle}/${agentCfg.winPts}`}>
+              <span className="slim-meter-lbl">ATTACCO</span>
+              <div className="slim-meter-track">
+                <div className="slim-meter-fill fill-red" style={{ width: `${atkPct}%` }} />
+              </div>
+              <strong className="slim-meter-val">{vista.puntiCartelle}/{agentCfg.winPts}</strong>
             </div>
-            <strong className="slim-meter-val">{vista.puntiCartelle}/{agentCfg.winPts}</strong>
           </div>
 
           {/* Active Player Resources (matching Fatturato / Attacco meter style) */}
@@ -311,45 +331,49 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         </div>
 
         <div className="slim-hud-right">
-          {!isMyTurn && (
-            <span className="badge badge-amber">Turno {activeActor === 'Red' ? 'Attacco' : 'Difesa'}...</span>
-          )}
-
-          {simplifiedMode && isMyTurn && recommendedAction && vista.fase !== 'RISPOSTA_BLUE' && (
+          {simplifiedMode && vista.fase !== 'RISPOSTA_BLUE' && (
             <button
               type="button"
-              className={`btn-pixel hud-uniform-btn ${showCoach ? 'btn-blue' : ''}`}
+              className={`btn-pixel hud-uniform-btn ${showCoach && isMyTurn ? 'btn-blue' : ''}`}
+              data-tour="coach"
+              disabled={!isMyTurn || !recommendedAction}
               onClick={() => setShowCoach((v) => !v)}
-              title="Mostra o nascondi la mossa consigliata"
+              title={isMyTurn ? 'Mostra o nascondi la mossa consigliata' : 'Disponibile durante il tuo turno'}
             >
               MOSSA CONSIGLIATA
             </button>
           )}
 
-          {canEndBlue && (
-            <button
-              type="button"
-              className="btn-pixel btn-blue btn-end-turn hud-uniform-btn"
-              onClick={() => {
-                soundEngine.playClick();
-                onDispatch({ type: 'BLUE_TERMINA_TURNO' });
-              }}
-            >
-              FINE TURNO
-            </button>
-          )}
-          {canEndRed && (
-            <button
-              type="button"
-              className="btn-pixel btn-red btn-end-turn hud-uniform-btn"
-              onClick={() => {
-                soundEngine.playClick();
-                onDispatch({ type: 'RED_TERMINA_TURNO' });
-              }}
-            >
-              FINE TURNO
-            </button>
-          )}
+          <div className="slim-hud-turn" data-tour="turn">
+            {!isMyTurn && (
+              <span className="badge badge-amber">Turno {activeActor === 'Red' ? 'Attacco' : 'Difesa'}...</span>
+            )}
+
+            {canEndBlue && (
+              <button
+                type="button"
+                className="btn-pixel btn-blue btn-end-turn hud-uniform-btn"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onDispatch({ type: 'BLUE_TERMINA_TURNO' });
+                }}
+              >
+                FINE TURNO
+              </button>
+            )}
+            {canEndRed && (
+              <button
+                type="button"
+                className="btn-pixel btn-red btn-end-turn hud-uniform-btn"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onDispatch({ type: 'RED_TERMINA_TURNO' });
+                }}
+              >
+                FINE TURNO
+              </button>
+            )}
+          </div>
 
           <button
             type="button"
@@ -728,7 +752,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   </div>
                 );
               })() : (
-                <div className="kc-tree-empty">La ricognizione è attiva durante il turno d&apos;attacco.</div>
+                <div className="kc-tree-empty" data-tour="recon">La ricognizione è attiva durante il turno d&apos;attacco.</div>
               )
             ) : unlockedChainIds.length === 0 ? (
               <div className="kc-tree-empty">

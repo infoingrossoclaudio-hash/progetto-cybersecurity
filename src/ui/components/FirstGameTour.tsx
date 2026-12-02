@@ -10,25 +10,54 @@ import type { PlayerSide } from '../../engine/types';
 
 export const TOUR_STORAGE_KEY = 'breach.tour.v1';
 
-export function tourGiaVisto(): boolean {
+export type TourSide = PlayerSide | 'both';
+
+export type TourStepId =
+  | 'welcome'
+  | 'scores'
+  | 'turn'
+  | 'coach'
+  | 'killchain'
+  | 'map'
+  | 'red-chain'
+  | 'recon'
+  | 'blue-slots'
+  | 'hand'
+  | 'kali'
+  | 'tabs'
+  | 'guide'
+  | 'done';
+
+function storageKeyFor(side: PlayerSide): string {
+  return `${TOUR_STORAGE_KEY}.${side}`;
+}
+
+export function tourGiaVisto(side: TourSide = 'both'): boolean {
   try {
-    return localStorage.getItem(TOUR_STORAGE_KEY) === 'done';
+    if (side === 'both') {
+      return localStorage.getItem(storageKeyFor('Blue')) === 'done' && localStorage.getItem(storageKeyFor('Red')) === 'done';
+    }
+    return localStorage.getItem(storageKeyFor(side)) === 'done';
   } catch {
     return false;
   }
 }
 
-function segnaTourVisto() {
+function segnaTourVisto(side: TourSide) {
   try {
-    localStorage.setItem(TOUR_STORAGE_KEY, 'done');
+    if (side === 'both') {
+      localStorage.setItem(storageKeyFor('Blue'), 'done');
+      localStorage.setItem(storageKeyFor('Red'), 'done');
+    } else {
+      localStorage.setItem(storageKeyFor(side), 'done');
+    }
   } catch {
     /* ignore */
   }
 }
 
-type TourSide = PlayerSide | 'both';
-
 interface Step {
+  id: TourStepId;
   /** Selettore CSS della zona da evidenziare. Se manca o non è in pagina, il riquadro va al centro. */
   target?: string;
   titolo: string;
@@ -41,6 +70,7 @@ interface Step {
 
 const PASSI: Step[] = [
   {
+    id: 'welcome',
     titolo: 'Benvenuto in BREACH',
     testo: [
       'Clinica Santa Venera, 10 round. Il Red Team attacca, il Blue Team difende.',
@@ -49,43 +79,47 @@ const PASSI: Step[] = [
     ],
   },
   {
-    target: '.plague-hud-bars',
+    id: 'scores',
+    target: '[data-tour="scores"]',
     titolo: 'Chi sta vincendo',
     testo: [
-      'A sinistra il Fatturato della clinica: parte da 25 e scende a ogni attacco riuscito. Se arriva a 0, vince il Red.',
-      'A destra i punti dell\'attacco: il Red li fa con le azioni finali sui dati. Se raggiunge l\'obiettivo del suo livello, vince.',
-      'In mezzo i pazienti: se perdono fiducia per i dati rubati, cambiano ospedale.',
+      'A sinistra il Fatturato della clinica: parte da 25 e scende a ogni attacco riuscito (o quando i pazienti perdono fiducia e lasciano la clinica). Se arriva a 0, vince il Red.',
+      'A destra i punti Attacco: il Red li fa con le azioni finali sui dati. Se raggiunge l\'obiettivo del suo livello, vince.',
     ],
   },
   {
-    target: '.guided-banner',
+    id: 'turn',
+    target: '[data-tour="turn"], .slim-hud-right',
     titolo: 'Di chi è il turno',
     testo: [
-      'Qui leggi chi deve giocare e cosa può fare adesso.',
-      'Quando hai finito le tue mosse, premi il pulsante FINE TURNO su questa barra.',
+      'Qui leggi se è il turno dell\'avversario oppure, quando tocca a te, trovi il pulsante FINE TURNO.',
+      'Quando hai finito le tue mosse nel round, premi FINE TURNO per passare la mano.',
     ],
   },
   {
-    target: '.coach-panel',
+    id: 'coach',
+    target: '.coach-panel, [data-tour="coach"], .slim-hud-right',
     titolo: 'Il consiglio',
     testo: [
-      'Nella modalità Guidata, quando tocca a te, sotto la barra del turno compare il Consiglio: una mossa sensata da fare adesso. APPLICA la esegue, PERCHÉ? spiega il ragionamento.',
+      'Nella modalità Guidata, quando tocca a te, il pulsante MOSSA CONSIGLIATA apre un suggerimento sotto la barra: APPLICA esegue la mossa, PERCHÉ? spiega il ragionamento.',
       'All\'inizio usala pure: è il modo più rapido per imparare.',
     ],
   },
   {
+    id: 'killchain',
     target: '[data-tour="killchain"]',
     titolo: 'La tua bussola: la Kill Chain',
     testo: [
       'Ogni attacco vero segue 7 fasi, dalla ricognizione al danno finale. Questo pannello ti dice sempre a che fase è l\'attacco e cosa viene dopo.',
-      'Sotto trovi i prossimi passi concreti: quali carte puoi usare adesso e, per quelle bloccate, cosa ti manca.',
+      'Nella scheda FASI KILLCHAIN a destra trovi i prossimi passi concreti: quali carte puoi usare adesso e, per quelle bloccate, cosa ti manca.',
     ],
     extra: {
-      Red: 'Se non sai cosa fare, guarda qui: ti dice la mossa successiva e perché.',
+      Red: 'Se non sai cosa fare, guarda lì: ti dice la mossa successiva e perché.',
       Blue: 'Tu vedi le fasi che il Red ha già percorso: così sai quali attacchi aspettarti e quali difese preparare.',
     },
   },
   {
+    id: 'map',
     target: '.plague-map-panel',
     titolo: 'La rete della clinica',
     testo: [
@@ -94,6 +128,7 @@ const PASSI: Step[] = [
     ],
   },
   {
+    id: 'red-chain',
     target: '.board-half-red',
     titolo: 'Il tuo arsenale',
     solo: 'Red',
@@ -103,6 +138,7 @@ const PASSI: Step[] = [
     ],
   },
   {
+    id: 'recon',
     target: '[data-tour="recon"]',
     titolo: 'Ricognizione (fase 1)',
     solo: 'Red',
@@ -112,6 +148,7 @@ const PASSI: Step[] = [
     ],
   },
   {
+    id: 'blue-slots',
     target: '.board-half-blue',
     titolo: 'Le tue difese',
     solo: 'Blue',
@@ -121,6 +158,7 @@ const PASSI: Step[] = [
     ],
   },
   {
+    id: 'hand',
     target: '[data-tour="hand"]',
     titolo: 'Le tue carte',
     testo: [
@@ -132,6 +170,7 @@ const PASSI: Step[] = [
     },
   },
   {
+    id: 'kali',
     target: '.kali-terminal',
     titolo: 'Il terminale Kali',
     testo: [
@@ -141,22 +180,25 @@ const PASSI: Step[] = [
     ],
   },
   {
-    target: '.booth-sidebar',
+    id: 'tabs',
+    target: '.booth-tabs',
     titolo: 'Dettagli, pazienti e storia',
     testo: [
-      'Qui trovi la scheda completa dell\'ultima carta, con la sezione "Nel mondo reale" che racconta casi veri.',
-      'Le schede Pazienti, Evento e Storia mostrano chi è stato colpito, l\'evento del round e il registro della partita.',
+      'Da queste schede apri Pazienti, Cronologia Mosse, Fasi Killchain e Dettagli Carta (con la sezione "Nel mondo reale" che racconta casi veri).',
+      'I pazienti partono con la propria Fiducia: se perdono fiducia per i dati rubati e scendono a 0, cambiano ospedale e fanno scendere il Fatturato.',
     ],
   },
   {
+    id: 'guide',
     target: '[data-tour="guide"]',
     titolo: 'Guide e tutorial',
     testo: [
-      'Guida Difesa e Guida Attacco sono i manuali con le mosse migliori e le spiegazioni dei concetti.',
-      'Il pulsante Tutorial riapre questa spiegazione quando vuoi.',
+      'Dal pulsante MENU apri Guida Difesa e Guida Attacco (i manuali con le mosse migliori e le spiegazioni dei concetti).',
+      'Sempre da lì, il pulsante Tutorial riapre questa spiegazione quando vuoi.',
     ],
   },
   {
+    id: 'done',
     titolo: 'Tocca a te',
     testo: [
       'Consiglio per la prima partita: segui il riquadro del consiglio e leggi il terminale dopo ogni mossa.',
@@ -186,10 +228,11 @@ function trovaTarget(selector?: string): HTMLElement | null {
 
 interface FirstGameTourProps {
   side: TourSide;
+  onStepChange?: (stepId: TourStepId) => void;
   onClose: () => void;
 }
 
-export const FirstGameTour: React.FC<FirstGameTourProps> = ({ side, onClose }) => {
+export const FirstGameTour: React.FC<FirstGameTourProps> = ({ side, onStepChange, onClose }) => {
   const passi = useMemo(() => PASSI.filter((p) => !p.solo || side === 'both' || p.solo === side), [side]);
   const [idx, setIdx] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
@@ -199,6 +242,10 @@ export const FirstGameTour: React.FC<FirstGameTourProps> = ({ side, onClose }) =
   const passo = passi[idx];
   const ultimo = idx === passi.length - 1;
   const accent = side === 'Red' ? 'red' : 'blue';
+
+  useEffect(() => {
+    onStepChange?.(passo.id);
+  }, [passo.id, onStepChange]);
 
   const misura = useCallback(() => {
     setVw(window.innerWidth);
@@ -213,13 +260,19 @@ export const FirstGameTour: React.FC<FirstGameTourProps> = ({ side, onClose }) =
     setRect({ top: r.top - pad, left: r.left - pad, width: r.width + pad * 2, height: r.height + pad * 2 });
   }, [passo]);
 
-  // Porta la zona nel campo visivo, poi la misura
+  // Porta la zona nel campo visivo, poi la misura (anche dopo eventuali cambi tab del tabellone)
   useLayoutEffect(() => {
     const el = trovaTarget(passo.target);
     if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     misura();
-    const t = window.setTimeout(misura, 420);
-    return () => window.clearTimeout(t);
+    const raf = window.requestAnimationFrame(misura);
+    const t1 = window.setTimeout(misura, 60);
+    const t2 = window.setTimeout(misura, 420);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
   }, [passo, misura]);
 
   useEffect(() => {
@@ -232,10 +285,10 @@ export const FirstGameTour: React.FC<FirstGameTourProps> = ({ side, onClose }) =
   }, [misura]);
 
   const chiudi = useCallback(() => {
-    segnaTourVisto();
+    segnaTourVisto(side);
     soundEngine.playClick();
     onClose();
-  }, [onClose]);
+  }, [side, onClose]);
 
   const avanti = useCallback(() => {
     if (ultimo) return chiudi();
