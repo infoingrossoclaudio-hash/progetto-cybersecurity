@@ -14,7 +14,7 @@ import { ActionModals } from './ui/components/ActionModals';
 import { AudioModal } from './ui/components/AudioModal';
 import { EffectsLayer, ActiveFx } from './ui/components/EffectsLayer';
 import { ExitModal } from './ui/components/ExitModal';
-import { FirstGameTour, tourGiaVisto } from './ui/components/FirstGameTour';
+import { FirstGameTour, tourGiaVisto, TourSide, TourStepId } from './ui/components/FirstGameTour';
 import { GameBoard } from './ui/components/GameBoard';
 import { MainMenu, MatchStartConfig } from './ui/components/MainMenu';
 import { PassDeviceOverlay } from './ui/components/PassDeviceOverlay';
@@ -44,8 +44,9 @@ export const App: React.FC = () => {
   // Hot-seat privacy curtain
   const [passCurtainSide, setPassCurtainSide] = useState<PlayerSide | null>(null);
 
-  // Tutorial guidato: parte da solo alla prima partita, poi si riapre dal pulsante in alto
+  // Tutorial guidato: parte da solo alla prima partita per fazione, poi si riapre dal pulsante in alto
   const [tourOpen, setTourOpen] = useState(false);
+  const [tourStepId, setTourStepId] = useState<TourStepId | null>(null);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const prevHotseatActorRef = useRef<PlayerSide | null>(null);
   const prevWinnerRef = useRef<PlayerSide | null>(null);
@@ -98,7 +99,9 @@ export const App: React.FC = () => {
     setManualOpen(null);
     setTerminalEntries([]);
     autoOpenedAttackRef.current = null;
-    setTourOpen(!tourGiaVisto());
+    const tourSide: TourSide = cfg.playMode === 'hotseat' ? 'both' : cfg.humanSide;
+    setTourStepId(null);
+    setTourOpen(!tourGiaVisto(tourSide));
 
     const initial = creaStato({
       seed: cfg.seed ?? Date.now(),
@@ -402,12 +405,17 @@ export const App: React.FC = () => {
                   soundEngine.playPanelOpen();
                   setTourOpen(true);
                 }}
+                tourStepId={tourOpen ? tourStepId : null}
               />
 
               {tourOpen && (
                 <FirstGameTour
                   side={matchConfig.playMode === 'hotseat' ? 'both' : matchConfig.humanSide}
-                  onClose={() => setTourOpen(false)}
+                  onStepChange={setTourStepId}
+                  onClose={() => {
+                    setTourOpen(false);
+                    setTourStepId(null);
+                  }}
                 />
               )}
 

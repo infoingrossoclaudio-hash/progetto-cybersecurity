@@ -9,7 +9,7 @@ import { TerminalEntry } from '../terminalCommands';
 import { ActionModals, PendingTarget } from './ActionModals';
 import { ActiveFx, EffectsLayer } from './EffectsLayer';
 import { ExitModal } from './ExitModal';
-import { FirstGameTour, tourGiaVisto } from './FirstGameTour';
+import { FirstGameTour, tourGiaVisto, TourStepId } from './FirstGameTour';
 import { GameBoard } from './GameBoard';
 import { TacticalManual } from './TacticalManual';
 import { VictoryOverlay } from './VictoryOverlay';
@@ -36,7 +36,8 @@ export const OnlineGuestGame: React.FC<Props> = ({ ospite, info, lato, onEsci, o
   const [disconnesso, setDisconnesso] = useState(false);
   const [pendingTarget, setPendingTarget] = useState<PendingTarget | null>(null);
   const [manual, setManual] = useState<{ side: PlayerSide; traces?: TraceId[] } | null>(null);
-  const [tour, setTour] = useState(() => !tourGiaVisto());
+  const [tour, setTour] = useState(() => !tourGiaVisto(lato));
+  const [tourStepId, setTourStepId] = useState<TourStepId | null>(null);
   const [esci, setEsci] = useState(false);
   const [fx, setFx] = useState<ActiveFx | null>(null);
   const [shake, setShake] = useState(false);
@@ -155,9 +156,19 @@ export const OnlineGuestGame: React.FC<Props> = ({ ospite, info, lato, onEsci, o
         onOpenAudio={onAudio}
         onExitToMenu={() => setEsci(true)}
         onOpenTour={() => setTour(true)}
+        tourStepId={tour ? tourStepId : null}
       />
 
-      {tour && <FirstGameTour side={lato} onClose={() => setTour(false)} />}
+      {tour && (
+        <FirstGameTour
+          side={lato}
+          onStepChange={setTourStepId}
+          onClose={() => {
+            setTour(false);
+            setTourStepId(null);
+          }}
+        />
+      )}
 
       {attivo === lato && (
         <ActionModals

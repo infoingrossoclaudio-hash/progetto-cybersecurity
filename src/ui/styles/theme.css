@@ -3448,7 +3448,9 @@ body,
 }
 
 .slim-hud-left,
-.slim-hud-right {
+.slim-hud-right,
+.slim-hud-scores,
+.slim-hud-turn {
   display: flex;
   align-items: center;
   gap: 8px;
