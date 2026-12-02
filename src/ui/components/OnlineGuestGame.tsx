@@ -54,22 +54,30 @@ export const OnlineGuestGame: React.FC<Props> = ({ ospite, info, lato, onEsci, o
   };
 
   useEffect(() => {
+    const applicaStato = (m: Extract<MsgHost, { t: 'stato' }>) => {
+      setVista(m.vista);
+      setLegal(m.legal);
+      setAttivo(m.attivo);
+      setTerminale(m.terminale);
+      if (m.fine) setFine(m.fine);
+      setPendingTarget(null);
+    };
     ospite.impostaHandler({
       onMessaggio: (m: MsgHost) => {
-        if (m.t === 'stato') {
-          setVista(m.vista);
-          setLegal(m.legal);
-          setAttivo(m.attivo);
-          setTerminale(m.terminale);
-          if (m.fine) setFine(m.fine);
-          setPendingTarget(null);
-        } else if (m.t === 'esci') {
-          setDisconnesso(true);
-        }
+        if (m.t === 'stato') applicaStato(m);
+        else if (m.t === 'esci') setDisconnesso(true);
       },
       onChiuso: () => setDisconnesso(true),
       onErrore: () => setDisconnesso(true),
     });
+    // Lo stato può essere arrivato mentre si cambiava schermata: lo uso subito...
+    if (ospite.ultimoStato) applicaStato(ospite.ultimoStato);
+    // ...e chiedo comunque all'host di rimandarlo, finché non arriva
+    ospite.chiediStato();
+    const t = window.setInterval(() => {
+      if (!ospite.ultimoStato) ospite.chiediStato();
+    }, 1500);
+    return () => window.clearInterval(t);
   }, [ospite]);
 
   // Suoni ed effetti dai cambiamenti della vista

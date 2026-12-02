@@ -197,6 +197,8 @@ export const App: React.FC = () => {
         if (legali.some((a) => JSON.stringify(a) === JSON.stringify(action))) dispatchRef.current(action);
       },
       onOspiteUscito: () => setAvversarioUscito(true),
+      // L'ospite appena entrato (o dopo un intoppo) chiede lo stato: glielo rimando
+      onSync: () => inviaStatoOspite(),
     });
     startMatch({
       playMode: 'online',
@@ -209,8 +211,19 @@ export const App: React.FC = () => {
   };
 
   // Online (host): dopo ogni mossa l'ospite riceve la SUA vista, le sue mosse possibili e il suo terminale
-  useEffect(() => {
+  const terminalRef = useRef(terminalEntries);
+  terminalRef.current = terminalEntries;
+  const actionsRef = useRef(actionsHistory);
+  actionsRef.current = actionsHistory;
+  const matchConfigRef = useRef(matchConfig);
+  matchConfigRef.current = matchConfig;
+
+  const inviaStatoOspite = () => {
     const host = hostRef.current;
+    const gameState = gameStateRef.current;
+    const matchConfig = matchConfigRef.current;
+    const terminalEntries = terminalRef.current;
+    const actionsHistory = actionsRef.current;
     if (!host || !gameState || matchConfig?.playMode !== 'online') return;
     const lato = host.latoOspite;
     const attivo = activePlayerForPhase(gameState);
@@ -225,7 +238,11 @@ export const App: React.FC = () => {
           ? { seed: gameState.seed, threatAgent: gameState.threatAgent, actions: actionsHistory, giocatori: matchConfig.nomi }
           : null,
     });
-  }, [gameState, terminalEntries, matchConfig, actionsHistory]);
+  };
+
+  useEffect(() => {
+    inviaStatoOspite();
+  }, [gameState, terminalEntries, matchConfig, actionsHistory]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Urgency BGM speed-up when Fatturato <= 6 (<25%)
   useEffect(() => {

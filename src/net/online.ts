@@ -39,6 +39,8 @@ export interface InfoLobby {
 export type MsgOspite =
   | { t: 'ciao'; nome: string }
   | { t: 'mossa'; action: GameAction }
+  /** L'ospite chiede di ricevere di nuovo lo stato attuale della partita. */
+  | { t: 'sync' }
   | { t: 'esci' };
 
 export type MsgHost =
@@ -65,6 +67,8 @@ export interface HostHandlers {
   onMossa: (action: GameAction) => void;
   onOspiteUscito: () => void;
   onErrore: (msg: string) => void;
+  /** L'ospite ha chiesto lo stato attuale (es. appena entrato in partita). */
+  onSync?: () => void;
 }
 
 export class HostLobby {
@@ -115,6 +119,8 @@ export class HostLobby {
           this.h.onOspite(this.nomeOspite);
         } else if (m.t === 'mossa') {
           this.h.onMossa(m.action);
+        } else if (m.t === 'sync') {
+          this.h.onSync?.();
         } else if (m.t === 'esci') {
           this.perdiOspite();
         }
@@ -175,6 +181,8 @@ export class OspiteLobby {
   private peer: Peer;
   private conn: DataConnection | null = null;
   private chiusoVolontario = false;
+  /** Ultimo stato ricevuto: non va perso se arriva mentre l'interfaccia cambia schermata. */
+  ultimoStato: Extract<MsgHost, { t: 'stato' }> | null = null;
 
   /** Cambia chi riceve gli eventi (la lobby passa il collegamento alla partita). */
   impostaHandler(h: Partial<OspiteHandlers>) {
@@ -194,7 +202,11 @@ export class OspiteLobby {
         c.send({ t: 'ciao', nome } satisfies MsgOspite);
         this.h.onConnesso();
       });
-      c.on('data', (raw) => this.h.onMessaggio(raw as MsgHost));
+      c.on('data', (raw) => {
+        const m = raw as MsgHost;
+        if (m.t === 'stato') this.ultimoStato = m;
+        this.h.onMessaggio(m);
+      });
       c.on('close', () => {
         if (!this.chiusoVolontario) this.h.onChiuso();
       });
@@ -203,6 +215,11 @@ export class OspiteLobby {
       clearTimeout(timeout);
       this.h.onErrore(err.type === 'peer-unavailable' ? 'Lobby non trovata: il codice è sbagliato oppure l\'host l\'ha chiusa.' : spiegaErrore(err.type));
     });
+  }
+
+  /** Chiede all'host di rimandare lo stato attuale. */
+  chiediStato() {
+    if (this.conn?.open) this.conn.send({ t: 'sync' } satisfies MsgOspite);
   }
 
   inviaMossa(action: GameAction) {
