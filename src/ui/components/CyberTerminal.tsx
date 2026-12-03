@@ -77,6 +77,78 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
+  // Collegamento al laboratorio reale (Kali Red + SOC Blue): attivo di default
+  const [liveLab, setLiveLab] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('breach.kali.live') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const toggleLiveLab = () => {
+    setLiveLab((v) => {
+      try {
+        localStorage.setItem('breach.kali.live', v ? 'off' : 'on');
+      } catch {
+        /* ignore */
+      }
+      return !v;
+    });
+  };
+  const [liveSide, setLiveSide] = useState<PlayerSide>(viewerSide);
+  const [liveStatus, setLiveStatus] = useState<string>('Pronto (pwd: breach)');
+  const labBase = useMemo(() => {
+    const def = 'https://breach-lab.taila808af.ts.net';
+    try {
+      const saved = localStorage.getItem('breach.lab.term');
+      if (!saved || saved === 'http://localhost:7681') return def;
+      return saved.trim().replace(/\/+$/, '');
+    } catch {
+      return def;
+    }
+  }, []);
+
+  useEffect(() => {
+    setLiveSide(viewerSide);
+  }, [viewerSide]);
+
+  // Ogni nuova carta giocata invia il corrispondente comando reale al bridge tmux sulla VM
+  const lastBridgedIdRef = useRef<number>(entries.reduce((m, e) => Math.max(m, e.id), 0));
+  useEffect(() => {
+    const fresh = entries.filter((e) => e.id > lastBridgedIdRef.current);
+    if (!fresh.length) return;
+    lastBridgedIdRef.current = fresh.reduce((m, e) => Math.max(m, e.id), lastBridgedIdRef.current);
+    if (!liveLab) return;
+
+    for (const e of fresh) {
+      if (!e.cardId) continue;
+      const isRedCard = e.side === 'Red' && e.cardId.startsWith('K');
+      const isBlueCard = e.side === 'Blue' && /^(BP|BD|BR)-/.test(e.cardId);
+      if (!isRedCard && !isBlueCard) continue;
+
+      const endpoint = isRedCard
+        ? (labBase.includes('localhost:7681') ? labBase.replace(':7681', ':7683') : `${labBase}/api/red`)
+        : (labBase.includes('localhost:7681') ? labBase.replace(':7681', ':7684') : `${labBase}/api/blue`);
+
+      setLiveStatus(`Invio ${e.cardId}...`);
+      fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cardId: e.cardId, token: 'breach' }),
+      })
+        .then((r) => {
+          if (r.ok) {
+            setLiveStatus(`${isRedCard ? 'RED' : 'BLUE'} ✓ ${e.cardId}`);
+          } else {
+            setLiveStatus(`Lab HTTP ${r.status}`);
+          }
+        })
+        .catch(() => {
+          setLiveStatus('Lab offline (usa SIM)');
+        });
+    }
+  }, [entries, liveLab, labBase]);
+
   // Spiegazioni didattiche: attive di default, scelta ricordata nel browser
   const [noteOn, setNoteOn] = useState<boolean>(() => {
     try {
@@ -217,9 +289,13 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   }, [screens, autoScr]);
 
   // Nuovo comando in esecuzione: se apre un'app (browser, posta, rete...) la porta subito in primo piano,
-  // altrimenti mostra il terminale
+  // altrimenti mostra il terminale. In modalità LIVE LAB tiene sempre visibile il terminale reale.
   useEffect(() => {
     if (!activeTypingEntry) return;
+    if (liveLab) {
+      setActiveWin('terminale');
+      return;
+    }
     const sch = activeTypingEntry.schermo;
     if (sch && autoScr) {
       const f = finestraDi(sch);
@@ -230,7 +306,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     } else {
       setActiveWin('terminale');
     }
-  }, [activeTypingEntry?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeTypingEntry?.id, liveLab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Se la finestra attiva sparisce, si torna al terminale
   useEffect(() => {
@@ -422,6 +498,11 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   const notaSchermo = (e: TerminalEntry | undefined) =>
     noteOn && e?.schermo?.nota ? <div className="scr-nota">{e.schermo.nota}</div> : null;
 
+  const redIframeUrl = `${labBase}/`;
+  const blueIframeUrl = labBase.includes('localhost:7681')
+    ? labBase.replace(':7681', ':7682')
+    : `${labBase}/blue/`;
+
   /* ---------------- Contenuto della finestra attiva ---------------- */
   let contenuto: React.ReactNode = null;
   if (activeWin === 'terminale') {
@@ -432,27 +513,102 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
         onMax={() => setMaximized((m) => !m)}
         onClose={chiudiFinestra}
         w="terminale"
-        title={`${isRed ? 'root' : 'soc'}@${host}: ${cwd}`}
+        title={
+          liveLab
+            ? liveSide === 'Red'
+              ? 'RED LIVE — root@kali (reale · scrivi qui o gioca una carta)'
+              : 'BLUE LIVE — soc@bersaglio (reale · scrivi qui o gioca una carta)'
+            : `${isRed ? 'root' : 'soc'}@${host}: ${cwd}`
+        }
         toolbar={
           <div className="dk-menubar">
-            <span>File</span>
-            <span>Modifica</span>
-            <span>Visualizza</span>
-            <span>Terminale</span>
-            <span className="dk-menubar-right">
-              {stillRunning && (
-                <button type="button" onClick={skipAnimation} title="Mostra subito tutto l'output">
-                  Salta animazione
+            {liveLab ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setLiveSide('Red')}
+                  style={{
+                    borderColor: liveSide === 'Red' ? '#f85149' : undefined,
+                    color: liveSide === 'Red' ? '#ff7b72' : undefined,
+                    fontWeight: liveSide === 'Red' ? 700 : 400,
+                  }}
+                >
+                  RED (Kali)
                 </button>
-              )}
-              <button type="button" onClick={handleClear} title="Pulisci lo schermo (clear)">
-                clear
-              </button>
-            </span>
+                <button
+                  type="button"
+                  onClick={() => setLiveSide('Blue')}
+                  style={{
+                    borderColor: liveSide === 'Blue' ? '#58a6ff' : undefined,
+                    color: liveSide === 'Blue' ? '#79c0ff' : undefined,
+                    fontWeight: liveSide === 'Blue' ? 700 : 400,
+                  }}
+                >
+                  BLUE (SOC)
+                </button>
+                <span style={{ opacity: 0.85, marginLeft: 4 }}>{liveStatus}</span>
+                <span className="dk-menubar-right">
+                  <button
+                    type="button"
+                    onClick={() => window.open(liveSide === 'Red' ? redIframeUrl : blueIframeUrl, '_blank', 'noopener')}
+                    title="Apri in una nuova scheda"
+                  >
+                    Nuova scheda
+                  </button>
+                  <button type="button" onClick={toggleLiveLab} title="Torna al terminale simulato">
+                    Simulato
+                  </button>
+                </span>
+              </>
+            ) : (
+              <>
+                <span>File</span>
+                <span>Modifica</span>
+                <span>Visualizza</span>
+                <span>Terminale</span>
+                <span className="dk-menubar-right">
+                  {stillRunning && (
+                    <button type="button" onClick={skipAnimation} title="Mostra subito tutto l'output">
+                      Salta animazione
+                    </button>
+                  )}
+                  <button type="button" onClick={handleClear} title="Pulisci lo schermo (clear)">
+                    clear
+                  </button>
+                </span>
+              </>
+            )}
           </div>
         }
       >
-        {terminale}
+        {liveLab ? (
+          <div style={{ flex: 1, position: 'relative', display: 'flex', minHeight: 0, background: '#0b0e13' }}>
+            <iframe
+              title="BREACH Red Team Kali Live"
+              src={redIframeUrl}
+              style={{
+                display: liveSide === 'Red' ? 'block' : 'none',
+                width: '100%',
+                height: '100%',
+                border: 0,
+                background: '#0b0e13',
+              }}
+            />
+            <iframe
+              title="BREACH Blue Team SOC Live"
+              src={blueIframeUrl}
+              style={{
+                display: liveSide === 'Blue' ? 'block' : 'none',
+                width: '100%',
+                height: '100%',
+                border: 0,
+                background: '#07101c',
+              }}
+            />
+          </div>
+        ) : (
+          terminale
+        )}
       </WinFrame>
     );
   } else if (activeWin === 'browser') {
@@ -580,6 +736,15 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
           </span>
           <span className={`dk-role ${isRed ? 'dk-role-red' : 'dk-role-blue'}`}>{isRed ? 'RED OPS' : 'BLUE SOC'}</span>
           <span className="dk-spacer" />
+          <button
+            type="button"
+            className={`dk-pill ${liveLab ? 'on' : ''}`}
+            onClick={toggleLiveLab}
+            title={liveLab ? 'Terminale reale collegato alle carte (clicca per passare al simulato)' : 'Attiva il terminale reale Kali/SOC collegato alle carte'}
+            aria-pressed={liveLab}
+          >
+            {liveLab ? 'LIVE' : 'SIM'}
+          </button>
           <button
             type="button"
             className={`dk-pill ${noteOn ? 'on' : ''}`}

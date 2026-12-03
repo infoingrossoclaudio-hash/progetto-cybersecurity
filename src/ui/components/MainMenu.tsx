@@ -579,8 +579,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
             <div className="pause-info-item" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                <strong>Red vs Blue reale nel browser.</strong> Login: <code>studente</code> / <code>breach</code>.
-                Red attacca con <strong>Kali + Metasploit</strong>; Blue osserva gli attacchi in diretta sul bersaglio (<code>soc-http</code>, <code>soc-net</code>) e può bloccare Red col firewall (<code>ban-red</code>).
+                <strong>Red vs Blue reale nel browser.</strong> Password: <code>breach</code>.
+                Il terminale reale è già integrato <strong>direttamente nella partita</strong> (pulsante <code>LIVE</code>): ogni carta giocata esegue il comando reale, e puoi anche scrivere tu a mano nel terminale!
               </div>
               <input
                 className="pp-input"

@@ -1,16 +1,16 @@
 # Laboratorio BREACH — Red Team (Kali + Metasploit) vs Blue Team (SOC Live), isolato da Internet.
 #
 #   docker compose up -d --build
-#   -> Red Team (Kali):  http://localhost:7681   (login: studente / breach)
-#   -> Blue Team (SOC):  http://localhost:7682   (login: studente o difensore / breach)
-#   docker compose down
+#   -> Red Team (Kali):  http://localhost:7681   (password: breach)
+#   -> Blue Team (SOC):  http://localhost:7682   (password: breach)
+#   -> Bridge carte:     http://localhost:7683 (Red), http://localhost:7684 (Blue)
 #
 # Sicurezza: la rete "lab" ha internal:true, quindi Kali e il bersaglio NON possono
 # raggiungere Internet (impossibile attaccare siti esterni).
 name: breach-range
 
 services:
-  # --- RED TEAM: Kali Linux + Metasploit nel browser (ttyd) ---
+  # --- RED TEAM: Kali Linux + Metasploit nel browser (ttyd) + bridge carte ---
   kali:
     build:
       context: .
@@ -19,7 +19,6 @@ services:
     hostname: kali
     tty: true
     stdin_open: true
-    # Servono per le scansioni con pacchetti grezzi (es. nmap -sS)
     cap_add:
       - NET_ADMIN
       - NET_RAW
@@ -27,15 +26,18 @@ services:
       - lab
     volumes:
       - ./login.sh:/usr/local/bin/breach-login.sh:ro
+      - ./bridge.py:/usr/local/bin/breach-bridge.py:ro
     environment:
       BREACH_TEAM: "RED"
+      BRIDGE_PORT: "7683"
       TTYD_USER: "${TTYD_USER:-studente}"
       TTYD_PASS: "${TTYD_PASS:-breach}"
     command: >
-      ttyd -p 7681 -W
-      -t fontSize=15
+      sh -c 'python3 /usr/local/bin/breach-bridge.py &
+      exec ttyd -p 7681 -W
+      -t fontSize=14
       -t "theme={\"background\":\"#0b0e13\",\"foreground\":\"#d1d7e0\"}"
-      bash /usr/local/bin/breach-login.sh
+      bash /usr/local/bin/breach-login.sh'
     restart: unless-stopped
 
   # --- Macchina bersaglio: DVWA, un'app web volutamente vulnerabile ---
@@ -65,25 +67,30 @@ services:
       - target
     volumes:
       - ./login.sh:/usr/local/bin/breach-login.sh:ro
+      - ./bridge.py:/usr/local/bin/breach-bridge.py:ro
     environment:
       BREACH_TEAM: "BLUE"
+      BRIDGE_PORT: "7684"
       TTYD_USER: "${TTYD_USER:-studente}"
       TTYD_PASS: "${TTYD_PASS:-breach}"
     command: >
-      ttyd -p 7682 -W
-      -t fontSize=15
+      sh -c 'python3 /usr/local/bin/breach-bridge.py &
+      exec ttyd -p 7682 -W
+      -t fontSize=14
       -t "theme={\"background\":\"#07101c\",\"foreground\":\"#d6e6ff\"}"
-      bash /usr/local/bin/breach-login.sh
+      bash /usr/local/bin/breach-login.sh'
     restart: unless-stopped
 
   # --- Proxy locali (necessari su Docker 28/29+ dove le reti internal non pubblicano ports) ---
-  # Kali e target restano collegati SOLO alla rete internal:true e non hanno accesso a Internet.
   proxy:
     image: alpine/socat
     container_name: breach-proxy
-    command: TCP-LISTEN:7681,fork,reuseaddr TCP:kali:7681
+    entrypoint: ["sh", "-c"]
+    command:
+      - "socat TCP-LISTEN:7681,fork,reuseaddr TCP:kali:7681 & exec socat TCP-LISTEN:7683,fork,reuseaddr TCP:kali:7683"
     ports:
       - "127.0.0.1:7681:7681"
+      - "127.0.0.1:7683:7683"
     networks:
       - lab
       - host_bridge
@@ -94,9 +101,12 @@ services:
   proxy-blue:
     image: alpine/socat
     container_name: breach-proxy-blue
-    command: TCP-LISTEN:7682,fork,reuseaddr TCP:bersaglio:7682
+    entrypoint: ["sh", "-c"]
+    command:
+      - "socat TCP-LISTEN:7682,fork,reuseaddr TCP:bersaglio:7682 & exec socat TCP-LISTEN:7684,fork,reuseaddr TCP:bersaglio:7684"
     ports:
       - "127.0.0.1:7682:7682"
+      - "127.0.0.1:7684:7684"
     networks:
       - lab
       - host_bridge
@@ -106,5 +116,5 @@ services:
 
 networks:
   lab:
-    internal: true   # <-- la riga che isola tutto da Internet
+    internal: true
   host_bridge: {}
