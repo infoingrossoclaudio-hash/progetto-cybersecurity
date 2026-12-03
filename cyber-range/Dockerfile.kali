@@ -25,10 +25,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       wordlists \
     && rm -rf /var/lib/apt/lists/*
 
-# Metasploit è escluso di default: è grande e satura le VM piccole (2 GB).
-# Per aggiungerlo su una VM con più RAM, togli il commento qui sotto:
-# RUN apt-get update && apt-get install -y --no-install-recommends metasploit-framework \
-#     && rm -rf /var/lib/apt/lists/*
+# Metasploit Framework (richiede almeno 4 GB RAM, es. VM e2-medium / e2-standard-2).
+RUN apt-get update && apt-get install -y --no-install-recommends metasploit-framework \
+    && rm -rf /var/lib/apt/lists/*
 
 # Messaggio di benvenuto con le regole e i comandi di partenza
 COPY motd.sh /etc/profile.d/00-breach.sh

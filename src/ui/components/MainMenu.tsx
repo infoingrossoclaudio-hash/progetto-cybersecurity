@@ -579,39 +579,55 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
             <div className="pause-info-item" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                <strong>Terminale Kali nel browser.</strong> Apri direttamente il laboratorio online qui sotto (login:{' '}
-                <code>studente</code> / <code>breach</code>), oppure inserisci <code>http://localhost:7681</code> se lo
-                avvii in locale con <code>docker compose up</code> (cartella <code>cyber-range/</code>).
+                <strong>Red vs Blue reale nel browser.</strong> Login: <code>studente</code> / <code>breach</code>.
+                Red attacca con <strong>Kali + Metasploit</strong>; Blue osserva gli attacchi in diretta sul bersaglio (<code>soc-http</code>, <code>soc-net</code>) e può bloccare Red col firewall (<code>ban-red</code>).
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  className="pp-input"
-                  value={termUrl}
-                  onChange={(e) => {
-                    setTermUrl(e.target.value);
-                    try {
-                      localStorage.setItem('breach.lab.term', e.target.value);
-                    } catch {
-                      /* ignore */
-                    }
-                  }}
-                  placeholder="https://breach-lab.taila808af.ts.net/"
-                  style={{ flex: 1, fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}
-                />
+              <input
+                className="pp-input"
+                value={termUrl}
+                onChange={(e) => {
+                  setTermUrl(e.target.value);
+                  try {
+                    localStorage.setItem('breach.lab.term', e.target.value);
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+                placeholder="https://breach-lab.taila808af.ts.net/"
+                style={{ width: '100%', fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}
+              />
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="btn-pixel btn-red"
+                  style={{ flex: 1, justifyContent: 'center' }}
                   disabled={!/^https?:\/\//.test(termUrl.trim())}
                   onClick={() => {
                     soundEngine.playClick();
                     window.open(termUrl.trim(), '_blank', 'noopener');
                   }}
                 >
-                  APRI TERMINALE KALI
+                  RED TEAM (KALI + MSF)
+                </button>
+                <button
+                  type="button"
+                  className="btn-pixel btn-blue"
+                  style={{ flex: 1, justifyContent: 'center' }}
+                  disabled={!/^https?:\/\//.test(termUrl.trim())}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    const base = termUrl.trim().replace(/\/+$/, '');
+                    const blueUrl = base.includes('localhost:7681')
+                      ? base.replace(':7681', ':7682')
+                      : `${base}/blue/`;
+                    window.open(blueUrl, '_blank', 'noopener');
+                  }}
+                >
+                  BLUE TEAM (SOC LIVE)
                 </button>
               </div>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                Isolato da Internet (rete <code>internal</code>): attacca solo il bersaglio del laboratorio.
+                Isolato da Internet (rete <code>internal</code>): si attacca solo il bersaglio del laboratorio.
               </div>
             </div>
 

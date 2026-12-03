@@ -1,0 +1,74 @@
+# Postazione Blue Team (SOC Live): condivide la rete del bersaglio (DVWA)
+# per osservare in tempo reale pacchetti/attacchi HTTP e bloccare Red con iptables.
+# Usa la stessa base kalilinux/kali-rolling già in cache (ttyd 1.7.7 con -W).
+FROM kalilinux/kali-rolling
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ttyd \
+      tmux \
+      tcpdump \
+      tshark \
+      iptables \
+      iproute2 \
+      net-tools \
+      dnsutils \
+      curl \
+      procps \
+      less \
+      ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# --- Comandi rapidi Blue Team (SOC) ---
+RUN cat <<'EOF' > /usr/local/bin/soc-http
+#!/bin/bash
+echo "[SOC] Monitoraggio richieste HTTP in arrivo sul bersaglio (Ctrl+C per uscire)..."
+echo "IP_SORGENTE       METODO  URI                                      USER-AGENT"
+echo "---------------------------------------------------------------------------------"
+exec tshark -l -i any -f "tcp port 80" -Y "http.request" \
+  -T fields -E separator=' | ' \
+  -e ip.src -e http.request.method -e http.request.uri -e http.user_agent 2>/dev/null
+EOF
+
+RUN cat <<'EOF' > /usr/local/bin/soc-net
+#!/bin/bash
+echo "[SOC] Traffico di rete live verso il bersaglio (Ctrl+C per uscire)..."
+exec tcpdump -i any -nn -l 'not port 7682'
+EOF
+
+RUN cat <<'EOF' > /usr/local/bin/ban-red
+#!/bin/bash
+KALI_IP="${1:-$(getent hosts kali | awk '{print $1}')}"
+if [ -z "$KALI_IP" ]; then
+  echo "[!] Impossibile trovare l'IP di kali. Usa: ban-red <IP>"
+  exit 1
+fi
+iptables -C INPUT -s "$KALI_IP" -j DROP 2>/dev/null || iptables -I INPUT 1 -s "$KALI_IP" -j DROP
+echo "[BLUE TEAM] BLOCCATO attaccante: $KALI_IP (DROP su INPUT)"
+echo "            Tutti i pacchetti da Red Team verso il bersaglio sono ora scartati."
+EOF
+
+RUN cat <<'EOF' > /usr/local/bin/unban-red
+#!/bin/bash
+iptables -F INPUT
+echo "[BLUE TEAM] Firewall ripristinato: traffico da Red Team di nuovo consentito."
+EOF
+
+RUN cat <<'EOF' > /usr/local/bin/soc-status
+#!/bin/bash
+echo "=== IP Red Team (kali) ==="
+getent hosts kali || echo "non risolto"
+echo ""
+echo "=== Regole Firewall (iptables INPUT) ==="
+iptables -L INPUT -n -v --line-numbers
+echo ""
+echo "=== Connessioni attive sulla porta 80 ==="
+ss -tn '( sport = :80 or dport = :80 )'
+EOF
+
+RUN chmod +x /usr/local/bin/soc-http /usr/local/bin/soc-net /usr/local/bin/ban-red /usr/local/bin/unban-red /usr/local/bin/soc-status
+
+COPY motd-blue.sh /etc/profile.d/00-breach-blue.sh
+
+WORKDIR /root

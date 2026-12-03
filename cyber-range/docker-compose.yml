@@ -1,15 +1,16 @@
-# Laboratorio BREACH — Kali reale nel browser, isolato da Internet.
+# Laboratorio BREACH — Red Team (Kali + Metasploit) vs Blue Team (SOC Live), isolato da Internet.
 #
-#   docker compose up -d --build     avvia (la prima volta ci mette un po')
-#   -> apri http://localhost:7681    terminale Kali (login: studente / breach)
-#   docker compose down              ferma e cancella tutto
+#   docker compose up -d --build
+#   -> Red Team (Kali):  http://localhost:7681   (login: studente / breach)
+#   -> Blue Team (SOC):  http://localhost:7682   (login: studente o difensore / breach)
+#   docker compose down
 #
-# Sicurezza: la rete "lab" ha internal:true, quindi Kali può attaccare SOLO
-# il bersaglio e NON può raggiungere Internet (non può attaccare siti esterni).
+# Sicurezza: la rete "lab" ha internal:true, quindi Kali e il bersaglio NON possono
+# raggiungere Internet (impossibile attaccare siti esterni).
 name: breach-range
 
 services:
-  # --- Macchina dell'attaccante: Kali con terminale nel browser (ttyd) ---
+  # --- RED TEAM: Kali Linux + Metasploit nel browser (ttyd) ---
   kali:
     build:
       context: .
@@ -27,10 +28,9 @@ services:
     volumes:
       - ./login.sh:/usr/local/bin/breach-login.sh:ro
     environment:
+      BREACH_TEAM: "RED"
       TTYD_USER: "${TTYD_USER:-studente}"
       TTYD_PASS: "${TTYD_PASS:-breach}"
-    # Avvia il terminale protetto da login interattivo (funziona anche su Safari/WebSocket).
-    # tmux tiene viva la sessione tra un refresh e l'altro.
     command: >
       ttyd -p 7681 -W
       -t fontSize=15
@@ -38,8 +38,46 @@ services:
       /usr/local/bin/breach-login.sh
     restart: unless-stopped
 
-  # --- Proxy locale verso Kali (necessario su Docker 28/29+ dove le reti internal non pubblicano ports) ---
-  # Kali resta collegato SOLO alla rete internal:true e non ha accesso a Internet.
+  # --- Macchina bersaglio: DVWA, un'app web volutamente vulnerabile ---
+  target:
+    image: ghcr.io/digininja/dvwa:latest
+    container_name: breach-target
+    hostname: bersaglio
+    networks:
+      lab:
+        aliases:
+          - bersaglio
+    restart: unless-stopped
+
+  # --- BLUE TEAM (SOC Live): condivide la rete del bersaglio per vedere gli attacchi e bannare Red ---
+  blue:
+    build:
+      context: .
+      dockerfile: Dockerfile.blue
+    container_name: breach-blue
+    tty: true
+    stdin_open: true
+    network_mode: "service:target"
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    depends_on:
+      - target
+    volumes:
+      - ./login.sh:/usr/local/bin/breach-login.sh:ro
+    environment:
+      BREACH_TEAM: "BLUE"
+      TTYD_USER: "${TTYD_USER:-studente}"
+      TTYD_PASS: "${TTYD_PASS:-breach}"
+    command: >
+      ttyd -p 7682 -W
+      -t fontSize=15
+      -t "theme={\"background\":\"#07101c\",\"foreground\":\"#d6e6ff\"}"
+      /usr/local/bin/breach-login.sh
+    restart: unless-stopped
+
+  # --- Proxy locali (necessari su Docker 28/29+ dove le reti internal non pubblicano ports) ---
+  # Kali e target restano collegati SOLO alla rete internal:true e non hanno accesso a Internet.
   proxy:
     image: alpine/socat
     container_name: breach-proxy
@@ -53,16 +91,17 @@ services:
       - kali
     restart: unless-stopped
 
-  # --- Macchina bersaglio: DVWA, un'app web volutamente vulnerabile ---
-  # (SQL injection, login forzabile, ecc.) Dentro il lab si chiama "bersaglio".
-  target:
-    image: ghcr.io/digininja/dvwa:latest   # DVWA ufficiale, funziona su x86 e ARM
-    container_name: breach-target
-    hostname: bersaglio
+  proxy-blue:
+    image: alpine/socat
+    container_name: breach-proxy-blue
+    command: TCP-LISTEN:7682,fork,reuseaddr TCP:bersaglio:7682
+    ports:
+      - "127.0.0.1:7682:7682"
     networks:
-      lab:
-        aliases:
-          - bersaglio
+      - lab
+      - host_bridge
+    depends_on:
+      - blue
     restart: unless-stopped
 
 networks:
