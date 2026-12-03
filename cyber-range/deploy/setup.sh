@@ -29,7 +29,8 @@ cd "$DIR/cyber-range"
 
 # 3. Password del terminale
 if [ ! -f .env ]; then
-  PASS="$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 14)"
+  PASS="$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom 2>/dev/null | head -c 14 || true)"
+  [ -n "$PASS" ] || PASS="breach$$$RANDOM"
   printf 'TTYD_USER=studente\nTTYD_PASS=%s\n' "$PASS" > .env
   echo "[*] Password generata."
 else

@@ -5,7 +5,7 @@ FROM kalilinux/kali-rolling
 ENV DEBIAN_FRONTEND=noninteractive
 
 # ttyd = terminale nel browser · gli altri sono gli strumenti d'attacco del corso.
-# metasploit-framework è grande: la prima build scarica qualche GB e dura alcuni minuti.
+# La build è leggera: nmap, hydra, sqlmap e gli altri strumenti del corso.
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ttyd \
       nmap \
@@ -23,8 +23,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       less \
       vim-tiny \
       wordlists \
-      metasploit-framework \
     && rm -rf /var/lib/apt/lists/*
+
+# Metasploit è escluso di default: è grande e satura le VM piccole (2 GB).
+# Per aggiungerlo su una VM con più RAM, togli il commento qui sotto:
+# RUN apt-get update && apt-get install -y --no-install-recommends metasploit-framework \
+#     && rm -rf /var/lib/apt/lists/*
 
 # Messaggio di benvenuto con le regole e i comandi di partenza
 COPY motd.sh /etc/profile.d/00-breach.sh
