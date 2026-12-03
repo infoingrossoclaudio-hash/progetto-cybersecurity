@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { AREAS, BLUE_CARDS, RED_CARDS, THREAT_AGENTS_CONFIG, VULNS_BY_SIM_ID, applica, creaStato } from '../engine';
+import { AREAS, BLUE_CARDS, MITRE_BLUE, MITRE_RED, RED_CARDS, TATTICA_BY_ID, TATTICHE, THREAT_AGENTS_CONFIG, VULNS_BY_SIM_ID, applica, creaStato } from '../engine';
 import type { AreaId, GameAction, GameState, ThreatAgentId } from '../engine/types';
 import { KILL_CHAIN, realeCarta } from './didattica';
 import { CAT_LABEL, PHASE_LABEL } from './glossary';
@@ -39,6 +39,10 @@ interface Diario {
   difeseCheHannoFermato: Set<string>;
   /** Comandi eseguiti nei terminali di Red e Blue (con il loro output). */
   comandi: TerminalEntry[];
+  /** Carte Red usate con successo (ricognizione, preparazione e attacchi riusciti). */
+  redRiuscite: Set<string>;
+  /** Carte Blue giocate. */
+  blueGiocate: Set<string>;
 }
 
 const nomeFalla = (id: string) => (id === 'SAFE' ? 'Configurazione sicura' : VULNS_BY_SIM_ID[id]?.name ?? id);
@@ -66,6 +70,8 @@ export function costruisciDiario(dati: DatiPartita): Diario {
   const difeseCheHannoFermato = new Set<string>();
   let rispostaPendente: string | null = null;
   const comandi: TerminalEntry[] = [];
+  const redRiuscite = new Set<string>();
+  const blueGiocate = new Set<string>();
   let idTerm = 1;
 
   for (const a of dati.actions) {
@@ -90,6 +96,7 @@ export function costruisciDiario(dati: DatiPartita): Diario {
     }
 
     if (a.type === 'RED_USA_K1') {
+      redRiuscite.add(a.cardId);
       const c = RED_CARDS[a.cardId];
       const viste = AREAS.filter((x) => !prev.superficie[x].vistaDalRed && next.superficie[x].vistaDalRed);
       righe.push({
@@ -103,6 +110,7 @@ export function costruisciDiario(dati: DatiPartita): Diario {
     } else if (a.type === 'RED_COMPRA') {
       const c = RED_CARDS[a.cardId];
       if (c.phase === 2) {
+        redRiuscite.add(c.id);
         righe.push({
           round,
           squadra: 'Red',
@@ -115,6 +123,7 @@ export function costruisciDiario(dati: DatiPartita): Diario {
     } else if (a.type === 'BLUE_GIOCA_CARTA') {
       const id = prev.blue.mano[a.handIndex];
       const b = BLUE_CARDS[id];
+      blueGiocate.add(id);
       const chiuse = AREAS.filter((x) => !prev.superficie[x].chiusa && next.superficie[x].chiusa);
       righe.push({
         round,
@@ -129,6 +138,7 @@ export function costruisciDiario(dati: DatiPartita): Diario {
       });
     } else if (a.type === 'BLUE_RISPOSTA' && a.handIndex !== null) {
       rispostaPendente = prev.blue.mano[a.handIndex];
+      blueGiocate.add(rispostaPendente);
     }
 
     // Esito di un attacco (subito dopo l'acquisto o dopo la decisione del Blue)
@@ -138,11 +148,12 @@ export function costruisciDiario(dati: DatiPartita): Diario {
       const dFatt = next.fatturato - prev.fatturato;
       const dPunti = next.puntiCartelle - prev.puntiCartelle;
       attacchi.push({ cardId: e.cardId, riuscito: e.riuscito, round, difese: e.difeseUsate });
+      if (e.riuscito) redRiuscite.add(e.cardId);
       if (!e.riuscito) e.difeseUsate.forEach((d) => difeseCheHannoFermato.add(d));
       righe.push({
         round,
         squadra: 'Red',
-        mossa: `Attacco (fase ${c.phase}): ${c.name}`,
+        mossa: `Attacco (fase ${c.phase}): ${c.name}${MITRE_RED[c.id]?.tecniche[0] ? ` [${MITRE_RED[c.id].tecniche[0].id}]` : ''}`,
         dettagli:
           `${CAT_LABEL[e.categoria]} forza ${e.punteggio} contro difesa ${e.difesa}` +
           (e.difeseUsate.length ? ` (${e.difeseUsate.map((d) => BLUE_CARDS[d]?.name ?? d).join(' + ')})` : ' (nessuna difesa di quella categoria)') +
@@ -162,7 +173,7 @@ export function costruisciDiario(dati: DatiPartita): Diario {
     s = next;
   }
 
-  return { finale: s, righe, andamento, scopertaRed, scopertaBlue, chiusaRound, attacchi, difeseCheHannoFermato, comandi };
+  return { finale: s, righe, andamento, scopertaRed, scopertaBlue, chiusaRound, attacchi, difeseCheHannoFermato, comandi, redRiuscite, blueGiocate };
 }
 
 /* ------------------------------------------------------------------ */
@@ -265,7 +276,7 @@ export function creaReportPdf(dati: DatiPartita): jsPDF {
     const usate = new Set<string>();
     const fermate = new Set<string>();
     for (const r of d.righe) {
-      const m = r.mossa.match(/: (.+)$/);
+      const m = r.mossa.replace(/ \[T[\d.]+\]$/, '').match(/: (.+)$/);
       if (!m) continue;
       const card = Object.values(RED_CARDS).find((c) => c.name === m[1]);
       if (!card || card.phase !== ph || r.squadra !== 'Red') continue;
@@ -291,6 +302,49 @@ export function creaReportPdf(dati: DatiPartita): jsPDF {
       if (h.section === 'body' && h.column.index === 1 && h.cell.raw !== '-') h.cell.styles.textColor = COL.red;
       if (h.section === 'body' && h.column.index === 2 && h.cell.raw !== '-') h.cell.styles.textColor = COL.blue;
     },
+    margin: { left: M, right: M },
+  });
+  y = ultimaY() + 4;
+
+  /* ---------------- MITRE ATT&CK ---------------- */
+  titolo('La partita nella matrice MITRE ATT&CK');
+  y += testo('MITRE ATT&CK è il catalogo mondiale delle tecniche usate dagli attaccanti reali: le tattiche sono lo scopo, le tecniche il modo. Ecco le tecniche corrispondenti alle mosse del Red in questa partita, e le mitigazioni ATT&CK messe in campo dal Blue.', M, y, { size: 9, color: COL.muted }) + 2;
+  const fermateCarte = new Set(d.attacchi.filter((x) => !x.riuscito).map((x) => x.cardId));
+  const righeMitre: { tattica: string; ordine: number; tecnica: string; carta: string; esito: string }[] = [];
+  for (const id of new Set([...d.redRiuscite, ...fermateCarte])) {
+    for (const t of MITRE_RED[id]?.tecniche ?? []) {
+      righeMitre.push({
+        tattica: `${TATTICA_BY_ID[t.tattica]?.nome} (${t.tattica})`,
+        ordine: TATTICHE.findIndex((x) => x.id === t.tattica),
+        tecnica: `${t.id} ${t.nome}`,
+        carta: RED_CARDS[id].name,
+        esito: d.redRiuscite.has(id) ? 'Riuscita' : 'Fermata',
+      });
+    }
+  }
+  righeMitre.sort((a2, b2) => a2.ordine - b2.ordine || a2.tecnica.localeCompare(b2.tecnica));
+  autoTable(doc, {
+    startY: y,
+    theme: 'grid',
+    head: [['Tattica', 'Tecnica ATT&CK', 'Carta del gioco', 'Esito']],
+    body: righeMitre.length ? righeMitre.map((r) => [r.tattica, r.tecnica, r.carta, r.esito].map(pulisci)) : [['-', 'Nessuna tecnica usata', '', '']],
+    styles: { fontSize: 7.8, cellPadding: 1.5, textColor: COL.ink, lineColor: COL.line, valign: 'top' },
+    headStyles: { fillColor: [76, 29, 149], textColor: [255, 255, 255] },
+    columnStyles: { 0: { cellWidth: 40, fontStyle: 'bold' }, 3: { cellWidth: 18 } },
+    didParseCell: (h) => {
+      if (h.section === 'body' && h.column.index === 3) h.cell.styles.textColor = h.cell.raw === 'Riuscita' ? COL.red : COL.blue;
+    },
+    margin: { left: M, right: M },
+  });
+  y = ultimaY() + 3;
+  const mitig = [...d.blueGiocate].flatMap((id) => (MITRE_BLUE[id]?.mitigazioni ?? []).map((m) => [`${m.id} ${m.nome}`, BLUE_CARDS[id].name]));
+  autoTable(doc, {
+    startY: y,
+    theme: 'grid',
+    head: [['Mitigazione ATT&CK', 'Carta del Blue']],
+    body: mitig.length ? mitig.map((r) => r.map(pulisci)) : [['Nessuna mitigazione giocata', '']],
+    styles: { fontSize: 7.8, cellPadding: 1.5, textColor: COL.ink, lineColor: COL.line },
+    headStyles: { fillColor: COL.blue, textColor: [255, 255, 255] },
     margin: { left: M, right: M },
   });
   y = ultimaY() + 4;
@@ -427,7 +481,7 @@ export function creaReportPdf(dati: DatiPartita): jsPDF {
 
   /* ---------------- Lezioni ---------------- */
   titolo('Cosa insegna questa partita: nel mondo reale');
-  const carteRed = [...new Set(d.righe.filter((r) => r.squadra === 'Red').map((r) => r.mossa.replace(/^.*?: /, '')))]
+  const carteRed = [...new Set(d.righe.filter((r) => r.squadra === 'Red').map((r) => r.mossa.replace(/ \[T[\d.]+\]$/, '').replace(/^.*?: /, '')))]
     .map((n) => Object.values(RED_CARDS).find((c) => c.name === n))
     .filter((c): c is NonNullable<typeof c> => Boolean(c));
   const lezioni: string[][] = carteRed

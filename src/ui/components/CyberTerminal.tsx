@@ -3,6 +3,7 @@ import { PlayerSide } from '../../engine/types';
 import { TerminalEntry } from '../terminalCommands';
 import { Corpo, Finestra, finestraDi } from './AppScreens';
 import { DIcon, NOME_FINESTRA } from './DesktopIcons';
+import { MITRE_BLUE, MITRE_RED } from '../../engine/mitre';
 
 type Win = Finestra | 'terminale';
 
@@ -392,6 +393,13 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                         : 'COSA FA QUESTA DIFESA'}
                   </span>
                   {entry.spiega}
+                  {entry.cardId && (MITRE_RED[entry.cardId]?.tecniche.length || MITRE_BLUE[entry.cardId]?.mitigazioni.length) ? (
+                    <span className="kali-mitre">
+                      MITRE ATT&amp;CK:{' '}
+                      {(MITRE_RED[entry.cardId]?.tecniche ?? []).map((t) => `${t.id} ${t.nome}`).join(' · ') ||
+                        (MITRE_BLUE[entry.cardId]?.mitigazioni ?? []).map((m) => `${m.id} ${m.nome}`).join(' · ')}
+                    </span>
+                  ) : null}
                 </div>
               )}
             </div>

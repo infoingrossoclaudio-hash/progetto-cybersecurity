@@ -1,5 +1,6 @@
 import React from 'react';
 import { BLUE_CARDS, RED_CARDS, VULNS_BY_SIM_ID } from '../../engine/data';
+import { MITRE_BLUE, MITRE_RED } from '../../engine/mitre';
 import { CardArtwork } from './CardArtwork';
 import { CAT_LABEL, PHASE_LABEL, catTip } from '../glossary';
 
@@ -183,6 +184,11 @@ export const CardView: React.FC<CardViewProps> = ({
                 Serve falla: {formatVulnRequirement(c.requires_vuln)}
               </div>
             )}
+            {(MITRE_RED[c.id]?.tecniche.length ?? 0) > 0 && (
+              <div className="ygo-mitre-line" title="Tecnica MITRE ATT&CK corrispondente">
+                ATT&amp;CK {MITRE_RED[c.id].tecniche.map((t) => `${t.id} ${t.nome}`).join(' · ')}
+              </div>
+            )}
             {unlockedNames.length > 0 && (
               <div className="ygo-unlock-line">
                 Sblocca: {unlockedNames.join(', ')}
@@ -294,6 +300,11 @@ export const CardView: React.FC<CardViewProps> = ({
           {(b.ruolo === 'difesa' || b.ruolo === 'risposta') && b.categoria && (
             <div className="ygo-effect-text" style={{ marginTop: 4, fontSize: '0.68rem' }}>
               <strong>Ferma:</strong> attacchi {CAT_LABEL[b.categoria]} con forza fino a {b.score}
+            </div>
+          )}
+          {(MITRE_BLUE[b.id]?.mitigazioni.length ?? 0) > 0 && (
+            <div className="ygo-mitre-line" title="Mitigazione MITRE ATT&CK corrispondente">
+              ATT&amp;CK {MITRE_BLUE[b.id].mitigazioni.map((m) => `${m.id} ${m.nome}`).join(' · ')}
             </div>
           )}
           {closedNames.length > 0 && (

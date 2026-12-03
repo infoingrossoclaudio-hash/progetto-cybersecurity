@@ -5,3 +5,4 @@ export * from './rules';
 export * from './reducer';
 export * from './vista';
 export * from './replay';
+export * from './mitre';

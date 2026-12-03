@@ -11,6 +11,7 @@ import { GameAction, GameVista, PlayerSide, TraceId } from '../../engine/types';
 import { CardBackView, CardView } from './CardView';
 import { CyberTerminal } from './CyberTerminal';
 import { KillChainGuide } from './KillChainGuide';
+import { MitrePanel } from './MitrePanel';
 import { EventLog } from './EventLog';
 import { PlagueClinicMap } from './TelemetryWidgets';
 import { KILL_CHAIN, realeCarta, spiegaMossa } from '../didattica';
@@ -63,7 +64,7 @@ function bloccoBreve(v: GameVista, cardId: string): string {
   return 'Attendi';
 }
 
-type RightTab = 'kali' | 'patients' | 'log' | 'card' | 'kc';
+type RightTab = 'kali' | 'patients' | 'log' | 'card' | 'kc' | 'mitre';
 type RedDockTab = 'recon' | 'chain';
 
 export const GameBoard: React.FC<GameBoardProps> = ({
@@ -863,6 +864,14 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             </button>
             <button
               type="button"
+              className={`booth-tab-btn ${rightTab === 'mitre' ? 'active' : ''}`}
+              onClick={() => setRightTab('mitre')}
+              title="Le tecniche MITRE ATT&CK dietro alle carte"
+            >
+              MITRE ATT&amp;CK
+            </button>
+            <button
+              type="button"
               className={`booth-tab-btn ${rightTab === 'card' ? 'active' : ''}`}
               onClick={() => setRightTab('card')}
             >
@@ -933,6 +942,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 <EventLog vista={vista} />
               </div>
             )}
+
+            {rightTab === 'mitre' && <MitrePanel vista={vista} />}
 
             {rightTab === 'kc' && (
               <KillChainGuide vista={vista} legal={legal} viewerSide={viewerSide} />

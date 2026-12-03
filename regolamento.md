@@ -295,3 +295,108 @@ Dalla v3 restano come varianti da tavolo, non ancora nel gioco digitale:
 - **Insider:** parte con una carta di fase 4 già nella catena, ma ogni attacco è anche Accessi.
 - **Hacktivista:** vince se 3 pazienti cambiano ospedale.
 - **Mazzo Eventi** (un evento per round dal round 2) e **modalità Grey / White box** del Penetration Test.
+
+---
+
+## 15. Mappa MITRE ATT&CK
+
+Ogni carta Red corrisponde a una o più tecniche del framework MITRE ATT&CK (Enterprise), il catalogo mondiale delle tecniche usate dagli attaccanti reali. Ogni carta Blue corrisponde, quando esiste, a una mitigazione ATT&CK. Nel gioco la mappa si vede nella scheda **MITRE ATT&CK** e nel report PDF di fine partita. Riferimento: https://attack.mitre.org
+
+### Carte Red → tecniche
+| Carta | Tattica | Tecnica |
+|---|---|---|
+| Google Dorks | Reconnaissance | T1593.002 Search Open Websites/Domains: Search Engines |
+| theHarvester | Reconnaissance | T1589.002 Gather Victim Identity Information: Email Addresses |
+| OSINT sui social | Reconnaissance | T1593.001 Search Open Websites/Domains: Social Media |
+| Shodan | Reconnaissance | T1596.005 Search Open Technical Databases: Scan Databases |
+| Have I Been Pwned | Reconnaissance | T1589.001 Gather Victim Identity Information: Credentials |
+| urlscan.io | Reconnaissance | T1596.005 Search Open Technical Databases: Scan Databases |
+| IBM X-Force Exchange | Resource Development | T1588.006 Obtain Capabilities: Vulnerabilities |
+| whois + DNS | Reconnaissance | T1596.001 Search Open Technical Databases: DNS/Passive DNS; T1596.002 Search Open Technical Databases: WHOIS |
+| Nmap | Reconnaissance | T1595.001 Active Scanning: Scanning IP Blocks |
+| Dirb | Reconnaissance | T1595.003 Active Scanning: Wordlist Scanning |
+| WPScan | Reconnaissance | T1595.002 Active Scanning: Vulnerability Scanning |
+| Nikto | Reconnaissance | T1595.002 Active Scanning: Vulnerability Scanning |
+| OpenVAS / Nessus | Reconnaissance | T1595.002 Active Scanning: Vulnerability Scanning |
+| Sopralluogo finto paziente | Reconnaissance | T1591.001 Gather Victim Org Information: Determine Physical Locations (Il sopralluogo fisico in sé non è una tecnica ATT&CK: ATT&CK descrive le informazioni raccolte.) |
+| Telefonata esplorativa | Reconnaissance | T1598.004 Phishing for Information: Spearphishing Voice |
+| Documento con macro | Resource Development | T1587.001 Develop Capabilities: Malware |
+| Sito clone di phishing | Resource Development | T1583.001 Acquire Infrastructure: Domains; T1608.005 Stage Capabilities: Link Target |
+| Chiavetta USB armata | Resource Development | T1587.001 Develop Capabilities: Malware |
+| Exploit pubblico | Resource Development | T1588.005 Obtain Capabilities: Exploits |
+| Combolist dal dark web | Reconnaissance | T1597.002 Search Closed Sources: Purchase Technical Data |
+| Pretesto e deepfake vocale | Resource Development | T1588.007 Obtain Capabilities: Artificial Intelligence |
+| Phishing massivo | Initial Access | T1566.002 Phishing: Spearphishing Link |
+| Spear phishing al primario | Initial Access | T1566.001 Phishing: Spearphishing Attachment |
+| Referto infetto sul portale | Execution | T1204.002 User Execution: Malicious File |
+| USB in sala d'attesa | Initial Access | T1091 Replication Through Removable Media |
+| Vishing all'help desk | Initial Access | T1566.004 Phishing: Spearphishing Voice |
+| Tailgating in corsia | — | non coperta: Il tailgating (entrare dietro a qualcuno con il badge) è un attacco fisico: ATT&CK non lo copre, perché descrive solo tecniche informatiche. |
+| Deepfake vocale del direttore | Initial Access | T1566.004 Phishing: Spearphishing Voice |
+| L'utente apre l'allegato | Execution | T1204.002 User Execution: Malicious File |
+| Exploit della VPN | Initial Access | T1190 Exploit Public-Facing Application |
+| Exploit del plugin WordPress | Initial Access | T1190 Exploit Public-Facing Application |
+| SQL injection sul portale | Initial Access | T1190 Exploit Public-Facing Application |
+| Credential stuffing | Credential Access | T1110.004 Brute Force: Credential Stuffing |
+| Credenziali di default | Initial Access | T1078.001 Valid Accounts: Default Accounts |
+| RDP con password debole | Credential Access, Initial Access | T1110.001 Brute Force: Password Guessing; T1133 External Remote Services |
+| Accesso remoto del fornitore | Initial Access | T1199 Trusted Relationship |
+| PC di reparto sbloccato | Initial Access | T1078 Valid Accounts (L'accesso al PC incustodito è fisico; ATT&CK descrive l'uso della sessione valida rimasta aperta.) |
+| Esecuzione automatica da USB | Initial Access | T1091 Replication Through Removable Media |
+| Web shell | Persistence | T1505.003 Server Software Component: Web Shell |
+| Backdoor persistente | Persistence | T1053.005 Scheduled Task/Job: Scheduled Task |
+| Escalation dei privilegi | Privilege Escalation | T1548.003 Abuse Elevation Control Mechanism: Sudo and Sudo Caching |
+| Movimento laterale | Lateral Movement | T1550.002 Use Alternate Authentication Material: Pass the Hash |
+| Living off the land | Execution | T1047 Windows Management Instrumentation; T1059.001 Command and Scripting Interpreter: PowerShell |
+| Beacon HTTPS | Command and Control | T1071.001 Application Layer Protocol: Web Protocols |
+| DNS tunneling | Command and Control | T1071.004 Application Layer Protocol: DNS; T1572 Protocol Tunneling |
+| Botnet IoT (stile Mirai) | Resource Development | T1584.005 Compromise Infrastructure: Botnet |
+| Consultazione delle cartelle | Collection | T1213 Data from Information Repositories |
+| Esfiltrazione dell'archivio | Exfiltration | T1048 Exfiltration Over Alternative Protocol |
+| Download del dump esposto | Collection | T1213 Data from Information Repositories |
+| Alterazione delle cartelle | Impact | T1565.001 Data Manipulation: Stored Data Manipulation |
+| Ransomware sull'EHR | Impact | T1486 Data Encrypted for Impact; T1490 Inhibit System Recovery |
+| DDoS sul portale prenotazioni | Impact | T1499.001 Endpoint Denial of Service: OS Exhaustion Flood |
+| Doppia estorsione | Impact | T1657 Financial Theft |
+| Falso comunicato su dominio sosia | Resource Development | T1583.001 Acquire Infrastructure: Domains (La disinformazione non è in ATT&CK: la descrive il framework DISARM. ATT&CK copre solo il dominio sosia usato per pubblicarla.) |
+| Account social compromesso | Resource Development | T1586.001 Compromise Accounts: Social Media Accounts (L'effetto sulla reputazione (falso scandalo) è disinformazione: la descrive il framework DISARM, non ATT&CK.) |
+
+### Carte Blue → mitigazioni
+| Carta | Mitigazione ATT&CK |
+|---|---|
+| Patch management | M1051 Update Software |
+| Hardening | M1042 Disable or Remove Feature or Program; M1027 Password Policies |
+| MFA su VPN, EHR e social | M1032 Multi-factor Authentication |
+| WAF | M1050 Exploit Protection (Un WAF è l'esempio tipico di Exploit Protection per le applicazioni web.) |
+| Firewall e segmentazione | M1030 Network Segmentation; M1037 Filter Network Traffic |
+| Filtro email con sandbox | M1049 Antivirus/Antimalware; M1054 Software Configuration |
+| Formazione e simulazioni di phishing | M1017 User Training |
+| Procedura di callback all'help desk | M1017 User Training; M1018 User Account Management |
+| Controllo accessi e blocco USB | M1034 Limit Hardware Installation; M1042 Disable or Remove Feature or Program |
+| Gestione fornitori | M1032 Multi-factor Authentication; M1030 Network Segmentation |
+| Minimo privilegio / PAM | M1026 Privileged Account Management |
+| Crittografia del database | M1041 Encrypt Sensitive Information |
+| Backup offline immutabili | M1053 Data Backup |
+| Prebunking ai pazienti | — Il prebunking contro la disinformazione non è in ATT&CK: è una contromisura del framework DISARM. |
+| SIEM + SOC | — Il SIEM è rilevamento, non mitigazione: in ATT&CK corrisponde alle "Detection" e alle fonti dati di ogni tecnica. |
+| IDS di rete (Snort/Suricata) | M1031 Network Intrusion Prevention |
+| Analisi dei log web | — Rilevamento: in ATT&CK è la fonte dati "Application Log" delle tecniche web. |
+| EDR | M1040 Behavior Prevention on Endpoint |
+| DLP sull'EHR | M1057 Data Loss Prevention |
+| Social media monitoring | M1056 Pre-compromise |
+| Vigilanza e videosorveglianza | — Sicurezza fisica: ATT&CK non la copre. |
+| Canale di segnalazione interno | M1017 User Training |
+| Threat Intelligence | M1019 Threat Intelligence Program |
+| Have I Been Pwned | M1027 Password Policies |
+| Vulnerability Assessment | M1016 Vulnerability Scanning |
+| Penetration Test commissionato | M1016 Vulnerability Scanning |
+| Cartella civetta (honeypot) | — Le esche (honeypot, record civetta) sono descritte da MITRE Engage e D3FEND, non dalle mitigazioni ATT&CK. |
+| Piano di risposta agli incidenti | — Il piano di risposta agli incidenti fa parte della gestione degli incidenti (NIST SP 800-61), non di ATT&CK. |
+| Isolamento dell'host | M1037 Filter Network Traffic (L'isolamento dell'host è una risposta: in D3FEND è "Network Isolation".) |
+| Ricostruzione incidente | — Threat hunting e ricostruzione: in ATT&CK si usano le "Detection" delle tecniche per cercarle. |
+| Rotazione delle credenziali | M1027 Password Policies; M1026 Privileged Account Management |
+| Ripristino da backup | M1053 Data Backup |
+| Notifica al Garante (GDPR) | — Obbligo di legge (GDPR art. 33): fuori dal perimetro di ATT&CK. |
+| Comunicazione verificata | — Comunicazione di crisi: fuori dal perimetro di ATT&CK. |
+| Takedown del dominio sosia | M1056 Pre-compromise |
+| Smentita rapida dal canale ufficiale | — Risposta alla disinformazione: framework DISARM. |
