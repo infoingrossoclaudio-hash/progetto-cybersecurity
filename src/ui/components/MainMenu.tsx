@@ -102,6 +102,13 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   const [simplifiedMode, setSimplifiedMode] = useState(true);
   const [threatAgentChoice, setThreatAgentChoice] = useState<ThreatAgentId | 'random'>('Criminalità organizzata');
   const [seedInput, setSeedInput] = useState('');
+  const [termUrl, setTermUrl] = useState(() => {
+    try {
+      return localStorage.getItem('breach.lab.term') || 'http://localhost:7681';
+    } catch {
+      return 'http://localhost:7681';
+    }
+  });
   const [showAdvancedSetup, setShowAdvancedSetup] = useState(false);
 
   const activateMenuKey = (key: (typeof MENU_ITEMS)[number]['key']) => {
@@ -559,42 +566,88 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           <div className="pause-card modal-card" style={{ maxWidth: 560 }}>
             <div className="pause-head" style={{ justifyContent: 'space-between' }}>
               <strong className="plague-brand-badge">LABORATORIO REALE</strong>
-              <span className="badge badge-red">KALI vs METASPLOITABLE</span>
+              <span className="badge badge-red">KALI REALE</span>
             </div>
             <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-              BREACH è la parte teorica. Per <strong>fare davvero</strong> queste cose c'è un laboratorio: una vera
-              macchina <strong>Kali Linux</strong> che attacca <strong>Metasploitable</strong> (una macchina volutamente
-              vulnerabile), in una <strong>rete isolata</strong> sul tuo computer. Ogni carta del gioco ha lì il suo
-              comando reale.
+              BREACH è la parte teorica. Per <strong>fare davvero</strong> nmap, hydra, sqlmap e msfconsole c'è un
+              laboratorio con una vera <strong>Kali Linux</strong> e un bersaglio vulnerabile, in una <strong>rete
+              isolata</strong>. Ogni carta del gioco ha lì il suo comando reale.
             </p>
-            <div className="pause-info-item" style={{ padding: '10px 14px', fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-              Una VM non può girare dentro il browser: il laboratorio si monta col PC (VirtualBox). Guida, esercizi e
-              scheda da compilare sono nella cartella <code>lab/</code> del progetto.
+
+            <div className="pause-info-item" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                <strong>Terminale Kali nel browser.</strong> Avvia il laboratorio con <code>docker compose up</code> (cartella
+                <code> cyber-range/</code>), poi apri il terminale qui sotto. Gira sul tuo PC, non sul sito.
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input
+                  className="pp-input"
+                  value={termUrl}
+                  onChange={(e) => {
+                    setTermUrl(e.target.value);
+                    try {
+                      localStorage.setItem('breach.lab.term', e.target.value);
+                    } catch {
+                      /* ignore */
+                    }
+                  }}
+                  placeholder="http://localhost:7681"
+                  style={{ flex: 1, fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}
+                />
+                <button
+                  type="button"
+                  className="btn-pixel btn-red"
+                  disabled={!/^https?:\/\//.test(termUrl.trim())}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    window.open(termUrl.trim(), '_blank', 'noopener');
+                  }}
+                >
+                  APRI TERMINALE KALI
+                </button>
+              </div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                Isolato da Internet (rete <code>internal</code>): attacca solo il bersaglio del laboratorio.
+              </div>
+            </div>
+
+            <div className="pause-info-item" style={{ padding: '10px 14px', fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+              C'è anche la versione completa su VirtualBox (Kali + Metasploitable 2), nella cartella <code>lab/</code>.
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <a
                 className="btn-pixel btn-red"
+                style={{ justifyContent: 'center', padding: '9px 14px', textDecoration: 'none' }}
+                href="https://github.com/infoingrossoclaudio-hash/progetto-cybersecurity/blob/main/cyber-range/README.md"
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => soundEngine.playClick()}
+              >
+                GUIDA: TERMINALE KALI (DOCKER)
+              </a>
+              <a
+                className="btn-pixel"
                 style={{ justifyContent: 'center', padding: '9px 14px', textDecoration: 'none' }}
                 href="https://github.com/infoingrossoclaudio-hash/progetto-cybersecurity/blob/main/lab/README.md"
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => soundEngine.playClick()}
               >
-                APRI LA GUIDA DEL LABORATORIO
+                GUIDA: LABORATORIO VIRTUALBOX
               </a>
               <a
                 className="btn-pixel"
                 style={{ justifyContent: 'center', padding: '9px 14px', textDecoration: 'none' }}
-                href="https://github.com/infoingrossoclaudio-hash/progetto-cybersecurity/blob/main/lab/laboratorio_kali.md"
+                href="https://github.com/infoingrossoclaudio-hash/progetto-cybersecurity/blob/main/cyber-range/deploy/DEPLOY.md"
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => soundEngine.playClick()}
               >
-                ESERCIZI FASE PER FASE
+                METTERLO ONLINE 24/7 (SERVER GRATUITO)
               </a>
             </div>
             <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: 0 }}>
-              Si attacca solo Metasploitable, in rete isolata e a scopo didattico.
+              Si attacca solo il bersaglio del laboratorio, in rete isolata e a scopo didattico.
             </p>
             <button
               type="button"

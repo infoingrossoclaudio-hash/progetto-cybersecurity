@@ -1,0 +1,33 @@
+# Macchina Kali del laboratorio: shell reale raggiungibile dal browser via ttyd.
+# Base ufficiale Kali, con gli strumenti più usati nel gioco BREACH.
+FROM kalilinux/kali-rolling
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# ttyd = terminale nel browser · gli altri sono gli strumenti d'attacco del corso.
+# metasploit-framework è grande: la prima build scarica qualche GB e dura alcuni minuti.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ttyd \
+      nmap \
+      hydra \
+      sqlmap \
+      nikto \
+      dirb \
+      whatweb \
+      netcat-traditional \
+      curl \
+      iputils-ping \
+      net-tools \
+      dnsutils \
+      tmux \
+      less \
+      vim-tiny \
+      wordlists \
+      metasploit-framework \
+    && rm -rf /var/lib/apt/lists/*
+
+# Messaggio di benvenuto con le regole e i comandi di partenza
+COPY motd.sh /etc/profile.d/00-breach.sh
+
+WORKDIR /root
+# ttyd viene avviato dal docker-compose (con utente e password).

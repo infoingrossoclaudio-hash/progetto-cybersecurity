@@ -1,0 +1,56 @@
+# Laboratorio BREACH — Kali reale nel browser, isolato da Internet.
+#
+#   docker compose up -d --build     avvia (la prima volta ci mette un po')
+#   -> apri http://localhost:7681    terminale Kali (login: studente / breach)
+#   docker compose down              ferma e cancella tutto
+#
+# Sicurezza: la rete "lab" ha internal:true, quindi Kali può attaccare SOLO
+# il bersaglio e NON può raggiungere Internet (non può attaccare siti esterni).
+name: breach-range
+
+services:
+  # --- Macchina dell'attaccante: Kali con terminale nel browser (ttyd) ---
+  kali:
+    build:
+      context: .
+      dockerfile: Dockerfile.kali
+    container_name: breach-kali
+    hostname: kali
+    tty: true
+    stdin_open: true
+    # Servono per le scansioni con pacchetti grezzi (es. nmap -sS)
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    networks:
+      - lab
+    # Il terminale è raggiungibile SOLO dal computer locale (127.0.0.1).
+    # Per aprirlo da un altro computer si usa un tunnel (vedi README), non questa riga.
+    ports:
+      - "127.0.0.1:7681:7681"
+    environment:
+      TTYD_USER: "${TTYD_USER:-studente}"
+      TTYD_PASS: "${TTYD_PASS:-breach}"
+    # Avvia il terminale protetto da login. tmux tiene viva la sessione tra un refresh e l'altro.
+    command: >
+      ttyd -p 7681 -W
+      -c "${TTYD_USER:-studente}:${TTYD_PASS:-breach}"
+      -t fontSize=15
+      -t "theme={\"background\":\"#0b0e13\",\"foreground\":\"#d1d7e0\"}"
+      tmux new -A -s lab
+
+  # --- Macchina bersaglio: DVWA, un'app web volutamente vulnerabile ---
+  # (SQL injection, login forzabile, ecc.) Dentro il lab si chiama "bersaglio".
+  target:
+    image: ghcr.io/digininja/dvwa:latest   # DVWA ufficiale, funziona su x86 e ARM
+    container_name: breach-target
+    hostname: bersaglio
+    networks:
+      lab:
+        aliases:
+          - bersaglio
+    restart: unless-stopped
+
+networks:
+  lab:
+    internal: true   # <-- la riga che isola tutto da Internet

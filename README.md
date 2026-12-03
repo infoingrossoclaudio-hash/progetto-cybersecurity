@@ -10,13 +10,19 @@ Non serve installare niente. Si gioca contro l'IA, in due sullo stesso computer,
 ## 📘 Documenti
 - **[regolamento.md](regolamento.md)** — le regole v4 e la mappa MITRE ATT&CK di tutte le carte
 - **[manuale_red.md](manuale_red.md)** / **[manuale_blue.md](manuale_blue.md)** — guide all'attacco e alla difesa
-- **[lab/](lab/)** — il laboratorio reale (vedi sotto)
+- **[cyber-range/](cyber-range/)** e **[lab/](lab/)** — i laboratori reali (vedi sotto)
 
-## 🧪 Laboratorio reale — Kali vs Metasploitable
-Il gioco è la teoria; il laboratorio è la pratica. Una vera macchina **Kali Linux** attacca **Metasploitable** (volutamente vulnerabile) in una **rete isolata**, ed esegue davvero i comandi delle carte.
+## 🧪 Laboratorio reale — Kali che attacca davvero
+Il gioco è la teoria; il laboratorio è la pratica: una vera **Kali Linux** esegue `nmap`, `hydra`, `sqlmap`, `msfconsole` contro un bersaglio vulnerabile, in una **rete isolata** (non può toccare Internet). Due modi:
 
-- **[lab/README.md](lab/README.md)** — installazione, rete isolata e regole di sicurezza
-- **[lab/laboratorio_kali.md](lab/laboratorio_kali.md)** — esercizi fase per fase, collegati alle carte e ad ATT&CK
+**Terminale Kali nel browser (Docker)** — il più veloce, e si può mettere online per la prof.
+- **[cyber-range/README.md](cyber-range/README.md)** — `docker compose up` e il terminale è pronto
+- **[cyber-range/deploy/DEPLOY.md](cyber-range/deploy/DEPLOY.md)** — metterlo online 24/7 su un server gratuito
+- **[cyber-range/esercizi_range.md](cyber-range/esercizi_range.md)** — esercizi collegati alle carte
+
+**Kali + Metasploitable 2 su VirtualBox** — più completo (anche exploit dei servizi di rete).
+- **[lab/README.md](lab/README.md)** — installazione, rete isolata e sicurezza
+- **[lab/laboratorio_kali.md](lab/laboratorio_kali.md)** — esercizi fase per fase
 - **[lab/scheda_studente.md](lab/scheda_studente.md)** — scheda da compilare
 
 > Una macchina virtuale ha bisogno della virtualizzazione sul computer: non gira dentro il browser né su GitHub Pages. Per questo il laboratorio è separato dal gioco. Si attacca **solo** Metasploitable, in rete isolata e a scopo didattico.
