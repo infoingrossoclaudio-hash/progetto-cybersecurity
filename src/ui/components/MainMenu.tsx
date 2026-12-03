@@ -102,11 +102,14 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   const [simplifiedMode, setSimplifiedMode] = useState(true);
   const [threatAgentChoice, setThreatAgentChoice] = useState<ThreatAgentId | 'random'>('Criminalità organizzata');
   const [seedInput, setSeedInput] = useState('');
+  const defaultLabUrl = 'https://breach-lab.taila808af.ts.net/';
   const [termUrl, setTermUrl] = useState(() => {
     try {
-      return localStorage.getItem('breach.lab.term') || 'http://localhost:7681';
+      const saved = localStorage.getItem('breach.lab.term');
+      if (!saved || saved === 'http://localhost:7681') return defaultLabUrl;
+      return saved;
     } catch {
-      return 'http://localhost:7681';
+      return defaultLabUrl;
     }
   });
   const [showAdvancedSetup, setShowAdvancedSetup] = useState(false);
@@ -576,8 +579,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
             <div className="pause-info-item" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                <strong>Terminale Kali nel browser.</strong> Avvia il laboratorio con <code>docker compose up</code> (cartella
-                <code> cyber-range/</code>), poi apri il terminale qui sotto. Gira sul tuo PC, non sul sito.
+                <strong>Terminale Kali nel browser.</strong> Apri direttamente il laboratorio online qui sotto (login:{' '}
+                <code>studente</code> / <code>breach</code>), oppure inserisci <code>http://localhost:7681</code> se lo
+                avvii in locale con <code>docker compose up</code> (cartella <code>cyber-range/</code>).
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <input
@@ -591,7 +595,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                       /* ignore */
                     }
                   }}
-                  placeholder="http://localhost:7681"
+                  placeholder="https://breach-lab.taila808af.ts.net/"
                   style={{ flex: 1, fontFamily: 'var(--font-mono)', fontSize: '0.76rem' }}
                 />
                 <button
