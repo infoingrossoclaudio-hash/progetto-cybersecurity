@@ -35,7 +35,7 @@ services:
       ttyd -p 7681 -W
       -t fontSize=15
       -t "theme={\"background\":\"#0b0e13\",\"foreground\":\"#d1d7e0\"}"
-      /usr/local/bin/breach-login.sh
+      bash /usr/local/bin/breach-login.sh
     restart: unless-stopped
 
   # --- Macchina bersaglio: DVWA, un'app web volutamente vulnerabile ---
@@ -73,7 +73,7 @@ services:
       ttyd -p 7682 -W
       -t fontSize=15
       -t "theme={\"background\":\"#07101c\",\"foreground\":\"#d6e6ff\"}"
-      /usr/local/bin/breach-login.sh
+      bash /usr/local/bin/breach-login.sh
     restart: unless-stopped
 
   # --- Proxy locali (necessari su Docker 28/29+ dove le reti internal non pubblicano ports) ---
