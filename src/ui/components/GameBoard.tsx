@@ -888,7 +888,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           <div className="scratch-right-body">
             {/* Il terminale resta sempre montato (non perde animazioni e finestre) */}
             <div style={{ display: rightTab === 'kali' ? 'contents' : 'none' }}>
-              <CyberTerminal entries={terminalEntries} viewerSide={viewerSide} activeActor={activeActor} />
+              <CyberTerminal entries={terminalEntries} viewerSide={viewerSide} activeActor={activeActor} playMode={playMode} />
             </div>
 
             {rightTab === 'patients' && (

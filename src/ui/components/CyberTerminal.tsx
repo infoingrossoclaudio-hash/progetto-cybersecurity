@@ -57,11 +57,13 @@ interface CyberTerminalProps {
   entries: TerminalEntry[];
   viewerSide: PlayerSide;
   activeActor: PlayerSide | null;
+  playMode?: 'vs_ai' | 'hotseat' | 'online';
 }
 
 export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   entries,
   viewerSide,
+  playMode,
 }) => {
   // Strictly isolated: Red sees ONLY the Red terminal, Blue sees ONLY the Blue terminal
   const [clearedBeforeId, setClearedBeforeId] = useState<{ Red: number; Blue: number }>({ Red: 0, Blue: 0 });
@@ -122,6 +124,8 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
 
     for (const e of fresh) {
       if (!e.cardId) continue;
+      // In modalità online ogni giocatore invia solo le carte del proprio lato (evita doppi comandi host+guest)
+      if (playMode === 'online' && e.side !== viewerSide) continue;
       const isRedCard = e.side === 'Red' && e.cardId.startsWith('K');
       const isBlueCard = e.side === 'Blue' && /^(BP|BD|BR)-/.test(e.cardId);
       if (!isRedCard && !isBlueCard) continue;
@@ -147,7 +151,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
           setLiveStatus('Lab offline (usa SIM)');
         });
     }
-  }, [entries, liveLab, labBase]);
+  }, [entries, liveLab, labBase, playMode, viewerSide]);
 
   // Spiegazioni didattiche: attive di default, scelta ricordata nel browser
   const [noteOn, setNoteOn] = useState<boolean>(() => {
@@ -524,28 +528,36 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
           <div className="dk-menubar">
             {liveLab ? (
               <>
-                <button
-                  type="button"
-                  onClick={() => setLiveSide('Red')}
-                  style={{
-                    borderColor: liveSide === 'Red' ? '#f85149' : undefined,
-                    color: liveSide === 'Red' ? '#ff7b72' : undefined,
-                    fontWeight: liveSide === 'Red' ? 700 : 400,
-                  }}
-                >
-                  RED (Kali)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLiveSide('Blue')}
-                  style={{
-                    borderColor: liveSide === 'Blue' ? '#58a6ff' : undefined,
-                    color: liveSide === 'Blue' ? '#79c0ff' : undefined,
-                    fontWeight: liveSide === 'Blue' ? 700 : 400,
-                  }}
-                >
-                  BLUE (SOC)
-                </button>
+                {playMode !== 'online' ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setLiveSide('Red')}
+                      style={{
+                        borderColor: liveSide === 'Red' ? '#f85149' : undefined,
+                        color: liveSide === 'Red' ? '#ff7b72' : undefined,
+                        fontWeight: liveSide === 'Red' ? 700 : 400,
+                      }}
+                    >
+                      RED (Kali)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLiveSide('Blue')}
+                      style={{
+                        borderColor: liveSide === 'Blue' ? '#58a6ff' : undefined,
+                        color: liveSide === 'Blue' ? '#79c0ff' : undefined,
+                        fontWeight: liveSide === 'Blue' ? 700 : 400,
+                      }}
+                    >
+                      BLUE (SOC)
+                    </button>
+                  </>
+                ) : (
+                  <span style={{ color: isRed ? '#ff7b72' : '#79c0ff', fontWeight: 700 }}>
+                    {isRed ? 'RED (Kali)' : 'BLUE (SOC)'}
+                  </span>
+                )}
                 <span style={{ opacity: 0.85, marginLeft: 4 }}>{liveStatus}</span>
                 <span className="dk-menubar-right">
                   <button
@@ -583,28 +595,32 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
       >
         {liveLab ? (
           <div style={{ flex: 1, position: 'relative', display: 'flex', minHeight: 0, background: '#0b0e13' }}>
-            <iframe
-              title="BREACH Red Team Kali Live"
-              src={redIframeUrl}
-              style={{
-                display: liveSide === 'Red' ? 'block' : 'none',
-                width: '100%',
-                height: '100%',
-                border: 0,
-                background: '#0b0e13',
-              }}
-            />
-            <iframe
-              title="BREACH Blue Team SOC Live"
-              src={blueIframeUrl}
-              style={{
-                display: liveSide === 'Blue' ? 'block' : 'none',
-                width: '100%',
-                height: '100%',
-                border: 0,
-                background: '#07101c',
-              }}
-            />
+            {(playMode !== 'online' || isRed) && (
+              <iframe
+                title="BREACH Red Team Kali Live"
+                src={redIframeUrl}
+                style={{
+                  display: liveSide === 'Red' ? 'block' : 'none',
+                  width: '100%',
+                  height: '100%',
+                  border: 0,
+                  background: '#0b0e13',
+                }}
+              />
+            )}
+            {(playMode !== 'online' || !isRed) && (
+              <iframe
+                title="BREACH Blue Team SOC Live"
+                src={blueIframeUrl}
+                style={{
+                  display: liveSide === 'Blue' ? 'block' : 'none',
+                  width: '100%',
+                  height: '100%',
+                  border: 0,
+                  background: '#07101c',
+                }}
+              />
+            )}
           </div>
         ) : (
           terminale
