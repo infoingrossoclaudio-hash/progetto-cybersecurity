@@ -35,12 +35,13 @@ interface MainMenuProps {
   onOpenOnline: () => void;
 }
 
-type OverlayView = 'none' | 'setup' | 'audio' | 'credits' | 'exit' | 'disconnected';
+type OverlayView = 'none' | 'setup' | 'audio' | 'credits' | 'lab' | 'exit' | 'disconnected';
 
 const MENU_ITEMS = [
   { key: 'setup', label: 'NUOVA PARTITA', sub: 'Avvia Simulazione Cyber' },
   { key: 'online', label: 'GIOCA ONLINE', sub: 'Lobby con codice' },
   { key: 'tutorial', label: 'TUTORIAL', sub: 'Addestramento SOC' },
+  { key: 'lab', label: 'LABORATORIO', sub: 'Kali vs Metasploitable' },
   { key: 'audio', label: 'OPZIONI AUDIO', sub: 'Console Audio & CRT' },
   { key: 'credits', label: 'CREDITI', sub: 'Team di Progetto' },
   { key: 'exit', label: 'ESCI', sub: 'Termina Sessione' },
@@ -553,6 +554,63 @@ export const MainMenu: React.FC<MainMenuProps> = ({
       )}
 
       {/* CREDITI OVERLAY — UNIFIED DARK CLINICAL STYLE */}
+      {overlay === 'lab' && (
+        <div className="modal-backdrop">
+          <div className="pause-card modal-card" style={{ maxWidth: 560 }}>
+            <div className="pause-head" style={{ justifyContent: 'space-between' }}>
+              <strong className="plague-brand-badge">LABORATORIO REALE</strong>
+              <span className="badge badge-red">KALI vs METASPLOITABLE</span>
+            </div>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
+              BREACH è la parte teorica. Per <strong>fare davvero</strong> queste cose c'è un laboratorio: una vera
+              macchina <strong>Kali Linux</strong> che attacca <strong>Metasploitable</strong> (una macchina volutamente
+              vulnerabile), in una <strong>rete isolata</strong> sul tuo computer. Ogni carta del gioco ha lì il suo
+              comando reale.
+            </p>
+            <div className="pause-info-item" style={{ padding: '10px 14px', fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+              Una VM non può girare dentro il browser: il laboratorio si monta col PC (VirtualBox). Guida, esercizi e
+              scheda da compilare sono nella cartella <code>lab/</code> del progetto.
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <a
+                className="btn-pixel btn-red"
+                style={{ justifyContent: 'center', padding: '9px 14px', textDecoration: 'none' }}
+                href="https://github.com/infoingrossoclaudio-hash/progetto-cybersecurity/blob/main/lab/README.md"
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => soundEngine.playClick()}
+              >
+                APRI LA GUIDA DEL LABORATORIO
+              </a>
+              <a
+                className="btn-pixel"
+                style={{ justifyContent: 'center', padding: '9px 14px', textDecoration: 'none' }}
+                href="https://github.com/infoingrossoclaudio-hash/progetto-cybersecurity/blob/main/lab/laboratorio_kali.md"
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => soundEngine.playClick()}
+              >
+                ESERCIZI FASE PER FASE
+              </a>
+            </div>
+            <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: 0 }}>
+              Si attacca solo Metasploitable, in rete isolata e a scopo didattico.
+            </p>
+            <button
+              type="button"
+              className="btn-pixel btn-blue"
+              style={{ justifyContent: 'center', padding: '9px 14px' }}
+              onClick={() => {
+                soundEngine.playClick();
+                setOverlay('none');
+              }}
+            >
+              CHIUDI
+            </button>
+          </div>
+        </div>
+      )}
+
       {overlay === 'credits' && (
         <div className="modal-backdrop">
           <div className="pause-card modal-card" style={{ maxWidth: 520, textAlign: 'center' }}>
