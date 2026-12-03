@@ -4328,3 +4328,20 @@ body,
 .mitre-cell.mt-riuscita { background: #3b1d22; border-color: #7a2d36; color: #fff; }
 .mitre-cell.mt-fermata { background: #102a3d; border-color: #2f557e; color: #fff; }
 .mitre-cell-vuota { color: #484f58; font-style: italic; text-align: center; background: transparent; border-style: dashed; }
+
+/* Badge di attesa del turno: stessa misura dei pulsanti della barra */
+.hud-wait {
+  cursor: default !important;
+  pointer-events: none;
+  font-family: var(--font-pixel, monospace);
+}
+.hud-wait-red {
+  background: #3b1d22 !important;
+  color: #fca5a5 !important;
+  border-color: #7a2d36 !important;
+}
+.hud-wait-blue {
+  background: #102a3d !important;
+  color: #93c5fd !important;
+  border-color: #2f557e !important;
+}

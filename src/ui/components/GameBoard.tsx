@@ -347,7 +347,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
           <div className="slim-hud-turn" data-tour="turn">
             {!isMyTurn && (
-              <span className="badge badge-amber">Turno {activeActor === 'Red' ? 'Attacco' : 'Difesa'}...</span>
+              <span
+                className={`btn-pixel hud-uniform-btn hud-wait ${activeActor === 'Red' ? 'hud-wait-red' : 'hud-wait-blue'}`}
+                role="status"
+                aria-live="polite"
+              >
+                {activeActor ? `TURNO ${activeActor === 'Red' ? 'ATTACCO' : 'DIFESA'}...` : 'PARTITA FINITA'}
+              </span>
             )}
 
             {canEndBlue && (

@@ -122,11 +122,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (overlay === 'exit') {
-        if (e.key === 'y' || e.key === 'Y') {
-          soundEngine.playClick();
-          soundEngine.stopBgm();
-          setOverlay('disconnected');
-        } else if (e.key === 'n' || e.key === 'N' || e.key === 'Escape') {
+        if (e.key === 'Escape') {
           soundEngine.playClick();
           setOverlay('none');
         }
@@ -617,10 +613,10 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               <PixelAlertIcon size={28} color="#f87171" />
             </div>
             <h2 className="pixel-title" style={{ color: '#f87171', fontSize: '0.96rem', margin: '4px 0 0' }}>
-              [Y/N] DISCONNETTERE DAL SISTEMA?
+              DISCONNETTERE DAL SISTEMA?
             </h2>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', margin: 0 }}>
-              Premi Y per chiudere la sessione operativa o N per restare nel menu.
+              Vuoi chiudere la sessione operativa o restare nel menu?
             </p>
             <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 6 }}>
               <button
@@ -633,7 +629,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   setOverlay('disconnected');
                 }}
               >
-                <PixelLockIcon size={14} /> [Y] DISCONNETTI
+                <PixelLockIcon size={14} /> DISCONNETTI
               </button>
               <button
                 type="button"
@@ -643,7 +639,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   setOverlay('none');
                 }}
               >
-                <PixelBookIcon size={14} /> [N] ANNULLA
+                <PixelBookIcon size={14} /> ANNULLA
               </button>
             </div>
           </div>
