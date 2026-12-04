@@ -64,6 +64,20 @@ def clear_tmux() -> None:
     subprocess.run(["tmux", "clear-history", "-t", SESSION], check=False)
 
 
+def capture_tmux() -> str:
+    ensure_session()
+    res = subprocess.run(
+        ["tmux", "capture-pane", "-t", SESSION, "-p", "-S", "-400"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    lines = (res.stdout or "").splitlines()
+    while lines and not lines[-1].strip():
+        lines.pop()
+    return "\n".join(lines[-250:])
+
+
 def resolve_command(card_id: str) -> str:
     cid = (card_id or "").strip().upper()
     if TEAM == "BLUE":
@@ -120,6 +134,17 @@ class Handler(BaseHTTPRequestHandler):
         if data.get("action") == "clear":
             clear_tmux()
             body = json.dumps({"ok": True, "team": TEAM, "action": "clear"}).encode()
+            self.send_response(200)
+            self._cors()
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if data.get("action") == "capture":
+            output = capture_tmux()
+            body = json.dumps({"ok": True, "team": TEAM, "action": "capture", "output": output}).encode()
             self.send_response(200)
             self._cors()
             self.send_header("Content-Type", "application/json")

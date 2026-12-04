@@ -17,6 +17,8 @@ export interface DatiPartita {
   actions: GameAction[];
   /** Nomi dei giocatori (facoltativi, per l'online). */
   giocatori?: { Red?: string; Blue?: string };
+  /** Output reali catturati dalle sessioni tmux del laboratorio (Red Kali & Blue SOC). */
+  terminaliReali?: { red?: string; blue?: string };
 }
 
 interface RigaCronologia {
@@ -448,35 +450,82 @@ export function creaReportPdf(dati: DatiPartita): jsPDF {
   });
   y = ultimaY() + 4;
 
-  /* ---------------- Comandi del terminale ---------------- */
-  titolo('I comandi del terminale');
-  y += testo('Ogni mossa corrisponde a comandi reali su Kali Linux (Red) e sui sistemi del SOC (Blue). Qui sotto i comandi eseguiti nella partita, con un estratto dell\'output. Tutto è simulato: nessun comando è stato eseguito davvero.', M, y, { size: 9, color: COL.muted }) + 2;
-  const MAX_RIGHE = 6;
-  autoTable(doc, {
-    startY: y,
-    theme: 'grid',
-    head: [['R.', 'Terminale', 'Comando', 'Output (estratto)']],
-    body: d.comandi.map((e) => {
-      const out = e.output.map((l) => l.text).filter((t) => t.trim());
-      const estratto = out.slice(0, MAX_RIGHE).join('\n') + (out.length > MAX_RIGHE ? `\n... (+${out.length - MAX_RIGHE} righe)` : '');
-      return [String(e.round), e.side === 'Red' ? 'Red (Kali)' : 'Blue (SOC)', pulisci(`$ ${e.command}`), pulisci(estratto)];
-    }),
-    styles: { fontSize: 6.8, cellPadding: 1.4, textColor: COL.ink, lineColor: COL.line, valign: 'top', overflow: 'linebreak' },
-    headStyles: { fillColor: COL.navy, textColor: [255, 255, 255], fontSize: 8 },
-    columnStyles: {
-      0: { cellWidth: 11, halign: 'center' },
-      1: { cellWidth: 17 },
-      2: { cellWidth: 62, font: 'courier', fontStyle: 'bold' },
-      3: { font: 'courier' },
-    },
-    didParseCell: (h) => {
-      if (h.section !== 'body') return;
-      const e = d.comandi[h.row.index];
-      h.cell.styles.fillColor = e.side === 'Red' ? [255, 248, 247] : [247, 250, 255];
-      if (h.column.index === 1) h.cell.styles.textColor = e.side === 'Red' ? COL.red : COL.blue;
-    },
-    margin: { left: M, right: M },
-  });
+  /* ---------------- Output reali dei terminali (Kali Red & Blue SOC) ---------------- */
+  titolo('Output reale dei terminali (Kali Red Team & Blue Team SOC)');
+  const redReal = dati.terminaliReali?.red?.trim() ?? '';
+  const blueReal = dati.terminaliReali?.blue?.trim() ?? '';
+  if (redReal || blueReal) {
+    y +=
+      testo(
+        'Trascrizione reale catturata dal laboratorio Docker isolato (rete internal:true) al termine della partita, inclusi sia i comandi attivati dalle carte sia quelli digitati manualmente.',
+        M,
+        y,
+        { size: 9, color: COL.muted }
+      ) + 2;
+
+    const righeTerminali: string[][] = [];
+    if (redReal) {
+      const blocchi = pulisci(redReal).split('\n');
+      for (let i = 0; i < blocchi.length; i += 45) {
+        righeTerminali.push([
+          i === 0 ? 'RED TEAM\n(Kali + MSF)' : 'RED (cont.)',
+          blocchi.slice(i, i + 45).join('\n'),
+        ]);
+      }
+    }
+    if (blueReal) {
+      const blocchi = pulisci(blueReal).split('\n');
+      for (let i = 0; i < blocchi.length; i += 45) {
+        righeTerminali.push([
+          i === 0 ? 'BLUE TEAM\n(SOC Live)' : 'BLUE (cont.)',
+          blocchi.slice(i, i + 45).join('\n'),
+        ]);
+      }
+    }
+
+    autoTable(doc, {
+      startY: y,
+      theme: 'grid',
+      head: [['Terminale reale', 'Trascrizione catturata dalla sessione tmux']],
+      body: righeTerminali,
+      styles: { fontSize: 6.5, cellPadding: 1.8, textColor: COL.ink, lineColor: COL.line, valign: 'top', overflow: 'linebreak' },
+      headStyles: { fillColor: COL.navy, textColor: [255, 255, 255], fontSize: 8 },
+      columnStyles: {
+        0: { cellWidth: 26, fontStyle: 'bold' },
+        1: { font: 'courier' },
+      },
+      didParseCell: (h) => {
+        if (h.section !== 'body') return;
+        const label = String(righeTerminali[h.row.index]?.[0] ?? '');
+        const isRedRow = label.startsWith('RED');
+        h.cell.styles.fillColor = isRedRow ? [255, 248, 247] : [247, 250, 255];
+        if (h.column.index === 0) h.cell.styles.textColor = isRedRow ? COL.red : COL.blue;
+      },
+      margin: { left: M, right: M },
+    });
+  } else {
+    y +=
+      testo(
+        'Nessun output catturato dal laboratorio live al momento dell\'esportazione (VM offline o non collegata). Qui sotto l\'elenco delle carte/azioni giocate in partita.',
+        M,
+        y,
+        { size: 9, color: COL.muted }
+      ) + 2;
+    autoTable(doc, {
+      startY: y,
+      theme: 'grid',
+      head: [['R.', 'Squadra', 'Carta / Tecnica giocata']],
+      body: d.comandi.map((e) => [
+        String(e.round),
+        e.side === 'Red' ? 'Red (Kali)' : 'Blue (SOC)',
+        pulisci(e.cardId ? `[${e.cardId}]` : '-'),
+      ]),
+      styles: { fontSize: 7.5, cellPadding: 1.5, textColor: COL.ink, lineColor: COL.line, valign: 'top' },
+      headStyles: { fillColor: COL.navy, textColor: [255, 255, 255], fontSize: 8 },
+      columnStyles: { 0: { cellWidth: 12, halign: 'center' }, 1: { cellWidth: 26 } },
+      margin: { left: M, right: M },
+    });
+  }
   y = ultimaY() + 4;
 
   /* ---------------- Lezioni ---------------- */
@@ -510,14 +559,45 @@ export function creaReportPdf(dati: DatiPartita): jsPDF {
     doc.setFontSize(7.5);
     doc.setTextColor(...COL.muted);
     doc.text(`BREACH - Report della partita - pagina ${i} di ${pagine}`, M, 290);
-    doc.text('Simulazione didattica: nomi, domini e indirizzi sono di fantasia.', W - M, 290, { align: 'right' });
+    doc.text('Laboratorio didattico isolato (rete internal:true) - Clinica Santa Venera.', W - M, 290, { align: 'right' });
   }
 
   return doc;
 }
 
-/** Crea il report e lo fa scaricare al browser. */
-export function generaReportPdf(dati: DatiPartita): void {
+async function catturaTerminale(url: string): Promise<string | undefined> {
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 3000);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'capture', token: 'breach' }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return undefined;
+    const json = (await res.json()) as { ok?: boolean; output?: string };
+    return json.ok && typeof json.output === 'string' ? json.output : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+/** Cattura gli output reali dai terminali Red/Blue della VM, crea il report PDF e lo scarica. */
+export async function generaReportPdf(dati: DatiPartita): Promise<void> {
+  let labBase = 'https://breach-lab.taila808af.ts.net';
+  try {
+    const saved = localStorage.getItem('breach.lab.term');
+    if (saved && saved !== 'http://localhost:7681') labBase = saved.trim().replace(/\/+$/, '');
+  } catch {
+    /* ignore */
+  }
+  const redApi = labBase.includes('localhost:7681') ? labBase.replace(':7681', ':7683') : `${labBase}/api/red`;
+  const blueApi = labBase.includes('localhost:7681') ? labBase.replace(':7681', ':7684') : `${labBase}/api/blue`;
+
+  const [red, blue] = await Promise.all([catturaTerminale(redApi), catturaTerminale(blueApi)]);
   const data = new Date().toISOString().slice(0, 10);
-  creaReportPdf(dati).save(`BREACH_report_${data}.pdf`);
+  creaReportPdf({ ...dati, terminaliReali: { red, blue } }).save(`BREACH_report_${data}.pdf`);
 }
