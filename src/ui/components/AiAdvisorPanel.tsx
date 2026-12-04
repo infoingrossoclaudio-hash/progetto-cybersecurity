@@ -24,6 +24,12 @@ interface AiAdvisorPanelProps {
   recommendedAction: GameAction | null;
   onLlmRecommendation?: (action: GameAction | null) => void;
   onApplyAction?: (action: GameAction) => void;
+  /** Mossa che l'AI Coach sta evidenziando ora nella mano (null = consiglio del motore). */
+  highlightedAction?: GameAction | null;
+}
+
+function sameAction(a: GameAction | null | undefined, b: GameAction | null | undefined): boolean {
+  return Boolean(a && b && JSON.stringify(a) === JSON.stringify(b));
 }
 
 const DEFAULT_LAB_BASE = 'https://breach-lab.taila808af.ts.net';
@@ -132,6 +138,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
   recommendedAction,
   onLlmRecommendation,
   onApplyAction,
+  highlightedAction = null,
 }) => {
   const isRed = viewerSide === 'Red';
   const [onlineModel, setOnlineModel] = useState<string | null>(null);
@@ -253,7 +260,8 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       const reason = err instanceof Error ? err.message : 'errore di rete';
       const fb = buildLocalFallback(vista, legal, viewerSide, recommendedAction);
       setAdvice(fb);
-      onLlmRecommendation?.(recommendedAction);
+      // Fallback: niente override, resta evidenziata la carta consigliata dal motore
+      onLlmRecommendation?.(null);
       setMeta({
         source: 'fallback',
         note: `Fallback locale (${reason}) — riprova tra pochi secondi.`,
@@ -327,8 +335,23 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
           <div style={{ padding: '8px 10px', borderRadius: 5, background: 'rgba(15, 22, 34, 0.85)', borderLeft: `3px solid ${borderAccent}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
               <div style={{ fontSize: '0.68rem', fontWeight: 800, color: accent, letterSpacing: '0.04em' }}>
-                1. STRATEGIA PRINCIPALE (ALLINEATA A CONSIGLIATA)
+                1. STRATEGIA PRINCIPALE
               </div>
+              <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+              {mainMatchedAction && sameAction(mainMatchedAction, highlightedAction) && (
+                <span style={{ fontSize: '0.58rem', fontFamily: 'var(--font-mono)', color: '#3fb950' }}>IN EVIDENZA</span>
+              )}
+              {mainMatchedAction && onLlmRecommendation && !sameAction(mainMatchedAction, highlightedAction) && (
+                <button
+                  type="button"
+                  className="btn-pixel"
+                  style={{ padding: '2px 7px', fontSize: '0.62rem' }}
+                  title="Evidenzia questa carta nella mano"
+                  onClick={() => onLlmRecommendation(mainMatchedAction)}
+                >
+                  EVIDENZIA
+                </button>
+              )}
               {mainMatchedAction && onApplyAction && (
                 <button
                   type="button"
@@ -339,6 +362,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
                   APPLICA
                 </button>
               )}
+              </div>
             </div>
             {advice.strategia_principale?.titolo && (
               <div style={{ fontWeight: 700, fontSize: '0.78rem', marginTop: 2 }}>{advice.strategia_principale.titolo}</div>
@@ -358,6 +382,21 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
               <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#e3b341', letterSpacing: '0.04em' }}>
                 2. STRATEGIA ALTERNATIVA (PIANO B)
               </div>
+              <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+              {altMatchedAction && sameAction(altMatchedAction, highlightedAction) && (
+                <span style={{ fontSize: '0.58rem', fontFamily: 'var(--font-mono)', color: '#3fb950' }}>IN EVIDENZA</span>
+              )}
+              {altMatchedAction && onLlmRecommendation && !sameAction(altMatchedAction, highlightedAction) && (
+                <button
+                  type="button"
+                  className="btn-pixel"
+                  style={{ padding: '2px 7px', fontSize: '0.62rem' }}
+                  title="Evidenzia questa carta nella mano"
+                  onClick={() => onLlmRecommendation(altMatchedAction)}
+                >
+                  EVIDENZIA
+                </button>
+              )}
               {altMatchedAction && onApplyAction && (
                 <button
                   type="button"
@@ -368,6 +407,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
                   APPLICA
                 </button>
               )}
+              </div>
             </div>
             {advice.strategia_alternativa?.titolo && (
               <div style={{ fontWeight: 700, fontSize: '0.78rem', marginTop: 2 }}>{advice.strategia_alternativa.titolo}</div>

@@ -147,6 +147,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   }, [vista.round, vista.fase, activeActor, legal.length]);
 
   const effectiveRec = llmRecAction ?? recommendedAction;
+  // Se l'AI Coach ha scelto una carta, la evidenziamo anche fuori dalla modalità guidata
+  const recFromAi = llmRecAction !== null;
+  const showRec = simplifiedMode || recFromAi;
+  // Contatore per rifare l'animazione della mano quando l'LLM cambia carta consigliata
+  const [llmRecNonce, setLlmRecNonce] = useState(0);
 
   useEffect(() => {
     setHoveredRec(false);
@@ -179,6 +184,25 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       ultimaSchermataRef.current = ultima.id;
     }
   }, [terminalEntries, viewerSide]);
+
+  // Quando l'AI Coach consiglia una carta: cambia l'evidenziazione, apre la sezione giusta della mano
+  // e mostra la carta nell'anteprima del dock.
+  const handleLlmRecommendation = (act: GameAction | null) => {
+    setLlmRecAction(act);
+    if (!act) return;
+    setLlmRecNonce((n) => n + 1);
+    let cid: string | null = null;
+    if (act.type === 'RED_USA_K1') {
+      setRedDockTab('recon');
+      cid = act.cardId;
+    } else if (act.type === 'RED_COMPRA') {
+      setRedDockTab('chain');
+      cid = act.cardId;
+    } else if (act.type === 'BLUE_GIOCA_CARTA' || (act.type === 'BLUE_RISPOSTA' && act.handIndex !== null)) {
+      cid = vista.blue.mano?.[act.handIndex as number] ?? null;
+    }
+    if (cid) setInspectedCard({ side: viewerSide, id: cid });
+  };
 
   const handleInspect = (side: 'Red' | 'Blue', id: string, openRight = false) => {
     setInspectedCard({ side, id });
@@ -606,7 +630,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               {viewerSide === 'Blue' ? (
                 <strong style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.74rem', color: '#c2dcf2', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   MANO ({vista.blue.mano?.length ?? 0})
-                  {simplifiedMode && isMyTurn && effectiveRec?.type === 'BLUE_GIOCA_CARTA' && (
+                  {showRec && isMyTurn && effectiveRec?.type === 'BLUE_GIOCA_CARTA' && (
                     <span className="rec-tab-dot rec-tab-dot-blue" title="C'è una carta consigliata in mano">!</span>
                   )}
                 </strong>
@@ -619,7 +643,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                     onClick={() => setRedDockTab('recon')}
                   >
                     <span>1 · Ricognizione</span>
-                    {simplifiedMode && isMyTurn && effectiveRec?.type === 'RED_USA_K1' && (
+                    {showRec && isMyTurn && effectiveRec?.type === 'RED_USA_K1' && (
                       <span className="rec-tab-dot rec-tab-dot-red" title="La mossa consigliata è in Ricognizione">!</span>
                     )}
                   </button>
@@ -630,7 +654,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                     onClick={() => setRedDockTab('chain')}
                   >
                     <span>2–7 · Kill Chain ({Object.values(alberoRed).reduce((s, a) => s + a.length, 0)})</span>
-                    {simplifiedMode && isMyTurn && effectiveRec?.type === 'RED_COMPRA' && (
+                    {showRec && isMyTurn && effectiveRec?.type === 'RED_COMPRA' && (
                       <span className="rec-tab-dot rec-tab-dot-red" title="La mossa consigliata è nella Kill Chain">!</span>
                     )}
                   </button>
@@ -667,7 +691,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               const blueItems = (vista.blue.mano ?? []).map((cid, idx) => {
                 const b = BLUE_CARDS[cid];
                 const canPlay = isMyTurn && vista.fase === 'TURNO_BLUE' && legal.some((a) => a.type === 'BLUE_GIOCA_CARTA' && a.handIndex === idx);
-                const isRec = Boolean(simplifiedMode && effectiveRec?.type === 'BLUE_GIOCA_CARTA' && effectiveRec.handIndex === idx);
+                const isRec = Boolean(showRec && effectiveRec?.type === 'BLUE_GIOCA_CARTA' && effectiveRec.handIndex === idx);
                 const motivo =
                   b.ruolo === 'risposta'
                     ? 'Solo su attacco'
@@ -699,13 +723,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               });
               const recItems = blueItems.filter((x) => x.isRec);
               const otherItems = blueItems.filter((x) => !x.isRec).sort((a, b) => Number(b.canPlay) - Number(a.canPlay));
-              const shuffleKey = `blue-${vista.round}-${(vista.blue.mano ?? []).join(',')}`;
+              const shuffleKey = `blue-${vista.round}-${(vista.blue.mano ?? []).join(',')}-ai${llmRecNonce}`;
               return (
                 <div key={shuffleKey} className="scratch-cards-row">
                   {recItems.length > 0 && (
                     <>
                       <div className="dock-section">
-                        <span className="dock-bookmark dock-bookmark-blue">CONSIGLIATA</span>
+                        <span className={`dock-bookmark dock-bookmark-blue${recFromAi ? ' dock-bookmark-ai' : ''}`}>{recFromAi ? 'CONSIGLIATA DA AI COACH' : 'CONSIGLIATA'}</span>
                         <div
                           className="dock-section-cards"
                           onMouseEnter={() => setHoveredRec(true)}
@@ -753,7 +777,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 }
                 const k1Items = visibleK1List.map((c) => {
                   const canUse = playableK1Ids.has(c.id);
-                  const isRec = Boolean(simplifiedMode && effectiveRec?.type === 'RED_USA_K1' && effectiveRec.cardId === c.id);
+                  const isRec = Boolean(showRec && effectiveRec?.type === 'RED_USA_K1' && effectiveRec.cardId === c.id);
                   return {
                     isRec,
                     canPlay: canUse,
@@ -774,13 +798,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 });
                 const recItems = k1Items.filter((x) => x.isRec);
                 const otherItems = k1Items.filter((x) => !x.isRec).sort((a, b) => Number(b.canPlay) - Number(a.canPlay));
-                const shuffleKey = `k1-${vista.round}-${vista.red.risorse}-${vista.red.strumentiUsatiQuestoRound.join(',')}-${showLockedRed}`;
+                const shuffleKey = `k1-${vista.round}-${vista.red.risorse}-${vista.red.strumentiUsatiQuestoRound.join(',')}-${showLockedRed}-ai${llmRecNonce}`;
                 return (
                   <div key={shuffleKey} className="scratch-cards-row" data-tour="recon">
                     {recItems.length > 0 && (
                       <>
                         <div className="dock-section">
-                          <span className="dock-bookmark dock-bookmark-red">CONSIGLIATA</span>
+                          <span className={`dock-bookmark dock-bookmark-red${recFromAi ? ' dock-bookmark-ai' : ''}`}>{recFromAi ? 'CONSIGLIATA DA AI COACH' : 'CONSIGLIATA'}</span>
                           <div
                             className="dock-section-cards"
                             onMouseEnter={() => setHoveredRec(true)}
@@ -827,7 +851,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             ) : (() => {
               const chainItems = unlockedChainIds.map((cid) => {
                 const ok = isMyTurn && acquistabili.has(cid);
-                const isRec = Boolean(simplifiedMode && effectiveRec?.type === 'RED_COMPRA' && effectiveRec.cardId === cid);
+                const isRec = Boolean(showRec && effectiveRec?.type === 'RED_COMPRA' && effectiveRec.cardId === cid);
                 return {
                   isRec,
                   canPlay: ok,
@@ -849,13 +873,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               });
               const recItems = chainItems.filter((x) => x.isRec);
               const otherItems = chainItems.filter((x) => !x.isRec).sort((a, b) => Number(b.canPlay) - Number(a.canPlay));
-              const shuffleKey = `chain-${vista.round}-${vista.red.risorse}-${vista.red.catena.length}-${unlockedChainIds.join(',')}-${showLockedRed}`;
+              const shuffleKey = `chain-${vista.round}-${vista.red.risorse}-${vista.red.catena.length}-${unlockedChainIds.join(',')}-${showLockedRed}-ai${llmRecNonce}`;
               return (
                 <div key={shuffleKey} className="scratch-cards-row">
                   {recItems.length > 0 && (
                     <>
                       <div className="dock-section">
-                        <span className="dock-bookmark dock-bookmark-red">CONSIGLIATA</span>
+                        <span className={`dock-bookmark dock-bookmark-red${recFromAi ? ' dock-bookmark-ai' : ''}`}>{recFromAi ? 'CONSIGLIATA DA AI COACH' : 'CONSIGLIATA'}</span>
                         <div
                           className="dock-section-cards"
                           onMouseEnter={() => setHoveredRec(true)}
@@ -987,7 +1011,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 legal={legal}
                 viewerSide={viewerSide}
                 recommendedAction={effectiveRec}
-                onLlmRecommendation={(act) => setLlmRecAction(act)}
+                onLlmRecommendation={handleLlmRecommendation}
+                highlightedAction={llmRecAction}
                 onApplyAction={(act) => {
                   soundEngine.playClick();
                   onDispatch(act);

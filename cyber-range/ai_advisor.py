@@ -46,19 +46,33 @@ def build_prompt(side: str, state: dict, question: str) -> tuple[str, str]:
     m1 = moves[0] if moves else "Termina turno"
     m2 = moves[1] if len(moves) > 1 else m1
 
+    if side == "Red":
+        example = (
+            "Esempio risposta:\n"
+            "PRINCIPALE: K1-02 (theHarvester) - Raccoglie email e domini senza allertare il SOC Blue.\n"
+            "ALTERNATIVA: K1-01 (Google Dorks) - Trova PDF e cartelle esposte pubblicamente per preparare il phishing.\n"
+            "CONTROMOSSA: Blue cercherà di schierare Hardening o filtraggio email sulle aree esposte."
+        )
+    else:
+        example = (
+            "Esempio risposta:\n"
+            "PRINCIPALE: BP-04 (WAF) - Blocca sul nascere SQL injection e scansioni web sul portale.\n"
+            "ALTERNATIVA: BD-01 (SIEM) - Aumenta la visibilità per intercettare la ricognizione Red.\n"
+            "CONTROMOSSA: Red sposterà l'attacco su un'altra area come Persone o Fornitori."
+        )
+
     system = (
-        f"Sei un coach {side} Team per il gioco di cybersecurity BREACH. "
-        "Rispondi in italiano in ESATTAMENTE 3 righe brevi (massimo 15 parole per riga), senza markdown:\n"
-        "PRINCIPALE: <nome mossa 1> - <motivo breve>\n"
-        "ALTERNATIVA: <nome mossa 2 diversa> - <motivo breve>\n"
-        "CONTROMOSSA: <cosa aspettarsi dall'avversario>"
+        f"Sei un esperto di cybersecurity ({side} Team) per il gioco BREACH. "
+        "Scrivi SOLO 3 righe brevi in italiano (PRINCIPALE, ALTERNATIVA, CONTROMOSSA) spiegando il PERCHÉ tattico. "
+        "Non ripetere mai la domanda o i numeri del round.\n"
+        f"{example}"
     )
     user = (
-        f"Round {state.get('round', 1)}/10, Fatturato {state.get('fatturato', 25)}/25. "
-        f"Opzione 1: {m1}. Opzione 2: {m2}."
+        f"Scegli tra: A) {m1} e B) {m2}. "
+        f"Contesto: fase {state.get('fase', '')}, risorse/budget {state.get('risorse' if side == 'Red' else 'budget', 0)}."
     )
     if question.strip():
-        user += f" Domanda: {question.strip()[:120]}"
+        user += f" Richiesta: {question.strip()[:100]}"
     return system, user
 
 
@@ -90,23 +104,40 @@ def parse_three_lines(text: str, moves: list[str], side: str) -> dict:
             return left.strip()[:70], right.strip()
         return fallback_move, s
 
+    def clean_exp(exp: str, fallback: str) -> str:
+        low = exp.lower()
+        if not exp or len(exp) < 12 or "opzione 1" in low or "scegli tra:" in low or "domanda:" in low or "richiesta:" in low:
+            return fallback
+        return exp
+
     p_move, p_exp = split_move(p_line, m1)
     a_move, a_exp = split_move(a_line, m2)
     if a_move.lower() == p_move.lower() and m2.lower() != p_move.lower():
         a_move = m2
 
+    fb_p = (
+        "Avanza nella Cyber Kill Chain massimizzando l'efficacia con il minimo rischio di rilevamento."
+        if side == "Red"
+        else "Riduce subito la superficie d'attacco proteggendo le aree più critiche della clinica."
+    )
+    fb_a = (
+        "Piano B alternativo per esplorare un vettore diverso e costringere Blue a dividere il budget."
+        if side == "Red"
+        else "Alternativa prudente per aumentare la visibilità SOC o conservare budget per risposte rapide."
+    )
+
     return {
         "strategia_principale": {
             "titolo": "Piano A (LLM locale)",
             "mossa": p_move,
-            "spiegazione": p_exp or "Scelta più efficace nello stato corrente.",
+            "spiegazione": clean_exp(p_exp, fb_p),
         },
         "strategia_alternativa": {
             "titolo": "Piano B alternativo",
             "mossa": a_move,
-            "spiegazione": a_exp or "Alternativa con diverso bilancio risorse/rischio.",
+            "spiegazione": clean_exp(a_exp, fb_a),
         },
-        "rischio_avversario": c_line or "L'avversario preparerà contromisure sulle aree più esposte.",
+        "rischio_avversario": clean_exp(c_line, "L'avversario preparerà contromisure sulle aree più esposte."),
         "mitre": extract_mitre(moves, side),
     }
 
