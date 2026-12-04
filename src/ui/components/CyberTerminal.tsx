@@ -1,7 +1,47 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerSide } from '../../engine/types';
 import { TerminalEntry } from '../terminalCommands';
-import { DIcon } from './DesktopIcons';
+import { Corpo, Finestra, finestraDi } from './AppScreens';
+import { DIcon, NOME_FINESTRA } from './DesktopIcons';
+
+type Win = Finestra | 'terminale';
+
+/** Cornice di una finestra del desktop didattico. */
+const WinFrame: React.FC<{
+  w: Win;
+  title: string;
+  toolbar?: React.ReactNode;
+  maximized: boolean;
+  onMin: () => void;
+  onMax: () => void;
+  onClose: (w: Win) => void;
+  children: React.ReactNode;
+  style?: React.CSSProperties;
+}> = ({ w, title, toolbar, maximized, onMin, onMax, onClose, children, style }) => (
+  <div className={`dk-win dk-win-${w}`} style={style}>
+    <div className="dk-win-title">
+      <span className="dk-win-icon">
+        <DIcon name={w} size={12} />
+      </span>
+      <span className="dk-win-name">{title}</span>
+      <span className="dk-win-ctrl">
+        <button type="button" onClick={onMin} title="Riduci a icona" aria-label="Riduci a icona">
+          <DIcon name="min" size={10} />
+        </button>
+        <button type="button" onClick={onMax} title={maximized ? 'Ripristina' : 'Ingrandisci'} aria-label="Ingrandisci">
+          <DIcon name="max" size={10} />
+        </button>
+        {w !== 'terminale' && (
+          <button type="button" className="dk-close" onClick={() => onClose(w)} title="Chiudi" aria-label="Chiudi">
+            <DIcon name="chiudi" size={10} />
+          </button>
+        )}
+      </span>
+    </div>
+    {toolbar}
+    <div className="dk-win-body">{children}</div>
+  </div>
+);
 
 interface CyberTerminalProps {
   entries: TerminalEntry[];
@@ -25,6 +65,44 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   const [liveSide, setLiveSide] = useState<PlayerSide>(viewerSide);
   const [liveStatus, setLiveStatus] = useState<string>('Connesso (pwd: breach)');
   const [maximized, setMaximized] = useState(false);
+
+  // Spiegazioni didattiche nelle app (mail, browser, SIEM...)
+  const [noteOn, setNoteOn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('breach.kali.note') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const toggleNote = () => {
+    setNoteOn((v) => {
+      try {
+        localStorage.setItem('breach.kali.note', v ? 'off' : 'on');
+      } catch {
+        /* ignore */
+      }
+      return !v;
+    });
+  };
+
+  // Porta automaticamente in primo piano mail/browser/SIEM quando una carta li apre
+  const [autoScr, setAutoScr] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('breach.kali.auto') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const toggleAuto = () => {
+    setAutoScr((v) => {
+      try {
+        localStorage.setItem('breach.kali.auto', v ? 'off' : 'on');
+      } catch {
+        /* ignore */
+      }
+      return !v;
+    });
+  };
 
   const labBase = useMemo(() => {
     try {
@@ -134,6 +212,69 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     }
   }, [entries, playMode, viewerSide, redApiUrl, blueApiUrl, triggerClear]);
 
+  /* ================================================================ */
+  /*  App didattiche del desktop (Posta/Phishing, Browser, SIEM...)   */
+  /* ================================================================ */
+  const ownEntries = useMemo(
+    () =>
+      entries.filter(
+        (e) =>
+          e.side === viewerSide &&
+          (e.visibleTo === 'both' || e.visibleTo === viewerSide)
+      ),
+    [entries, viewerSide]
+  );
+
+  const screens = useMemo(() => ownEntries.filter((e) => e.schermo), [ownEntries]);
+
+  const [activeWin, setActiveWin] = useState<Win>('terminale');
+  const [chiusaFino, setChiusaFino] = useState<Partial<Record<Win, number>>>({});
+  const [tabChiuse, setTabChiuse] = useState<Set<number>>(new Set());
+  const [browserTab, setBrowserTab] = useState<number | null>(null);
+  const [storico, setStorico] = useState<Partial<Record<Finestra, number>>>({});
+
+  const perFinestra = useMemo(() => {
+    const m = new Map<Finestra, TerminalEntry[]>();
+    for (const e of screens) {
+      const f = finestraDi(e.schermo!);
+      if (e.id <= (chiusaFino[f] ?? 0)) continue;
+      if (f === 'browser' && tabChiuse.has(e.id)) continue;
+      if (!m.has(f)) m.set(f, []);
+      m.get(f)!.push(e);
+    }
+    return m;
+  }, [screens, chiusaFino, tabChiuse]);
+
+  const finestreAperte = useMemo(() => {
+    const list = [...perFinestra.entries()].sort((a, b) => a[1][0].id - b[1][0].id).map(([f]) => f);
+    return ['terminale' as Win, ...list];
+  }, [perFinestra]);
+
+  const lastScreenIdRef = useRef<number>(screens.length ? screens[screens.length - 1].id : 0);
+  useEffect(() => {
+    if (!screens.length) return;
+    const latest = screens[screens.length - 1];
+    if (latest.id !== lastScreenIdRef.current) {
+      lastScreenIdRef.current = latest.id;
+      const f = finestraDi(latest.schermo!);
+      if (f === 'browser') setBrowserTab(latest.id);
+      setStorico((h) => ({ ...h, [f]: undefined }));
+      if (autoScr || f === 'riscatto') setActiveWin(f);
+    }
+  }, [screens, autoScr]);
+
+  useEffect(() => {
+    if (!finestreAperte.includes(activeWin)) setActiveWin('terminale');
+  }, [finestreAperte, activeWin]);
+
+  const chiudiFinestra = (w: Win) => {
+    if (w === 'terminale') return;
+    const lista = perFinestra.get(w) ?? [];
+    const maxId = lista.reduce((m, e) => Math.max(m, e.id), 0);
+    setChiusaFino((c) => ({ ...c, [w]: maxId }));
+    setActiveWin('terminale');
+  };
+
   // Esc chiude lo schermo intero
   useEffect(() => {
     if (!maximized) return;
@@ -144,33 +285,151 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [maximized]);
 
+  const notaSchermo = (e: TerminalEntry | undefined) =>
+    noteOn && e?.schermo?.nota ? <div className="scr-nota">{e.schermo.nota}</div> : null;
+
   const round = entries.length ? entries[entries.length - 1].round : 1;
+
+  // Finestra didattica attiva sopra al terminale reale (Mail, Browser, SIEM, Rete, Riscatto...)
+  let appOverlay: React.ReactNode = null;
+  if (activeWin === 'browser') {
+    const tabs = (perFinestra.get('browser') ?? []).slice(-6);
+    const attiva = tabs.find((t) => t.id === browserTab) ?? tabs[tabs.length - 1];
+    const url = attiva?.schermo?.url ?? '';
+    const insicuro = url.startsWith('http://');
+    appOverlay = (
+      <WinFrame
+        maximized={maximized}
+        onMin={() => setActiveWin('terminale')}
+        onMax={() => setMaximized((m) => !m)}
+        onClose={chiudiFinestra}
+        w="browser"
+        title={`${attiva?.schermo?.titolo.replace(/^Browser — /, '') ?? 'Nuova scheda'} — Browser`}
+        style={{ position: 'absolute', inset: 0, zIndex: 3 }}
+        toolbar={
+          <>
+            <div className="br-tabs">
+              {tabs.map((t) => (
+                <div key={t.id} className={`br-tab ${t.id === attiva?.id ? 'br-tab-on' : ''}`} onClick={() => setBrowserTab(t.id)}>
+                  <span className="br-fav" />
+                  <span className="br-tab-title">{t.schermo!.titolo.replace(/^Browser — /, '')}</span>
+                  <button
+                    type="button"
+                    className="br-tab-x"
+                    aria-label="Chiudi scheda"
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      setTabChiuse((s2) => new Set(s2).add(t.id));
+                    }}
+                  >
+                    <DIcon name="chiudi" size={8} />
+                  </button>
+                </div>
+              ))}
+              <span className="br-newtab">+</span>
+            </div>
+            <div className="br-nav">
+              <span className="br-btn">‹</span>
+              <span className="br-btn">›</span>
+              <span className="br-btn">↻</span>
+              <div className={`br-url ${insicuro ? 'br-url-warn' : ''}`}>
+                {insicuro ? <span className="br-notsafe">Non sicuro</span> : <span className="scr-lock" aria-hidden="true" />}
+                <span className={url.includes('santavenera-') ? 'scr-red' : ''}>{url}</span>
+              </div>
+            </div>
+            <div className="br-bookmarks">
+              <span>Strumenti</span>
+              <span>Documentazione</span>
+              <span>Note di lavoro</span>
+            </div>
+          </>
+        }
+      >
+        <div className="scr-window scr-window-flat">{attiva?.schermo && <Corpo s={attiva.schermo} note={noteOn} />}</div>
+        {notaSchermo(attiva)}
+      </WinFrame>
+    );
+  } else if (activeWin !== 'terminale') {
+    const lista = perFinestra.get(activeWin) ?? [];
+    const idx = Math.min(storico[activeWin] ?? lista.length - 1, lista.length - 1);
+    const e = lista[Math.max(0, idx)];
+    if (activeWin === 'riscatto' && e?.schermo) {
+      appOverlay = (
+        <div className="dk-takeover" style={{ zIndex: 4 }}>
+          <Corpo s={e.schermo} note={noteOn} />
+          {notaSchermo(e)}
+          <button type="button" className="dk-takeover-x" onClick={() => chiudiFinestra('riscatto')}>
+            Chiudi avviso
+          </button>
+        </div>
+      );
+    } else if (e?.schermo) {
+      appOverlay = (
+        <WinFrame
+          maximized={maximized}
+          onMin={() => setActiveWin('terminale')}
+          onMax={() => setMaximized((m) => !m)}
+          onClose={chiudiFinestra}
+          w={activeWin}
+          title={e.schermo.titolo}
+          style={{ position: 'absolute', inset: 0, zIndex: 3 }}
+          toolbar={
+            lista.length > 1 ? (
+              <div className="dk-menubar">
+                <button type="button" disabled={idx <= 0} onClick={() => setStorico((h) => ({ ...h, [activeWin]: Math.max(0, idx - 1) }))}>
+                  ‹ Precedente
+                </button>
+                <span className="dk-menubar-mid">
+                  {idx + 1} di {lista.length}
+                </span>
+                <button
+                  type="button"
+                  disabled={idx >= lista.length - 1}
+                  onClick={() => setStorico((h) => ({ ...h, [activeWin]: Math.min(lista.length - 1, idx + 1) }))}
+                >
+                  Successiva ›
+                </button>
+              </div>
+            ) : undefined
+          }
+        >
+          <div className="scr-window scr-window-flat">
+            <Corpo s={e.schermo} note={noteOn} />
+          </div>
+          {notaSchermo(e)}
+        </WinFrame>
+      );
+    }
+  }
 
   return (
     <>
       {maximized && <div className="dk-backdrop" onClick={() => setMaximized(false)} />}
       <aside
-        className={`kali-terminal dk ${isRed ? 'kali-red' : 'kali-blue'} ${maximized ? 'kali-terminal-max' : ''}`}
+        className={`kali-terminal dk ${isRed ? 'kali-border-red dk-red' : 'kali-border-blue dk-blue'} ${maximized ? 'dk-max' : ''}`}
         aria-label={isRed ? 'Terminale Kali Red Team Reale' : 'Terminale SOC Blue Team Reale'}
       >
-        {/* Barra superiore desktop */}
-        <div className="dk-topbar">
-          <span className="dk-appbtn" title="BREACH Cyber Range Reale">
+        {/* Barra superiore del desktop */}
+        <div className="dk-panel">
+          <span className="dk-menu" title="BREACH Cyber Range Reale">
             <DIcon name="menu" size={13} />
           </span>
           <span className={`dk-role ${liveSide === 'Red' ? 'dk-role-red' : 'dk-role-blue'}`}>
-            {liveSide === 'Red' ? 'RED KALI LIVE' : 'BLUE SOC LIVE'}
+            {liveSide === 'Red' ? 'RED KALI' : 'BLUE SOC'}
           </span>
           <span className="dk-spacer" />
           <span
             style={{
               fontFamily: 'var(--font-mono)',
-              fontSize: '0.62rem',
+              fontSize: '0.6rem',
               color: '#8b949e',
-              marginRight: 4,
+              marginRight: 3,
               whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              maxWidth: 120,
             }}
-            title="Stato collegamento bridge"
+            title={liveStatus}
           >
             {liveStatus}
           </span>
@@ -184,6 +443,24 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
               {isWide ? '↔ NORM' : '↔ LARGO'}
             </button>
           )}
+          <button
+            type="button"
+            className={`dk-pill ${noteOn ? 'on' : ''}`}
+            onClick={toggleNote}
+            title={noteOn ? 'Nascondi le spiegazioni nelle app' : 'Mostra le spiegazioni nelle app'}
+            aria-pressed={noteOn}
+          >
+            NOTE
+          </button>
+          <button
+            type="button"
+            className={`dk-pill ${autoScr ? 'on' : ''}`}
+            onClick={toggleAuto}
+            title="Porta in primo piano mail/browser/SIEM quando una carta li apre"
+            aria-pressed={autoScr}
+          >
+            AUTO
+          </button>
           <span className="dk-clock" title={`Round ${round}`}>
             R{round}
           </span>
@@ -197,62 +474,78 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
           </button>
         </div>
 
-        {/* Finestra terminale reale (sempre montata: mai ricaricata al cambio scheda) */}
-        <div className="dk-area">
-          <div className="dk-win dk-win-terminale">
-            <div className="dk-menubar">
-              {playMode !== 'online' ? (
-                <>
+        {/* Area di lavoro: il terminale reale resta SEMPRE montato sotto con visibility, le app didattiche si aprono sopra */}
+        <div className="dk-area" style={{ position: 'relative' }}>
+          <WinFrame
+            maximized={maximized}
+            onMin={() => setActiveWin('terminale')}
+            onMax={() => setMaximized((m) => !m)}
+            onClose={chiudiFinestra}
+            w="terminale"
+            title={
+              liveSide === 'Red'
+                ? 'RED LIVE — root@kali (reale · scrivi qui o gioca una carta)'
+                : 'BLUE LIVE — soc@bersaglio (reale · scrivi qui o gioca una carta)'
+            }
+            style={{
+              position: 'absolute',
+              inset: 0,
+              visibility: activeWin === 'terminale' ? 'visible' : 'hidden',
+              pointerEvents: activeWin === 'terminale' ? 'auto' : 'none',
+              zIndex: activeWin === 'terminale' ? 2 : 1,
+            }}
+            toolbar={
+              <div className="dk-menubar">
+                {playMode !== 'online' ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setLiveSide('Red')}
+                      style={{
+                        borderColor: liveSide === 'Red' ? '#f85149' : undefined,
+                        color: liveSide === 'Red' ? '#ff7b72' : undefined,
+                        fontWeight: liveSide === 'Red' ? 700 : 400,
+                      }}
+                    >
+                      RED (Kali)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLiveSide('Blue')}
+                      style={{
+                        borderColor: liveSide === 'Blue' ? '#58a6ff' : undefined,
+                        color: liveSide === 'Blue' ? '#79c0ff' : undefined,
+                        fontWeight: liveSide === 'Blue' ? 700 : 400,
+                      }}
+                    >
+                      BLUE (SOC)
+                    </button>
+                  </>
+                ) : (
+                  <span style={{ color: isRed ? '#ff7b72' : '#79c0ff', fontWeight: 700 }}>
+                    {isRed ? 'RED (Kali)' : 'BLUE (SOC)'}
+                  </span>
+                )}
+                <span className="dk-menubar-right">
                   <button
                     type="button"
-                    onClick={() => setLiveSide('Red')}
-                    style={{
-                      borderColor: liveSide === 'Red' ? '#f85149' : undefined,
-                      color: liveSide === 'Red' ? '#ff7b72' : undefined,
-                      fontWeight: liveSide === 'Red' ? 700 : 400,
-                    }}
+                    onClick={() => triggerClear(playMode === 'online' ? viewerSide : liveSide)}
+                    title="Pulisci lo schermo del terminale reale"
                   >
-                    RED (Kali)
+                    clear
                   </button>
                   <button
                     type="button"
-                    onClick={() => setLiveSide('Blue')}
-                    style={{
-                      borderColor: liveSide === 'Blue' ? '#58a6ff' : undefined,
-                      color: liveSide === 'Blue' ? '#79c0ff' : undefined,
-                      fontWeight: liveSide === 'Blue' ? 700 : 400,
-                    }}
+                    onClick={() => window.open(liveSide === 'Red' ? redIframeUrl : blueIframeUrl, '_blank', 'noopener')}
+                    title="Apri in una nuova scheda a tutto schermo"
                   >
-                    BLUE (SOC)
+                    Nuova scheda
                   </button>
-                </>
-              ) : (
-                <span style={{ color: isRed ? '#ff7b72' : '#79c0ff', fontWeight: 700 }}>
-                  {isRed ? 'RED (Kali)' : 'BLUE (SOC)'}
                 </span>
-              )}
-              <span className="dk-menubar-right">
-                <button
-                  type="button"
-                  onClick={() => triggerClear(playMode === 'online' ? viewerSide : liveSide)}
-                  title="Pulisci lo schermo del terminale reale"
-                >
-                  clear
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.open(liveSide === 'Red' ? redIframeUrl : blueIframeUrl, '_blank', 'noopener')}
-                  title="Apri in una nuova scheda a tutto schermo"
-                >
-                  Nuova scheda
-                </button>
-              </span>
-            </div>
-
-            <div
-              className="dk-win-body"
-              style={{ flex: 1, position: 'relative', minHeight: 0, background: '#0b0e13', overflow: 'hidden' }}
-            >
+              </div>
+            }
+          >
+            <div style={{ flex: 1, position: 'relative', minHeight: 0, background: '#0b0e13', overflow: 'hidden' }}>
               {(playMode !== 'online' || isRed) && (
                 <iframe
                   title="BREACH Red Team Kali Live"
@@ -264,8 +557,8 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                     height: '100%',
                     border: 0,
                     background: '#0b0e13',
-                    visibility: liveSide === 'Red' ? 'visible' : 'hidden',
-                    pointerEvents: liveSide === 'Red' ? 'auto' : 'none',
+                    visibility: activeWin === 'terminale' && liveSide === 'Red' ? 'visible' : 'hidden',
+                    pointerEvents: activeWin === 'terminale' && liveSide === 'Red' ? 'auto' : 'none',
                     zIndex: liveSide === 'Red' ? 2 : 1,
                   }}
                 />
@@ -281,14 +574,38 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                     height: '100%',
                     border: 0,
                     background: '#07101c',
-                    visibility: liveSide === 'Blue' ? 'visible' : 'hidden',
-                    pointerEvents: liveSide === 'Blue' ? 'auto' : 'none',
+                    visibility: activeWin === 'terminale' && liveSide === 'Blue' ? 'visible' : 'hidden',
+                    pointerEvents: activeWin === 'terminale' && liveSide === 'Blue' ? 'auto' : 'none',
                     zIndex: liveSide === 'Blue' ? 2 : 1,
                   }}
                 />
               )}
             </div>
-          </div>
+          </WinFrame>
+
+          {appOverlay}
+        </div>
+
+        {/* Barra delle applicazioni in basso (Terminale reale + Posta, Browser, SIEM, Rete, Riscatto...) */}
+        <div className="dk-taskbar" role="tablist">
+          {finestreAperte.map((w) => {
+            const n = w === 'terminale' ? 0 : perFinestra.get(w as Finestra)?.length ?? 0;
+            return (
+              <button
+                key={w}
+                type="button"
+                role="tab"
+                aria-selected={activeWin === w}
+                className={`dk-task ${activeWin === w ? 'on' : ''}`}
+                onClick={() => setActiveWin(w)}
+                title={NOME_FINESTRA[w]}
+              >
+                <DIcon name={w} size={13} />
+                <span className="dk-task-name">{NOME_FINESTRA[w]}</span>
+                {n > 1 && <span className="dk-task-n">{n}</span>}
+              </button>
+            );
+          })}
         </div>
       </aside>
     </>
