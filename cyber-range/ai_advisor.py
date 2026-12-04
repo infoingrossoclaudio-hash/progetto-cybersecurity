@@ -133,27 +133,50 @@ def _match_option(text: str, options: list[str]) -> int | None:
 
 
 def _explanation(s: str) -> str:
+    s = s.replace("–", " - ").replace("—", " - ")
+    # "A) K3-03 (Nome) - motivo", "A - motivo", "K2-03 SQL Injection - motivo": teniamo solo il motivo
+    m = re.match(r"^\s*\(?\s*(?:opzione\s+)?[A-Da-d1-4]\b[^-]*?\s-\s+(.*)$", s, re.I)
+    if m:
+        return m.group(1).strip().strip('"').strip()
     if " - " in s:
-        # "B - motivo" oppure "K2-03 SQL Injection - motivo": teniamo solo il motivo
         return s.split(" - ", 1)[1].strip().strip('"').strip()
-    s = re.sub(r"^\s*\(?\s*(?:opzione\s+)?[A-Da-d]\b\s*\)?\s*[-:–.)]?\s*", "", s, flags=re.I)
+    s = re.sub(r"^\s*\(?\s*(?:opzione\s+)?[A-Da-d]\b\s*\)?\s*[-:.),;]?\s*", "", s, flags=re.I)
+    # "B) Google Dorks perché ..." / "B, perché ...": togli l'eventuale nome della carta prima di "perché"
+    low = s.lower()
+    for k in ("perché", "perche", "poiché", "così", "per "):
+        i = low.find(k)
+        if 0 < i < 60:
+            return s[i:].strip()
     return s.strip().strip('"').strip()
+
+
+CHIAVI = {
+    "PRINCIPALE": "p",
+    "ALTERNATIVA": "a",
+    "CONTROMOSSA": "c",
+    "RISCHIO": "c",
+    "PERCORSO": "k",
+}
 
 
 def parse_three_lines(text: str, options: list[str], side: str, has_paths: bool = False, has_b: bool = False) -> dict:
     n = len(options)
-    p_line = a_line = c_line = k_line = ""
+    righe = {"p": "", "a": "", "c": "", "k": ""}
+    corrente = None
     for raw_line in text.splitlines():
-        line = raw_line.strip().lstrip("-*• ").replace("**", "")
+        line = re.sub(r"^[\s\-*•#>\d.)]+", "", raw_line).replace("**", "").strip()
+        if not line:
+            continue
         up = line.upper()
-        if up.startswith("PRINCIPALE") and ":" in line:
-            p_line = line.split(":", 1)[1].strip()
-        elif up.startswith("ALTERNATIVA") and ":" in line:
-            a_line = line.split(":", 1)[1].strip()
-        elif (up.startswith("CONTROMOSSA") or up.startswith("RISCHIO")) and ":" in line:
-            c_line = line.split(":", 1)[1].strip()
-        elif up.startswith("PERCORSO") and ":" in line:
-            k_line = line.split(":", 1)[1].strip()
+        chiave = next((v for k, v in CHIAVI.items() if up.startswith(k)), None)
+        if chiave:
+            corrente = chiave
+            resto = re.sub(r"^[A-ZÀ-Ü ]+\s*[:\-–]?\s*", "", line, count=1) if ":" not in line[:20] else line.split(":", 1)[1]
+            righe[chiave] = resto.strip()
+        elif corrente and len(righe[corrente]) < 200:
+            # il modello a volte va a capo prima della spiegazione
+            righe[corrente] = (righe[corrente] + " - " + line) if righe[corrente] else line
+    p_line, a_line, c_line, k_line = righe["p"], righe["a"], righe["c"], righe["k"]
 
     p_idx = _letter_index(p_line, n)
     if p_idx is None:
@@ -259,6 +282,8 @@ def query_ollama(side: str, state: dict, question: str) -> dict:
         "model": MODEL,
         "elapsedSec": elapsed,
         "advice": advice,
+        # testo grezzo del modello: serve per capire come risponde e migliorare il parser
+        "raw": content[:600],
     }
 
 

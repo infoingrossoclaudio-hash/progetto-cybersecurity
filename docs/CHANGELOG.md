@@ -4,6 +4,10 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ## 2026-12-04
 
+### AI Coach: motivazioni lette correttamente
+- Dopo l'aggiornamento della VM le carte consigliate variavano, ma la spiegazione era sempre quella di riserva: il parser non riconosceva il modo in cui il modello va a capo o separa la motivazione.
+- Parser reso tollerante (riga successiva, numerazione, grassetto, trattini lunghi, "perché") e campo `raw` con il testo originale del modello per i controlli.
+
 ### Situazione di partenza sempre diversa
 - Il Red parte conoscendo già una falla vera (da un forum, dal dark web, da un ex dipendente...), il Blue un'altra area dal suo ultimo audit.
 - La mappa a inizio partita non è più sempre "tutto coperto": cambia a ogni partita.

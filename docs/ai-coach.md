@@ -64,7 +64,9 @@ CONTROMOSSA: <cosa farà l'avversario>
 PERCORSO: <1 o 2> - <quale Kill Chain seguire (o presidiare) e perché>
 ```
 
-Il modello indica solo la **lettera**: è il server a rimettere il nome esatto della carta, così il gioco la riconosce sempre e può evidenziarla nella mano. Se il modello scrive il nome della carta invece della lettera, il server lo riconosce lo stesso; se una riga manca, usa una spiegazione di riserva.
+Il modello indica solo la **lettera**: è il server a rimettere il nome esatto della carta, così il gioco la riconosce sempre e può evidenziarla nella mano. Se il modello scrive il nome della carta invece della lettera, il server lo riconosce lo stesso.
+
+Il parser tollera le varianti tipiche di un modello piccolo: motivazione sulla riga successiva, righe numerate o in grassetto, trattini lunghi, "perché" senza trattino. Se una riga manca davvero, usa una spiegazione di riserva. La risposta JSON contiene anche il campo `raw` con il testo originale del modello (primi 600 caratteri), utile per verificare come risponde.
 
 Parametri: temperatura 0.8, seed casuale a ogni richiesta (risposte diverse a parità di stato), contesto 1024 token, al massimo 150 token di risposta.
 
