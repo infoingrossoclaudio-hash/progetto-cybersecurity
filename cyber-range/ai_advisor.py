@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """
-AI Strategist locale (Ollama) per BREACH — Red Team & Blue Team.
-Espone un endpoint HTTP JSON minimale (porta 7685) che interroga Ollama locale
-su 127.0.0.1:11434 e restituisce Strategia Principale, Strategia Alternativa,
-previsione della contromossa avversaria e riferimento MITRE ATT&CK.
+AI Strategist locale ultra-veloce (Ollama qwen2.5:0.5b) per BREACH — Red & Blue.
+Evita il grammar-lock JSON (lento sui modelli piccoli su CPU) e usa 3 righe secche
+parsate in Python -> risposta in ~3-5 secondi anche su 2 vCPU.
 """
 import json
 import os
@@ -31,76 +30,98 @@ def check_ollama() -> tuple[bool, list[str]]:
         return False, []
 
 
+def extract_mitre(moves: list[str], side: str) -> str:
+    found = []
+    for m in moves:
+        for tag in re.findall(r"\[([TM]\d{4}(?:\.\d{3})?[^\]]*)\]", m):
+            if tag not in found:
+                found.append(tag)
+    if found:
+        return " · ".join(found[:2])
+    return "TA0043 / TA0001" if side == "Red" else "M1030 / M1051"
+
+
 def build_prompt(side: str, state: dict, question: str) -> tuple[str, str]:
-    role = (
-        "Analista AI Red Team per il gioco didattico BREACH (Cyber Kill Chain K1-K7, MITRE ATT&CK)."
-        if side == "Red"
-        else "Analista AI Blue Team SOC per il gioco didattico BREACH (Prevenzione BP, Rilevamento BD, Risposta BR, MITRE ATT&CK)."
-    )
+    moves = [re.sub(r"\s*\[[^\]]+\]", "", m) for m in (state.get("mosseLegali") or [])[:4]]
+    m1 = moves[0] if moves else "Termina turno"
+    m2 = moves[1] if len(moves) > 1 else m1
+
     system = (
-        f"{role} Rispondi in italiano breve e operativo usando SOLO le mosse legali fornite. "
-        "REGOLE OBBLIGATORIE: "
-        "1) strategia_alternativa.mossa DEVE proporre una carta/mossa DIVERSA da strategia_principale.mossa. "
-        "2) Nel campo mitre usa ESCLUSIVAMENTE i codici MITRE tra parentesi quadre presenti nelle mosse legali (non inventare mai codici come T1000). "
-        "Rispondi SOLO con questo JSON compatto:\n"
-        '{"strategia_principale":{"titolo":"...","mossa":"...","spiegazione":"..."},'
-        '"strategia_alternativa":{"titolo":"...","mossa":"...","spiegazione":"..."},'
-        '"rischio_avversario":"...","mitre":"es. T1589.002 · T1593.002"}'
+        f"Sei un coach {side} Team per il gioco di cybersecurity BREACH. "
+        "Rispondi in italiano in ESATTAMENTE 3 righe brevi (massimo 15 parole per riga), senza markdown:\n"
+        "PRINCIPALE: <nome mossa 1> - <motivo breve>\n"
+        "ALTERNATIVA: <nome mossa 2 diversa> - <motivo breve>\n"
+        "CONTROMOSSA: <cosa aspettarsi dall'avversario>"
     )
-
-    lines = [
-        f"Team: {side} | Round {state.get('round', 1)}/10 | Fatturato {state.get('fatturato', 25)}/25 | Punti Red {state.get('puntiCartelle', 0)}/{state.get('winPts', 4)}",
-    ]
-    if side == "Red":
-        lines.append(f"Risorse: {state.get('risorse', 0)} | Catena: {', '.join(state.get('catena', [])[:6]) or 'vuota'}")
-    else:
-        lines.append(f"Budget: {state.get('budget', 0)} | Difese: {', '.join(state.get('difeseAttive', [])[:5]) or 'nessuna'}")
-
-    lines.append(f"Aree: {state.get('aree', '')}")
-    lines.append(f"Mosse legali: {'; '.join(state.get('mosseLegali', [])[:5]) or 'Termina turno'}")
-    if state.get("mossaEuristica"):
-        lines.append(f"Consiglio base: {state.get('mossaEuristica')}")
+    user = (
+        f"Round {state.get('round', 1)}/10, Fatturato {state.get('fatturato', 25)}/25. "
+        f"Opzione 1: {m1}. Opzione 2: {m2}."
+    )
     if question.strip():
-        lines.append(f"Domanda: {question.strip()[:160]}")
-
-    return system, "\n".join(lines)
-
-
-def parse_llm_json(content: str) -> dict:
-    txt = content.strip()
-    if txt.startswith("```"):
-        txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.S).strip()
-    start = txt.find("{")
-    end = txt.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        txt = txt[start : end + 1]
-    data = json.loads(txt)
-    if not isinstance(data, dict):
-        raise ValueError("JSON non oggetto")
-    return data
+        user += f" Domanda: {question.strip()[:120]}"
+    return system, user
 
 
-def norm_strat(obj, fallback_title: str) -> dict:
-    if isinstance(obj, dict):
-        return {
-            "titolo": str(obj.get("titolo", fallback_title)),
-            "mossa": str(obj.get("mossa", "")),
-            "spiegazione": str(obj.get("spiegazione", "")),
-        }
-    return {"titolo": fallback_title, "mossa": "", "spiegazione": str(obj or "")}
+def parse_three_lines(text: str, moves: list[str], side: str) -> dict:
+    clean_moves = [re.sub(r"\s*\[[^\]]+\]", "", m) for m in moves]
+    m1 = clean_moves[0] if clean_moves else "Termina turno"
+    m2 = clean_moves[1] if len(clean_moves) > 1 else "Conserva risorse"
+
+    p_line = a_line = c_line = ""
+    for raw_line in text.splitlines():
+        line = raw_line.strip().lstrip("-*• ")
+        up = line.upper()
+        if up.startswith("PRINCIPALE:"):
+            p_line = line.split(":", 1)[1].strip()
+        elif up.startswith("ALTERNATIVA:"):
+            a_line = line.split(":", 1)[1].strip()
+        elif up.startswith("CONTROMOSSA:") or up.startswith("RISCHIO:"):
+            c_line = line.split(":", 1)[1].strip()
+
+    if not p_line and text.strip():
+        parts = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        p_line = parts[0] if parts else f"{m1} - Mossa consigliata ora."
+        a_line = parts[1] if len(parts) > 1 else f"{m2} - Alternativa tattica."
+        c_line = parts[2] if len(parts) > 2 else "Attenzione alla risposta dell'avversario."
+
+    def split_move(s: str, fallback_move: str) -> tuple[str, str]:
+        if " - " in s:
+            left, right = s.split(" - ", 1)
+            return left.strip()[:70], right.strip()
+        return fallback_move, s
+
+    p_move, p_exp = split_move(p_line, m1)
+    a_move, a_exp = split_move(a_line, m2)
+    if a_move.lower() == p_move.lower() and m2.lower() != p_move.lower():
+        a_move = m2
+
+    return {
+        "strategia_principale": {
+            "titolo": "Piano A (LLM locale)",
+            "mossa": p_move,
+            "spiegazione": p_exp or "Scelta più efficace nello stato corrente.",
+        },
+        "strategia_alternativa": {
+            "titolo": "Piano B alternativo",
+            "mossa": a_move,
+            "spiegazione": a_exp or "Alternativa con diverso bilancio risorse/rischio.",
+        },
+        "rischio_avversario": c_line or "L'avversario preparerà contromisure sulle aree più esposte.",
+        "mitre": extract_mitre(moves, side),
+    }
 
 
 def query_ollama(side: str, state: dict, question: str) -> dict:
     system, user_msg = build_prompt(side, state, question)
+    moves = state.get("mosseLegali") or []
     payload = {
         "model": MODEL,
         "stream": False,
-        "format": "json",
         "keep_alive": "60m",
         "options": {
-            "temperature": 0.3,
-            "num_predict": 180,
-            "num_ctx": 512,
+            "temperature": 0.25,
+            "num_predict": 95,
+            "num_ctx": 384,
             "num_thread": 2,
         },
         "messages": [
@@ -115,22 +136,17 @@ def query_ollama(side: str, state: dict, question: str) -> dict:
         method="POST",
     )
     t0 = time.time()
-    with urllib.request.urlopen(req, timeout=90) as resp:
+    with urllib.request.urlopen(req, timeout=60) as resp:
         raw = json.loads(resp.read().decode("utf-8"))
     elapsed = round(time.time() - t0, 1)
 
-    content = raw.get("message", {}).get("content", "{}")
-    parsed = parse_llm_json(content)
+    content = raw.get("message", {}).get("content", "")
+    advice = parse_three_lines(content, moves, side)
     return {
         "ok": True,
         "model": MODEL,
         "elapsedSec": elapsed,
-        "advice": {
-            "strategia_principale": norm_strat(parsed.get("strategia_principale"), "Strategia principale"),
-            "strategia_alternativa": norm_strat(parsed.get("strategia_alternativa"), "Strategia alternativa"),
-            "rischio_avversario": str(parsed.get("rischio_avversario", "")),
-            "mitre": str(parsed.get("mitre", "")),
-        },
+        "advice": advice,
     }
 
 
