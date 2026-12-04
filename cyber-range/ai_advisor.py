@@ -7,6 +7,8 @@ previsione della contromossa avversaria e riferimento MITRE ATT&CK.
 """
 import json
 import os
+import re
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -31,50 +33,58 @@ def check_ollama() -> tuple[bool, list[str]]:
 
 def build_prompt(side: str, state: dict, question: str) -> tuple[str, str]:
     role = (
-        "Sei un analista senior di AI Red Team per il gioco didattico di cybersecurity BREACH (Clinica Santa Venera). "
-        "Conosci la Cyber Kill Chain (fasi K1-K7) e il framework MITRE ATT&CK."
+        "Analista AI Red Team per il gioco didattico BREACH (Cyber Kill Chain K1-K7, MITRE ATT&CK)."
         if side == "Red"
-        else "Sei un analista senior di AI Blue Team / SOC per il gioco didattico di cybersecurity BREACH (Clinica Santa Venera). "
-        "Conosci difesa in profondità (Prevenzione BP, Rilevamento BD, Risposta BR) e le mitigazioni MITRE ATT&CK."
+        else "Analista AI Blue Team SOC per il gioco didattico BREACH (Prevenzione BP, Rilevamento BD, Risposta BR, MITRE ATT&CK)."
     )
     system = (
-        f"{role} Rispondi SEMPRE in italiano chiaro, conciso e operativo. "
-        "Usa SOLO le mosse e le informazioni presenti nello stato di partita fornito (non inventare carte inesistenti). "
-        "Restituisci ESCLUSIVAMENTE un oggetto JSON valido con questa struttura esatta:\n"
-        "{\n"
-        '  "strategia_principale": {"titolo": "...", "mossa": "...", "spiegazione": "..."},\n'
-        '  "strategia_alternativa": {"titolo": "...", "mossa": "...", "spiegazione": "..."},\n'
-        '  "rischio_avversario": "...",\n'
-        '  "mitre": "es. T1595 / M1030"\n'
-        "}\n"
-        "Ogni spiegazione deve essere di 1-2 frasi dirette (max 35 parole)."
+        f"{role} Rispondi in italiano breve e operativo usando SOLO le mosse legali fornite. "
+        "Rispondi SOLO con questo JSON compatto:\n"
+        '{"strategia_principale":{"titolo":"...","mossa":"...","spiegazione":"..."},'
+        '"strategia_alternativa":{"titolo":"...","mossa":"...","spiegazione":"..."},'
+        '"rischio_avversario":"...","mitre":"T.... o M...."}'
     )
 
-    user_lines = [
-        f"SQUADRA: {side} Team",
-        f"ROUND: {state.get('round', 1)}/10 · FASE: {state.get('fase', '')} · THREAT AGENT: {state.get('threatAgent', '')}",
-        f"FATTURATO CLINICA: {state.get('fatturato', 25)}/25 · PUNTI ATTACCO RED: {state.get('puntiCartelle', 0)}/{state.get('winPts', 4)} · PAZIENTI ATTIVI: {state.get('pazientiAttivi', 8)}/8",
+    lines = [
+        f"Team: {side} | Round {state.get('round', 1)}/10 | Fatturato {state.get('fatturato', 25)}/25 | Punti Red {state.get('puntiCartelle', 0)}/{state.get('winPts', 4)}",
     ]
     if side == "Red":
-        user_lines.append(f"RISORSE RED: {state.get('risorse', 0)} · ATTACCHI FATTI QUESTO ROUND: {state.get('attacchiFatti', 0)}/2")
-        user_lines.append(f"CATENA ATTACCO ATTIVA: {', '.join(state.get('catena', [])) or 'nessuna'}")
+        lines.append(f"Risorse: {state.get('risorse', 0)} | Catena: {', '.join(state.get('catena', [])[:6]) or 'vuota'}")
     else:
-        user_lines.append(f"BUDGET BLUE: {state.get('budget', 0)} · DIFESE ATTIVE: {', '.join(state.get('difeseAttive', [])) or 'nessuna'}")
-        user_lines.append(f"CARTE IN MANO: {', '.join(state.get('mano', [])) or 'nessuna'}")
+        lines.append(f"Budget: {state.get('budget', 0)} | Difese: {', '.join(state.get('difeseAttive', [])[:5]) or 'nessuna'}")
 
-    user_lines.append(f"STATO AREE: {state.get('aree', '')}")
-    user_lines.append(f"MOSSE LEGALI DISPONIBILI ADESSO: {'; '.join(state.get('mosseLegali', [])[:14]) or 'Termina turno'}")
+    lines.append(f"Aree: {state.get('aree', '')}")
+    lines.append(f"Mosse legali: {'; '.join(state.get('mosseLegali', [])[:8]) or 'Termina turno'}")
     if state.get("mossaEuristica"):
-        user_lines.append(f"SUGGERIMENTO BASE MOTORE: {state.get('mossaEuristica')}")
+        lines.append(f"Mossa suggerita base: {state.get('mossaEuristica')}")
     if question.strip():
-        user_lines.append(f"DOMANDA SPECIFICA DEL GIOCATORE: {question.strip()[:240]}")
+        lines.append(f"Domanda giocatore: {question.strip()[:200]}")
 
-    user_lines.append(
-        "Proponi: 1) Strategia principale (la mossa più efficace ora tra quelle legali), "
-        "2) Strategia alternativa (piano B con profilo rischio/risorse diverso), "
-        "3) Rischio/contromossa attesa dall'avversario e codice MITRE ATT&CK."
-    )
-    return system, "\n".join(user_lines)
+    return system, "\n".join(lines)
+
+
+def parse_llm_json(content: str) -> dict:
+    txt = content.strip()
+    if txt.startswith("```"):
+        txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.S).strip()
+    start = txt.find("{")
+    end = txt.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        txt = txt[start : end + 1]
+    data = json.loads(txt)
+    if not isinstance(data, dict):
+        raise ValueError("JSON non oggetto")
+    return data
+
+
+def norm_strat(obj, fallback_title: str) -> dict:
+    if isinstance(obj, dict):
+        return {
+            "titolo": str(obj.get("titolo", fallback_title)),
+            "mossa": str(obj.get("mossa", "")),
+            "spiegazione": str(obj.get("spiegazione", "")),
+        }
+    return {"titolo": fallback_title, "mossa": "", "spiegazione": str(obj or "")}
 
 
 def query_ollama(side: str, state: dict, question: str) -> dict:
@@ -83,10 +93,11 @@ def query_ollama(side: str, state: dict, question: str) -> dict:
         "model": MODEL,
         "stream": False,
         "format": "json",
+        "keep_alive": "60m",
         "options": {
-            "temperature": 0.35,
-            "num_predict": 320,
-            "num_ctx": 2048,
+            "temperature": 0.3,
+            "num_predict": 240,
+            "num_ctx": 1024,
         },
         "messages": [
             {"role": "system", "content": system},
@@ -100,19 +111,19 @@ def query_ollama(side: str, state: dict, question: str) -> dict:
         method="POST",
     )
     t0 = time.time()
-    with urllib.request.urlopen(req, timeout=45) as resp:
+    with urllib.request.urlopen(req, timeout=90) as resp:
         raw = json.loads(resp.read().decode("utf-8"))
     elapsed = round(time.time() - t0, 1)
 
     content = raw.get("message", {}).get("content", "{}")
-    parsed = json.loads(content)
+    parsed = parse_llm_json(content)
     return {
         "ok": True,
         "model": MODEL,
         "elapsedSec": elapsed,
         "advice": {
-            "strategia_principale": parsed.get("strategia_principale", {}),
-            "strategia_alternativa": parsed.get("strategia_alternativa", {}),
+            "strategia_principale": norm_strat(parsed.get("strategia_principale"), "Strategia principale"),
+            "strategia_alternativa": norm_strat(parsed.get("strategia_alternativa"), "Strategia alternativa"),
             "rischio_avversario": str(parsed.get("rischio_avversario", "")),
             "mitre": str(parsed.get("mitre", "")),
         },
@@ -164,8 +175,10 @@ class Handler(BaseHTTPRequestHandler):
             result = query_ollama(side, state, question)
             self._send_json(200, result)
         except urllib.error.URLError as exc:
+            print(f"[AI] URLError: {exc}", file=sys.stderr, flush=True)
             self._send_json(503, {"ok": False, "error": f"Ollama non raggiungibile: {exc}"})
         except Exception as exc:
+            print(f"[AI] Error: {exc}", file=sys.stderr, flush=True)
             self._send_json(500, {"ok": False, "error": str(exc)})
 
     def log_message(self, fmt: str, *args) -> None:

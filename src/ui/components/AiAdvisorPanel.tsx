@@ -160,7 +160,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({ vista, legal, vi
 
     try {
       const ctrl = new AbortController();
-      const timer = window.setTimeout(() => ctrl.abort(), 45000);
+      const timer = window.setTimeout(() => ctrl.abort(), 90000);
       const res = await fetch(aiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -173,17 +173,25 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({ vista, legal, vi
         signal: ctrl.signal,
       });
       window.clearTimeout(timer);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = (await res.json()) as { ok?: boolean; model?: string; elapsedSec?: number; advice?: AiAdvice };
-      if (!json.ok || !json.advice) throw new Error('Risposta LLM incompleta');
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        model?: string;
+        elapsedSec?: number;
+        advice?: AiAdvice;
+        error?: string;
+      };
+      if (!res.ok || !json.ok || !json.advice) {
+        throw new Error(json.error || `HTTP ${res.status}`);
+      }
       setOnlineModel(json.model ?? 'qwen2.5:1.5b');
       setAdvice(json.advice);
       setMeta({ source: 'llm', model: json.model ?? 'qwen2.5:1.5b', elapsedSec: json.elapsedSec });
-    } catch {
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'errore di rete';
       setAdvice(buildLocalFallback(vista, legal, viewerSide, recommendedAction));
       setMeta({
         source: 'fallback',
-        note: 'LLM locale non raggiungibile sulla VM — mostrato consiglio tattico integrato.',
+        note: `Fallback locale (${reason}) — riprova tra pochi secondi.`,
       });
     } finally {
       setLoading(false);
