@@ -36,7 +36,7 @@ Il livello è il tipo di attaccante (Threat Agent): Script kiddie (facile), Crim
 
 - **Guida della Kill Chain**: in che fase sei e quali sono le prossime.
 - **Mossa consigliata** con spiegazione del perché (modalità con consigli).
-- **AI Coach**: due Kill Chain complete calcolate sul momento e i consigli di un modello linguistico locale. Vedi [ai-coach.md](ai-coach.md).
+- **AI Coach (Qwen 2.5 3B + HexStrike AI)**: due Kill Chain complete calcolate sul momento, consigli strategici del modello linguistico locale (`qwen2.5:3b`) e integrazione con **HexStrike AI** (come attaccante reale su `bersaglio` quando giochi **Blue vs AI**, e come consigliere offensivo con telemetria e sonde reali al fianco di Qwen quando giochi **Red**). Vedi [ai-coach.md](ai-coach.md) e [laboratorio.md](laboratorio.md).
 - **Profilo della clinica**: punti forti e deboli diversi a ogni partita. Vedi [profilo-clinica.md](profilo-clinica.md).
 - **Matrice MITRE ATT&CK** aggiornata durante la partita.
 - **Report PDF** a fine partita con tutta la Kill Chain, le difese e i comandi dei terminali.

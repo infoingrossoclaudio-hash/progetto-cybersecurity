@@ -165,7 +165,7 @@ Risposta `200`:
 
 ```json
 {
-  "ok": true, "model": "qwen2.5:0.5b", "elapsedSec": 4.0,
+  "ok": true, "model": "qwen2.5:3b", "elapsedSec": 6.8,
   "advice": {
     "strategia_principale": { "titolo": "...", "mossa": "K3-03 (Referto infetto sul portale, fase K3)", "spiegazione": "..." },
     "strategia_alternativa": { "titolo": "...", "mossa": "...", "spiegazione": "..." },
@@ -173,6 +173,7 @@ Risposta `200`:
     "mitre": "T1189 Drive-by Compromise · ...",
     "percorso": { "scelta": "A", "spiegazione": "..." }
   },
+  "hexstrike": { "ok": true, "target": "http://bersaglio", "ip": "172.19.0.2", "riskLevel": "high", "attackSurfaceScore": 7.5, "steps": ["..."] },
   "raw": "testo originale del modello (max 600 caratteri)"
 }
 ```
@@ -230,6 +231,6 @@ Timeout: 60 s lato server verso Ollama, 90 s lato client, 3 s per il controllo d
 
 ### Limiti noti
 
-- Il token (`breach` di default) è incluso nel client pubblico: protegge solo da chiamate accidentali, non è un controllo d'accesso. L'endpoint espone esclusivamente il consiglio testuale.
-- Il modello da 0,5B produce motivazioni brevi e talvolta generiche; la correttezza delle opzioni è garantita dal pianificatore e dalla legalità, non dall'LLM.
+- Il token (`breach` di default) è incluso nel client pubblico: protegge solo da chiamate accidentali, non è un controllo d'accesso. Per questo `hexstrike_probe` accetta solo `cardId` da una mappa fissa lato server contro il solo `bersaglio` nella rete `internal: true` (nessun comando o target libero).
+- Il modello `qwen2.5:3b` su 4 OCPU ARM64 risponde in ~6–7 s a caldo con spiegazioni più coerenti rispetto allo `0.5b`; la correttezza legale delle opzioni resta comunque garantita dal pianificatore e dal motore.
 - Il pianificatore stima la probabilità delle falle assumendo estrazione uniforme e ignora le difese coperte (Red): è un'euristica, non un ottimo garantito.

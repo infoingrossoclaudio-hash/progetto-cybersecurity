@@ -10,8 +10,8 @@
 | Rete | PeerJS 1.5 (WebRTC DataChannel) | Broker PeerJS pubblico solo per il signaling |
 | Report | jsPDF 4 + jspdf-autotable 5 | Generazione PDF lato client |
 | CI/CD | GitHub Actions → GitHub Pages | Build e deploy a ogni push su `main` (`.github/workflows/pages.yml`) |
-| Lab | Docker Compose, Kali Rolling, DVWA, ttyd, tmux, socat | Vedi [laboratorio.md](laboratorio.md) |
-| LLM | Ollama, Qwen2.5 0.5B (Q4), Python 3 stdlib | Servizio `breach-ai`, vedi [ai-coach.md](ai-coach.md) |
+| Lab | Docker Compose, Kali Rolling, DVWA, HexStrike AI, ttyd, tmux, socat | Vedi [laboratorio.md](laboratorio.md) |
+| LLM & AI Red | Ollama (`qwen2.5:3b` Q4 su ARM64), HexStrike AI v6 (bridge sicuro), Python 3 stdlib | Servizio `breach-ai`, vedi [ai-coach.md](ai-coach.md) |
 | Esposizione lab | Tailscale Funnel (HTTPS) / Cloudflare quick tunnel | Nessuna porta aperta sulla VM |
 
 ## Moduli
@@ -60,7 +60,8 @@ graph LR
   App --> net[net/online]
   ui -->|HTTP| bridge[cyber-range/bridge.py]
   ui -->|HTTP| advisor[cyber-range/ai_advisor.py]
-  advisor -->|HTTP| ollama[Ollama]
+  advisor -->|HTTP| ollama[Ollama qwen2.5:3b]
+  advisor -->|HTTP mappa fissa| hexstrike[HexStrike AI :8888]
 ```
 
 Vincolo architetturale: `engine/` non importa nulla da `ui/`, `net/` o `ai/`. Tutta la logica di gioco è quindi testabile in Node senza DOM.
