@@ -3,6 +3,7 @@ import { PlayerSide } from '../../engine/types';
 import { TerminalEntry } from '../terminalCommands';
 import { Corpo, Finestra, finestraDi } from './AppScreens';
 import { DIcon, NOME_FINESTRA } from './DesktopIcons';
+import { FakeClinicBrowser } from './FakeClinicBrowser';
 
 type Win = Finestra | 'terminale';
 
@@ -53,6 +54,17 @@ interface CyberTerminalProps {
 }
 
 const DEFAULT_LAB_BASE = 'https://breach-lab.taila808af.ts.net';
+
+const bmBtnStyle: React.CSSProperties = {
+  background: 'none',
+  border: 0,
+  padding: '1px 5px',
+  color: 'inherit',
+  fontSize: 'inherit',
+  fontFamily: 'inherit',
+  cursor: 'pointer',
+  borderRadius: 3,
+};
 
 export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   entries,
@@ -230,8 +242,48 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   const [activeWin, setActiveWin] = useState<Win>('terminale');
   const [chiusaFino, setChiusaFino] = useState<Partial<Record<Win, number>>>({});
   const [tabChiuse, setTabChiuse] = useState<Set<number>>(new Set());
+  // null = scheda interattiva "Clinica Santa Venera"; number = id schermata aperta da una carta
   const [browserTab, setBrowserTab] = useState<number | null>(null);
+  const [browserHistory, setBrowserHistory] = useState<string[]>(['https://www.santavenera.lab/']);
+  const [browserHistIdx, setBrowserHistIdx] = useState<number>(0);
+  const [urlDraft, setUrlDraft] = useState<string>('https://www.santavenera.lab/');
   const [storico, setStorico] = useState<Partial<Record<Finestra, number>>>({});
+
+  const navigateFakeBrowser = useCallback((nextUrl: string) => {
+    const clean = nextUrl.trim() || 'https://www.santavenera.lab/';
+    const full = /^https?:\/\//i.test(clean) ? clean : `https://${clean}`;
+    setBrowserTab(null);
+    setBrowserHistory((hist) => {
+      const sliced = hist.slice(0, browserHistIdx + 1);
+      if (sliced[sliced.length - 1] === full) return sliced;
+      const next = [...sliced, full];
+      setBrowserHistIdx(next.length - 1);
+      return next;
+    });
+    setUrlDraft(full);
+  }, [browserHistIdx]);
+
+  const browserBack = () => {
+    if (browserTab !== null) {
+      setBrowserTab(null);
+      setUrlDraft(browserHistory[browserHistIdx] ?? 'https://www.santavenera.lab/');
+      return;
+    }
+    if (browserHistIdx > 0) {
+      const ni = browserHistIdx - 1;
+      setBrowserHistIdx(ni);
+      setUrlDraft(browserHistory[ni]);
+    }
+  };
+
+  const browserForward = () => {
+    if (browserTab !== null) return;
+    if (browserHistIdx < browserHistory.length - 1) {
+      const ni = browserHistIdx + 1;
+      setBrowserHistIdx(ni);
+      setUrlDraft(browserHistory[ni]);
+    }
+  };
 
   const perFinestra = useMemo(() => {
     const m = new Map<Finestra, TerminalEntry[]>();
@@ -245,9 +297,13 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     return m;
   }, [screens, chiusaFino, tabChiuse]);
 
+  // Terminale reale e Browser interattivo sono sempre disponibili nella barra in basso
   const finestreAperte = useMemo(() => {
-    const list = [...perFinestra.entries()].sort((a, b) => a[1][0].id - b[1][0].id).map(([f]) => f);
-    return ['terminale' as Win, ...list];
+    const list = [...perFinestra.entries()]
+      .filter(([f]) => f !== 'browser')
+      .sort((a, b) => a[1][0].id - b[1][0].id)
+      .map(([f]) => f);
+    return ['terminale' as Win, 'browser' as Win, ...list];
   }, [perFinestra]);
 
   const lastScreenIdRef = useRef<number>(screens.length ? screens[screens.length - 1].id : 0);
@@ -290,27 +346,42 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
 
   const round = entries.length ? entries[entries.length - 1].round : 1;
 
-  // Finestra didattica attiva sopra al terminale reale (Mail, Browser, SIEM, Rete, Riscatto...)
+  // Finestra didattica attiva sopra al terminale reale (Browser interattivo, Mail, SIEM, Rete, Riscatto...)
   let appOverlay: React.ReactNode = null;
   if (activeWin === 'browser') {
-    const tabs = (perFinestra.get('browser') ?? []).slice(-6);
-    const attiva = tabs.find((t) => t.id === browserTab) ?? tabs[tabs.length - 1];
-    const url = attiva?.schermo?.url ?? '';
-    const insicuro = url.startsWith('http://');
+    const tabs = (perFinestra.get('browser') ?? []).slice(-5);
+    const attiva = browserTab !== null ? tabs.find((t) => t.id === browserTab) ?? null : null;
+    const currentFakeUrl = browserHistory[browserHistIdx] ?? 'https://www.santavenera.lab/';
+    const shownUrl = attiva ? (attiva.schermo?.url ?? '') : urlDraft;
+    const insicuro = shownUrl.startsWith('http://');
     appOverlay = (
       <WinFrame
         maximized={maximized}
         onMin={() => setActiveWin('terminale')}
         onMax={() => setMaximized((m) => !m)}
-        onClose={chiudiFinestra}
+        onClose={() => setActiveWin('terminale')}
         w="browser"
-        title={`${attiva?.schermo?.titolo.replace(/^Browser — /, '') ?? 'Nuova scheda'} — Browser`}
+        title={attiva ? `${attiva.schermo!.titolo.replace(/^Browser — /, '')} — Browser` : 'Clinica Santa Venera — Browser'}
         style={{ position: 'absolute', inset: 0, zIndex: 3 }}
         toolbar={
           <>
             <div className="br-tabs">
+              <div
+                className={`br-tab ${attiva === null ? 'br-tab-on' : ''}`}
+                onClick={() => {
+                  setBrowserTab(null);
+                  setUrlDraft(currentFakeUrl);
+                }}
+              >
+                <span className="br-fav" />
+                <span className="br-tab-title">Clinica Santa Venera</span>
+              </div>
               {tabs.map((t) => (
-                <div key={t.id} className={`br-tab ${t.id === attiva?.id ? 'br-tab-on' : ''}`} onClick={() => setBrowserTab(t.id)}>
+                <div
+                  key={t.id}
+                  className={`br-tab ${t.id === attiva?.id ? 'br-tab-on' : ''}`}
+                  onClick={() => setBrowserTab(t.id)}
+                >
                   <span className="br-fav" />
                   <span className="br-tab-title">{t.schermo!.titolo.replace(/^Browser — /, '')}</span>
                   <button
@@ -320,33 +391,112 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                     onClick={(ev) => {
                       ev.stopPropagation();
                       setTabChiuse((s2) => new Set(s2).add(t.id));
+                      if (browserTab === t.id) setBrowserTab(null);
                     }}
                   >
                     <DIcon name="chiudi" size={8} />
                   </button>
                 </div>
               ))}
-              <span className="br-newtab">+</span>
+              <button
+                type="button"
+                className="br-newtab"
+                title="Torna alla home della Clinica"
+                onClick={() => navigateFakeBrowser('https://www.santavenera.lab/')}
+                style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer' }}
+              >
+                +
+              </button>
             </div>
             <div className="br-nav">
-              <span className="br-btn">‹</span>
-              <span className="br-btn">›</span>
-              <span className="br-btn">↻</span>
-              <div className={`br-url ${insicuro ? 'br-url-warn' : ''}`}>
+              <button
+                type="button"
+                className="br-btn"
+                onClick={browserBack}
+                disabled={attiva === null && browserHistIdx <= 0}
+                title="Indietro"
+                style={{ background: 'none', border: 0, cursor: 'pointer', color: 'inherit' }}
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                className="br-btn"
+                onClick={browserForward}
+                disabled={attiva !== null || browserHistIdx >= browserHistory.length - 1}
+                title="Avanti"
+                style={{ background: 'none', border: 0, cursor: 'pointer', color: 'inherit' }}
+              >
+                ›
+              </button>
+              <button
+                type="button"
+                className="br-btn"
+                onClick={() => navigateFakeBrowser(currentFakeUrl)}
+                title="Ricarica"
+                style={{ background: 'none', border: 0, cursor: 'pointer', color: 'inherit' }}
+              >
+                ↻
+              </button>
+              <form
+                className={`br-url ${insicuro ? 'br-url-warn' : ''}`}
+                onSubmit={(ev) => {
+                  ev.preventDefault();
+                  navigateFakeBrowser(urlDraft);
+                }}
+                style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 4 }}
+              >
                 {insicuro ? <span className="br-notsafe">Non sicuro</span> : <span className="scr-lock" aria-hidden="true" />}
-                <span className={url.includes('santavenera-') ? 'scr-red' : ''}>{url}</span>
-              </div>
+                <input
+                  value={shownUrl}
+                  onChange={(ev) => {
+                    if (attiva) setBrowserTab(null);
+                    setUrlDraft(ev.target.value);
+                  }}
+                  aria-label="Barra indirizzi browser"
+                  style={{
+                    flex: 1,
+                    background: 'transparent',
+                    border: 0,
+                    outline: 'none',
+                    color: shownUrl.includes('santavenera-') ? '#cf222e' : 'inherit',
+                    fontFamily: 'inherit',
+                    fontSize: 'inherit',
+                    minWidth: 0,
+                  }}
+                />
+              </form>
             </div>
             <div className="br-bookmarks">
-              <span>Strumenti</span>
-              <span>Documentazione</span>
-              <span>Note di lavoro</span>
+              <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/')} style={bmBtnStyle}>
+                Clinica
+              </button>
+              <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/referti')} style={bmBtnStyle}>
+                Referti (SQLi)
+              </button>
+              <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/admin')} style={bmBtnStyle}>
+                Area Staff
+              </button>
+              <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/robots.txt')} style={bmBtnStyle}>
+                robots.txt
+              </button>
+              <button type="button" onClick={() => navigateFakeBrowser('https://attack.mitre.org/')} style={bmBtnStyle}>
+                MITRE ATT&amp;CK
+              </button>
             </div>
           </>
         }
       >
-        <div className="scr-window scr-window-flat">{attiva?.schermo && <Corpo s={attiva.schermo} note={noteOn} />}</div>
-        {notaSchermo(attiva)}
+        {attiva?.schermo ? (
+          <>
+            <div className="scr-window scr-window-flat">
+              <Corpo s={attiva.schermo} note={noteOn} />
+            </div>
+            {notaSchermo(attiva)}
+          </>
+        ) : (
+          <FakeClinicBrowser url={currentFakeUrl} onNavigate={navigateFakeBrowser} noteOn={noteOn} />
+        )}
       </WinFrame>
     );
   } else if (activeWin !== 'terminale') {
