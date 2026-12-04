@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 Bridge HTTP minimale per il laboratorio didattico BREACH.
-Riceve l'ID della carta giocata in BREACH e invia nella sessione tmux locale
-un comando didattico sicuro predefinito (whitelist lato server, nessuna shell arbitraria).
+Riceve l'ID della carta giocata in BREACH (o 'clear' a inizio partita) e invia
+nella sessione tmux locale comandi didattici reali nella rete isolata internal:true.
 """
 import json
 import os
@@ -14,25 +14,54 @@ SESSION = "blue" if TEAM == "BLUE" else "lab"
 PORT = int(os.environ.get("BRIDGE_PORT", "7684" if TEAM == "BLUE" else "7683"))
 TOKEN = os.environ.get("TTYD_PASS", "breach")
 
+# Comandi reali Red Team allineati alle fasi Cyber Kill Chain / MITRE ATT&CK
+# (discovery rete nmap -sn, enumerazione servizi/OS nmap -A, scansione web, Metasploit)
 RED_MAP = {
-    "K1-08": "dig bersaglio +short && ping -c 2 bersaglio",
-    "K1-09": "nmap -sV -p 80,443,22,3306 bersaglio",
-    "K1-10": "whatweb http://bersaglio && curl -sI http://bersaglio/login.php | head -n 10",
-    "K1-12": "nikto -h http://bersaglio -Tuning 1 -maxtime 10s",
+    "K1-01": "nmap -sn $(ip -o -4 addr show eth0 | awk '{print $4}')",
+    "K1-02": "nmap -sn $(ip -o -4 addr show eth0 | awk '{print $4}')",
+    "K1-03": "nmap -sn $(ip -o -4 addr show eth0 | awk '{print $4}')",
+    "K1-04": "nmap -sn $(ip -o -4 addr show eth0 | awk '{print $4}')",
+    "K1-08": "dig bersaglio +short && nmap -sn $(ip -o -4 addr show eth0 | awk '{print $4}')",
+    "K1-09": "nmap -A -p 80,443,22,445 bersaglio",
+    "K1-10": "dirb http://bersaglio /usr/share/wordlists/dirb/small.txt -r -w | head -n 35",
+    "K1-12": "nikto -h http://bersaglio -Tuning 1 -maxtime 12s",
 }
 
 RED_PHASE_DEFAULT = {
-    "K1": "nmap -F bersaglio",
-    "K2": "ls -la /usr/share/metasploit-framework/modules/auxiliary/scanner/http/ | head -n 12",
-    "K3": "curl -sI http://bersaglio/login.php | head -n 10",
-    "K4": "nmap -sV -p 80 bersaglio",
-    "K5": "curl -s -o /dev/null -w 'HTTP %{http_code} da bersaglio (%{time_total}s)\\n' http://bersaglio/",
-    "K6": "ping -c 2 bersaglio",
-    "K7": "curl -s http://bersaglio/login.php | grep -i title",
+    "K1": "nmap -sn $(ip -o -4 addr show eth0 | awk '{print $4}') && whatweb http://bersaglio",
+    "K2": "msfconsole -q -x 'search type:auxiliary http; exit' | head -n 25",
+    "K3": "curl -sI http://bersaglio/login.php | head -n 12",
+    "K4": "msfconsole -q -x 'use auxiliary/scanner/http/http_version; set RHOSTS bersaglio; run; exit'",
+    "K5": "nmap --script http-headers,http-title -p 80 bersaglio",
+    "K6": "ping -c 3 bersaglio",
+    "K7": "curl -s -o /dev/null -w 'HTTP %{http_code} da bersaglio (%{time_total}s)\\n' http://bersaglio/",
 }
 
 BLUE_BAN_CARDS = {"BP-04", "BP-05", "BR-01", "BR-02"}
 BLUE_UNBAN_CARDS = {"BR-05", "BR-06"}
+
+
+def ensure_session() -> None:
+    has = subprocess.run(["tmux", "has-session", "-t", SESSION], capture_output=True)
+    if has.returncode != 0:
+        subprocess.run(["tmux", "new-session", "-d", "-s", SESSION], check=False)
+
+
+def send_to_tmux(cmd: str) -> None:
+    ensure_session()
+    subprocess.run(["tmux", "send-keys", "-t", SESSION, cmd, "C-m"], check=False)
+
+
+def clear_tmux() -> None:
+    ensure_session()
+    subprocess.run(["tmux", "send-keys", "-t", SESSION, "C-c"], check=False)
+    if TEAM == "BLUE":
+        subprocess.run(["iptables", "-F", "INPUT"], check=False, capture_output=True)
+        banner = "clear && echo '=== BREACH BLUE TEAM (SOC LIVE) — Nuova partita ===' && soc-status"
+    else:
+        banner = "clear && echo '=== BREACH RED TEAM (KALI + MSF) — Nuova partita ==='"
+    subprocess.run(["tmux", "send-keys", "-t", SESSION, banner, "C-m"], check=False)
+    subprocess.run(["tmux", "clear-history", "-t", SESSION], check=False)
 
 
 def resolve_command(card_id: str) -> str:
@@ -47,15 +76,8 @@ def resolve_command(card_id: str) -> str:
     base = RED_MAP.get(cid)
     if not base:
         prefix = cid.split("-")[0]
-        base = RED_PHASE_DEFAULT.get(prefix, "nmap -sV -p 80 bersaglio")
+        base = RED_PHASE_DEFAULT.get(prefix, "nmap -A -p 80 bersaglio")
     return f"echo '=== [BREACH RED] Carta {cid} ===' && {base}"
-
-
-def send_to_tmux(cmd: str) -> None:
-    has = subprocess.run(["tmux", "has-session", "-t", SESSION], capture_output=True)
-    if has.returncode != 0:
-        subprocess.run(["tmux", "new-session", "-d", "-s", SESSION], check=False)
-    subprocess.run(["tmux", "send-keys", "-t", SESSION, cmd, "C-m"], check=False)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -93,6 +115,17 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(403)
             self._cors()
             self.end_headers()
+            return
+
+        if data.get("action") == "clear":
+            clear_tmux()
+            body = json.dumps({"ok": True, "team": TEAM, "action": "clear"}).encode()
+            self.send_response(200)
+            self._cors()
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
             return
 
         card_id = str(data.get("cardId", ""))[:16]

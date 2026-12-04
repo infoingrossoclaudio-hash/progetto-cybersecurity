@@ -35,7 +35,7 @@ services:
     command: >
       sh -c 'python3 /usr/local/bin/breach-bridge.py &
       exec ttyd -p 7681 -W
-      -t fontSize=14
+      -t fontSize=13
       -t "theme={\"background\":\"#0b0e13\",\"foreground\":\"#d1d7e0\"}"
       bash /usr/local/bin/breach-login.sh'
     restart: unless-stopped
@@ -76,7 +76,7 @@ services:
     command: >
       sh -c 'python3 /usr/local/bin/breach-bridge.py &
       exec ttyd -p 7682 -W
-      -t fontSize=14
+      -t fontSize=13
       -t "theme={\"background\":\"#07101c\",\"foreground\":\"#d6e6ff\"}"
       bash /usr/local/bin/breach-login.sh'
     restart: unless-stopped

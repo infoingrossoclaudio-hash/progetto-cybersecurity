@@ -86,6 +86,48 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   tourStepId = null,
 }) => {
   const [rightTab, setRightTab] = useState<RightTab>('kali');
+  const [rightColWidth, setRightColWidth] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('breach.right.width'));
+      if (Number.isFinite(saved) && saved >= 340 && saved <= 1100) return saved;
+    } catch {
+      /* ignore */
+    }
+    return 480;
+  });
+  const [draggingRight, setDraggingRight] = useState(false);
+
+  useEffect(() => {
+    if (!draggingRight) return;
+    const onMove = (e: MouseEvent) => {
+      const maxW = Math.max(420, window.innerWidth - 360);
+      const next = Math.max(340, Math.min(maxW, Math.round(window.innerWidth - e.clientX - 12)));
+      setRightColWidth(next);
+    };
+    const onUp = () => {
+      setDraggingRight(false);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [draggingRight]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('breach.right.width', String(rightColWidth));
+    } catch {
+      /* ignore */
+    }
+  }, [rightColWidth]);
+
+  const toggleWideTerminal = () => {
+    const maxW = Math.max(520, window.innerWidth - 380);
+    setRightColWidth((w) => (w >= 640 ? 460 : Math.min(760, maxW)));
+  };
+
   const [redDockTab, setRedDockTab] = useState<RedDockTab>('recon');
   const [showLockedRed, setShowLockedRed] = useState(false);
   const [showCoach, setShowCoach] = useState(false);
@@ -410,8 +452,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         />
       )}
 
-      {/* 2-COLUMN WORKSPACE: TACTICAL TABLE (LEFT) + KALI TERMINAL (RIGHT) */}
-      <main className="scratch-workspace">
+      {/* 2-COLUMN WORKSPACE: TACTICAL TABLE (LEFT) + RESIZER + KALI TERMINAL (RIGHT) */}
+      {draggingRight && <div style={{ position: 'fixed', inset: 0, zIndex: 9999, cursor: 'col-resize' }} />}
+      <main
+        className="scratch-workspace"
+        style={{ ['--right-col-w' as string]: `${rightColWidth}px` }}
+      >
         {/* LEFT COLUMN: BOARD + BOTTOM ACTION DOCK */}
         <section className="scratch-stage">
           {/* BOARD: STATIC KILL CHAIN TRACKER + 6-ZONE MAP + DEFENSE SLOTS / RED CHAIN */}
@@ -837,7 +883,19 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           </div>
         </section>
 
-        {/* RIGHT COLUMN: IDENTICAL KALI TERMINAL + COMPACT TAB SWITCHER */}
+        {/* DRAGGABLE RESIZE HANDLE FOR RIGHT TERMINAL COLUMN */}
+        <div
+          className={`scratch-resizer ${draggingRight ? 'active' : ''}`}
+          role="separator"
+          aria-orientation="vertical"
+          title="Trascina per allargare o stringere il terminale"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            setDraggingRight(true);
+          }}
+        />
+
+        {/* RIGHT COLUMN: REAL KALI/SOC TERMINAL + COMPACT TAB SWITCHER */}
         <aside className="scratch-right-col">
           <div className="booth-tabs">
             <button
@@ -886,9 +944,22 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           </div>
 
           <div className="scratch-right-body">
-            {/* Il terminale resta sempre montato (non perde animazioni e finestre) */}
-            <div style={{ display: rightTab === 'kali' ? 'contents' : 'none' }}>
-              <CyberTerminal entries={terminalEntries} viewerSide={viewerSide} activeActor={activeActor} playMode={playMode} />
+            {/* Il terminale reale resta SEMPRE montato con visibility (mai display:none) così non si riavvia al cambio scheda */}
+            <div
+              style={
+                rightTab === 'kali'
+                  ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }
+                  : { position: 'absolute', inset: 0, visibility: 'hidden', pointerEvents: 'none', zIndex: -1 }
+              }
+            >
+              <CyberTerminal
+                entries={terminalEntries}
+                viewerSide={viewerSide}
+                activeActor={activeActor}
+                playMode={playMode}
+                isWide={rightColWidth >= 640}
+                onToggleWide={toggleWideTerminal}
+              />
             </div>
 
             {rightTab === 'patients' && (

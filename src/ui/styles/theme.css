@@ -3551,9 +3551,39 @@ body,
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) 8px var(--right-col-w, 480px);
+  gap: 6px;
   padding: 8px 12px 10px;
+}
+
+.scratch-resizer {
+  cursor: col-resize;
+  border-radius: 4px;
+  background: rgba(139, 148, 158, 0.14);
+  transition: background 0.15s ease;
+  position: relative;
+}
+
+.scratch-resizer::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 2px;
+  height: 36px;
+  border-radius: 2px;
+  background: rgba(201, 209, 217, 0.35);
+}
+
+.scratch-resizer:hover,
+.scratch-resizer.active {
+  background: rgba(88, 166, 255, 0.32);
+}
+
+.scratch-resizer:hover::after,
+.scratch-resizer.active::after {
+  background: #58a6ff;
 }
 
 .scratch-stage {
@@ -3664,6 +3694,7 @@ body,
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  position: relative;
 }
 
 .scratch-right-body .kali-terminal {
@@ -3673,7 +3704,7 @@ body,
 
 @media (max-width: 1120px) {
   .scratch-workspace {
-    grid-template-columns: minmax(0, 1fr) 310px;
+    grid-template-columns: minmax(0, 1fr) 8px minmax(310px, var(--right-col-w, 400px));
   }
 }
 
@@ -3686,8 +3717,11 @@ body,
   .scratch-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
+  .scratch-resizer {
+    display: none;
+  }
   .scratch-right-body .kali-terminal {
-    height: 320px !important;
+    height: 360px !important;
   }
 }
 
