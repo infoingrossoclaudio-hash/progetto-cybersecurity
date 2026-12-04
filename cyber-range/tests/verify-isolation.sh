@@ -74,7 +74,7 @@ if echo "$BIND_8888" | grep -qE '0\.0\.0\.0:8888|\*:8888|\[::\]:8888'; then
 fi
 FUNNEL_8888=0
 if command -v tailscale >/dev/null 2>&1; then
-  if sudo tailscale funnel status 2>/dev/null | grep -E 'Funnel on' -A 10 | grep -q ':8888'; then
+  if sudo tailscale funnel status 2>/dev/null | grep ':8888' | grep -qi 'funnel on'; then
     FUNNEL_8888=1
   fi
 fi
