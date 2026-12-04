@@ -16,19 +16,21 @@ TOKEN = os.environ.get("TTYD_PASS", "breach")
 
 # Comandi reali Red Team allineati alle fasi Cyber Kill Chain / MITRE ATT&CK
 # (discovery rete nmap -sn, enumerazione servizi/OS nmap -A, scansione web, Metasploit)
+SUBNET_CMD = "nmap -sn $(hostname -I | awk '{split($1,a,\".\"); printf \"%s.%s.%s.0/24\", a[1], a[2], a[3]}')"
+
 RED_MAP = {
-    "K1-01": "nmap -sn $(ip -o -4 addr show eth0 | awk '{print $4}')",
-    "K1-02": "nmap -sn $(ip -o -4 addr show eth0 | awk '{print $4}')",
-    "K1-03": "nmap -sn $(ip -o -4 addr show eth0 | awk '{print $4}')",
-    "K1-04": "nmap -sn $(ip -o -4 addr show eth0 | awk '{print $4}')",
-    "K1-08": "dig bersaglio +short && nmap -sn $(ip -o -4 addr show eth0 | awk '{print $4}')",
+    "K1-01": SUBNET_CMD,
+    "K1-02": SUBNET_CMD,
+    "K1-03": SUBNET_CMD,
+    "K1-04": SUBNET_CMD,
+    "K1-08": f"dig bersaglio +short && {SUBNET_CMD}",
     "K1-09": "nmap -A -p 80,443,22,445 bersaglio",
-    "K1-10": "dirb http://bersaglio /usr/share/wordlists/dirb/small.txt -r -w | head -n 35",
+    "K1-10": "dirb http://bersaglio -r -w | head -n 35",
     "K1-12": "nikto -h http://bersaglio -Tuning 1 -maxtime 12s",
 }
 
 RED_PHASE_DEFAULT = {
-    "K1": "nmap -sn $(ip -o -4 addr show eth0 | awk '{print $4}') && whatweb http://bersaglio",
+    "K1": f"{SUBNET_CMD} && whatweb http://bersaglio",
     "K2": "msfconsole -q -x 'search type:auxiliary http; exit' | head -n 25",
     "K3": "curl -sI http://bersaglio/login.php | head -n 12",
     "K4": "msfconsole -q -x 'use auxiliary/scanner/http/http_version; set RHOSTS bersaglio; run; exit'",
