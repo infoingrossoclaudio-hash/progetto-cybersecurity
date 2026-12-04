@@ -124,6 +124,8 @@ def _is_blocked_output(stdout: str, stderr: str, rc: int) -> bool:
     low = f"{stdout}\n{stderr}".lower()
     if "0 hosts up" in low or "host seems down" in low or "100% packet loss" in low:
         return True
+    if "filtered" in low and " open" not in low:
+        return True
     if "connection timed out" in low or "timed out" in low or "failed to connect" in low:
         return True
     if rc != 0 and not stdout.strip():
