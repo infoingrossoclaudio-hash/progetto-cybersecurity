@@ -10,6 +10,7 @@ import { getUnlockedSet } from '../../engine/rules';
 import { GameAction, GameVista, PlayerSide, TraceId } from '../../engine/types';
 import { CardBackView, CardView } from './CardView';
 import { CyberTerminal } from './CyberTerminal';
+import { AiAdvisorPanel } from './AiAdvisorPanel';
 import { KillChainGuide } from './KillChainGuide';
 import { MitrePanel } from './MitrePanel';
 import { EventLog } from './EventLog';
@@ -64,7 +65,7 @@ function bloccoBreve(v: GameVista, cardId: string): string {
   return 'Attendi';
 }
 
-type RightTab = 'kali' | 'patients' | 'log' | 'card' | 'kc' | 'mitre';
+type RightTab = 'kali' | 'ai' | 'patients' | 'log' | 'card' | 'kc' | 'mitre';
 type RedDockTab = 'recon' | 'chain';
 
 export const GameBoard: React.FC<GameBoardProps> = ({
@@ -909,6 +910,14 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             </button>
             <button
               type="button"
+              className={`booth-tab-btn ${rightTab === 'ai' ? 'active' : ''}`}
+              onClick={() => setRightTab('ai')}
+              title="Stratega AI locale (LLM Ollama) per strategie principali e alternative"
+            >
+              AI COACH
+            </button>
+            <button
+              type="button"
               className={`booth-tab-btn ${rightTab === 'patients' ? 'active' : ''}`}
               onClick={() => setRightTab('patients')}
             >
@@ -963,6 +972,15 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 onToggleWide={toggleWideTerminal}
               />
             </div>
+
+            {rightTab === 'ai' && (
+              <AiAdvisorPanel
+                vista={vista}
+                legal={legal}
+                viewerSide={viewerSide}
+                recommendedAction={recommendedAction}
+              />
+            )}
 
             {rightTab === 'patients' && (
               <div className="pixel-box" style={{ padding: 9, display: 'flex', flexDirection: 'column', gap: 5 }}>
