@@ -6,18 +6,31 @@ export interface FakeBrowserProps {
   noteOn: boolean;
 }
 
-type RouteKey = 'home' | 'reparti' | 'referti' | 'contatti' | 'admin' | 'robots' | 'backup' | 'mitre' | 'notfound';
+type RouteKey =
+  | 'home'
+  | 'reparti'
+  | 'referti'
+  | 'contatti'
+  | 'admin'
+  | 'robots'
+  | 'backup'
+  | 'doc_org'
+  | 'doc_turni'
+  | 'mitre'
+  | 'notfound';
 
 function parseRoute(rawUrl: string): RouteKey {
   const u = rawUrl.trim().toLowerCase();
   if (u.includes('mitre')) return 'mitre';
   if (u.includes('robots.txt')) return 'robots';
-  if (u.includes('/backup')) return 'backup';
-  if (u.includes('/admin') || u.includes('/login')) return 'admin';
-  if (u.includes('/referti')) return 'referti';
+  if (u.includes('organigramma')) return 'doc_org';
+  if (u.includes('turni')) return 'doc_turni';
+  if (u.includes('/backup') || u.includes('/docs/')) return 'backup';
+  if (u.includes('/admin') || u.includes('/login') || u.includes('vpn.')) return 'admin';
+  if (u.includes('/referti') || u.includes('referti.')) return 'referti';
   if (u.includes('/contatti') || u.includes('/staff')) return 'contatti';
-  if (u.includes('/reparti')) return 'reparti';
-  if (u.includes('santavenera.lab') || u === '' || u === 'about:blank') return 'home';
+  if (u.includes('/reparti') || u.includes('prenotazioni.')) return 'reparti';
+  if (u.includes('santavenera') || u === '' || u === 'about:blank') return 'home';
   return 'notfound';
 }
 
@@ -52,6 +65,62 @@ export const FakeClinicBrowser: React.FC<FakeBrowserProps> = ({ url, onNavigate,
 
   // Stato interattivo Prenotazione rapida
   const [bookingSent, setBookingSent] = useState(false);
+
+  if (route === 'doc_org' || route === 'doc_turni') {
+    const isOrg = route === 'doc_org';
+    return (
+      <div style={{ background: '#323639', minHeight: '100%', padding: 12, fontFamily: 'system-ui, sans-serif' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: '#e8eaed', fontSize: '0.7rem', marginBottom: 10 }}>
+          <span>📄 {isOrg ? 'organigramma_2026.pdf' : 'turni_reparto_nov.pdf'} — Visualizzatore PDF</span>
+          <button type="button" onClick={() => onNavigate('https://www.santavenera.lab/')} style={{ ...secondaryBtnStyle, fontSize: '0.66rem' }}>
+            Portale Clinica
+          </button>
+        </div>
+        <div style={{ background: '#fff', color: '#1f2328', padding: 14, borderRadius: 4, boxShadow: '0 4px 16px rgba(0,0,0,0.4)', fontSize: '0.74rem', lineHeight: 1.5 }}>
+          {isOrg ? (
+            <>
+              <div style={{ borderBottom: '2px solid #0f3d5e', paddingBottom: 6, marginBottom: 10 }}>
+                <strong style={{ color: '#0f3d5e', fontSize: '0.9rem' }}>CLINICA SANTA VENERA — ORGANIGRAMMA 2026</strong>
+                <div style={{ fontSize: '0.66rem', color: '#57606a' }}>Documento interno (pubblicato per errore in /docs/)</div>
+              </div>
+              <p style={{ margin: '0 0 6px' }}><strong>Direttore Sanitario:</strong> Dott. Antonio Ferri — <code>primario@santavenera.lab</code></p>
+              <p style={{ margin: '0 0 6px' }}><strong>Responsabile IT:</strong> Ing. Marco Rinaldi — <code>m.rinaldi@santavenera.lab</code></p>
+              <p style={{ margin: '0 0 6px' }}><strong>Helpdesk &amp; Reset Password:</strong> <code>helpdesk@santavenera.lab</code> (int. 402)</p>
+              <p style={{ margin: '0 0 10px' }}><strong>Accesso remoto staff:</strong> <code>vpn.santavenera.lab</code> ·{' '}
+                <button type="button" onClick={() => onNavigate('https://www.santavenera.lab/admin')} style={linkBtnStyle}>
+                  Apri Area Dipendenti →
+                </button>
+              </p>
+              {noteOn && (
+                <div style={noteBoxStyle}>
+                  <strong>NOTA DIDATTICA (Google Dorks / K1-01):</strong> Un PDF interno indicizzato per errore consegna a un attaccante nomi, ruoli, email e nomi di server interni senza inviare neanche un pacchetto alla rete della clinica!
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div style={{ borderBottom: '2px solid #0f3d5e', paddingBottom: 6, marginBottom: 10 }}>
+                <strong style={{ color: '#0f3d5e', fontSize: '0.9rem' }}>TURNI DI REPARTO — NOVEMBRE 2026</strong>
+                <div style={{ fontSize: '0.66rem', color: '#57606a' }}>Corsia B · Accettazione · Reparto Diagnostica</div>
+              </div>
+              <p style={{ margin: '0 0 6px' }}><strong>Corsia B (notte 22:00–06:00):</strong> 1 infermiere di turno, accesso con badge magnetico porta est.</p>
+              <p style={{ margin: '0 0 6px' }}><strong>Accettazione — Sportello 3:</strong> postazione PC condivisa (utente <code>operatore</code>).</p>
+              <p style={{ margin: '0 0 10px' }}><strong>Archivio Backup:</strong>{' '}
+                <button type="button" onClick={() => onNavigate('https://www.santavenera.lab/backup')} style={linkBtnStyle}>
+                  /backup/ →
+                </button>
+              </p>
+              {noteOn && (
+                <div style={noteBoxStyle}>
+                  <strong>NOTA DIDATTICA (OSINT / Fisica):</strong> Conoscere orari dei turni notturni e postazioni condivise aiuta un attaccante a pianificare accessi fisici (USB drop, tailgating) o chiamate di phishing mirate.
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (route === 'robots') {
     return (

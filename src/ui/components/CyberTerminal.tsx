@@ -602,7 +602,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
         {attiva?.schermo ? (
           <>
             <div className="scr-window scr-window-flat">
-              <Corpo s={attiva.schermo} note={noteOn} />
+              <Corpo s={attiva.schermo} note={noteOn} onNavigate={navigateFakeBrowser} />
             </div>
             {notaSchermo(attiva)}
           </>
@@ -656,7 +656,14 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
           }
         >
           <div className="scr-window scr-window-flat">
-            <Corpo s={e.schermo} note={noteOn} />
+            <Corpo
+              s={e.schermo}
+              note={noteOn}
+              onNavigate={(u) => {
+                setActiveWin('browser');
+                navigateFakeBrowser(u);
+              }}
+            />
           </div>
           {notaSchermo(e)}
         </WinFrame>

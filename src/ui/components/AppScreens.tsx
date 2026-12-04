@@ -26,16 +26,40 @@ const SEV_CLASS: Record<Sev, string> = {
   Info: 'scr-sev-info',
 };
 
-export function Corpo({ s, note }: { s: Schermo; note: boolean }): React.ReactElement {
+export function Corpo({
+  s,
+  note,
+  onNavigate,
+}: {
+  s: Schermo;
+  note: boolean;
+  onNavigate?: (url: string) => void;
+}): React.ReactElement {
   switch (s.app) {
     case 'ricerca':
       return (
         <div className="scr-pad">
           <div className="scr-searchbox">{s.query}</div>
           {s.risultati.map((r, i) => (
-            <div key={i} className={`scr-result ${r.evid ? 'scr-evid' : ''}`}>
+            <div
+              key={i}
+              className={`scr-result ${r.evid ? 'scr-evid' : ''}`}
+              onClick={() => onNavigate?.(r.url)}
+              role={onNavigate ? 'button' : undefined}
+              tabIndex={onNavigate ? 0 : undefined}
+              onKeyDown={(ev) => {
+                if (onNavigate && (ev.key === 'Enter' || ev.key === ' ')) {
+                  ev.preventDefault();
+                  onNavigate(r.url);
+                }
+              }}
+              style={onNavigate ? { cursor: 'pointer' } : undefined}
+              title={onNavigate ? `Apri ${r.url}` : undefined}
+            >
               <div className="scr-result-url">{r.url}</div>
-              <div className="scr-result-title">{r.titolo}</div>
+              <div className="scr-result-title" style={onNavigate ? { textDecoration: 'underline' } : undefined}>
+                {r.titolo}
+              </div>
               <div className="scr-result-snip">{r.snippet}</div>
             </div>
           ))}
@@ -48,7 +72,13 @@ export function Corpo({ s, note }: { s: Schermo; note: boolean }): React.ReactEl
           <div className="scr-searchbox">{s.query}</div>
           <div className="scr-muted">Risultati totali: {s.totale}</div>
           {s.hosts.map((h, i) => (
-            <div key={i} className={`scr-card ${h.evid ? 'scr-evid' : ''}`}>
+            <div
+              key={i}
+              className={`scr-card ${h.evid ? 'scr-evid' : ''}`}
+              onClick={() => onNavigate?.(h.host)}
+              style={onNavigate ? { cursor: 'pointer' } : undefined}
+              title={onNavigate ? `Apri ${h.host}` : undefined}
+            >
               <div className="scr-row">
                 <strong>{h.ip}</strong>
                 <span className="scr-muted">{h.host}</span>
