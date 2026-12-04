@@ -1,87 +1,130 @@
-# Profilo della clinica e situazione di partenza
+# Variabilità per partita
 
-Ogni partita di BREACH è diversa per tre motivi, tutti derivati dal seed della partita (al momento della creazione è l'ora corrente, quindi cambia sempre):
+File: `src/engine/condizioni.ts`, `src/engine/reducer.ts` (`creaStato`, `indiziDiPartenza`, `scopriCondizione`), `src/engine/rules.ts` (`forzaAttacco`). Test: `tests/condizioni.test.ts`.
 
-1. **Le falle**: ogni area della clinica nasconde una falla diversa oppure è sicura (circa mille combinazioni). Era già così dalle regole v4.
-2. **La situazione di partenza**: il Red parte conoscendo già una falla, il Blue un'area (vedi sotto).
-3. **Il profilo della clinica**: due punti forti e un punto debole che cambiano la forza degli attacchi.
+Tre sorgenti di variabilità, tutte funzioni del seed:
 
-## Perché
-
-Senza variabilità, una volta trovata la Kill Chain "migliore" la si ripeterebbe in ogni partita. Nella realtà invece **ogni organizzazione è diversa**: un ospedale ha il personale formato contro il phishing ma server non aggiornati, un altro ha l'autenticazione a più fattori ma il portale web trascurato. Un attaccante deve prima capire chi ha davanti.
-
-Per questo a ogni partita la Clinica Santa Venera riceve un **profilo**: **due punti forti e un punto debole**, in ambiti diversi. Il profilo modifica la forza degli attacchi che tocca e quindi cambia quale Kill Chain conviene.
-
-## Come funziona
-
-- Il profilo è estratto all'inizio della partita in base al seed: la stessa partita ha sempre lo stesso profilo (utile per riprodurre e confrontare).
-- Un **punto forte** abbassa la forza degli attacchi colpiti; un **punto debole** la alza.
-- Se la forza di un attacco scende a 0, l'attacco **va a vuoto anche senza nessuna carta difesa**: è la clinica stessa a resistere ("il personale non ci casca").
-- Il **Blue** conosce il profilo della propria clinica fin dall'inizio.
-- Il **Red** no. Lo scopre in due modi:
-  - con la **ricognizione giusta** (ad esempio l'OSINT sui social rivela che il personale è formato o sotto pressione);
-  - **a sue spese**, quando prova un attacco influenzato da una caratteristica che non conosceva.
-
-Così la fase di ricognizione ha un valore concreto: chi la salta rischia di sprecare risorse su attacchi destinati a fallire.
-
-## Le caratteristiche
-
-### Punti forti
-
-| Caratteristica | Effetto nel gioco | Rivelata da | Mitigazione MITRE |
+| Sorgente | Flusso RNG | Spazio | Visibilità iniziale |
 |---|---|---|---|
-| Personale formato contro il phishing | Phishing massivo, spear phishing, allegato aperto: forza −2 | theHarvester, OSINT sui social, telefonata esplorativa | M1017 User Training |
-| Autenticazione a più fattori (MFA) | Tutti gli attacchi Accessi: forza −2 | Have I Been Pwned, OpenVAS/Nessus | M1032 Multi-factor Authentication |
-| Aggiornamenti installati ogni mese | Exploit VPN, exploit plugin WordPress, SQL injection: forza −2 | Nmap, WPScan, Nikto, OpenVAS/Nessus | M1051 Update Software |
-| Rete divisa per reparti | Movimento laterale, beacon HTTPS, DNS tunneling: forza −2 | Shodan, Nmap | M1030 Network Segmentation |
-| Badge e vigilanza in corsia | Tailgating, USB in sala d'attesa, PC sbloccato: forza −2 | Sopralluogo finto paziente | — |
-| Antivirus EDR su tutti i PC | Tutti gli attacchi PC: forza −1 | OpenVAS/Nessus | M1040 Behavior Prevention on Endpoint |
+| Falle per area | principale (`choice` su `AREA_VULN_POOLS[area]`) | 4 × 3⁵ = 972 combinazioni | nessuna |
+| Situazione di partenza | derivato, sale `0x51ed270b` | area nota al Red × area nota al Blue | Red: 1 falla; Blue: 1 area |
+| Profilo della clinica | derivato, sale `0x9e3779b9` | 2 forti + 1 debole in ambiti distinti | Blue: tutto; Red: nulla |
 
-### Punti deboli
+## 1. Falle per area
 
-| Caratteristica | Effetto nel gioco | Rivelata da |
-|---|---|---|
-| Personale stanco e sotto organico | Tutti gli attacchi Persone: forza +1 | OSINT sui social, telefonata esplorativa |
-| PC di reparto con sistema obsoleto | Tutti gli attacchi PC: forza +1 | Nmap, OpenVAS/Nessus |
-| Portale web gestito da un fornitore poco attento | Tutti gli attacchi Web: forza +1 | urlscan.io, Dirb, WPScan, Nikto |
-| Password condivise tra colleghi | Tutti gli attacchi Accessi: forza +1 | Have I Been Pwned, telefonata esplorativa |
+```
+AREA_VULN_POOLS = {
+  WEB:       [WEB-1, WEB-2, WEB-3, SAFE],
+  RETE:      [RETE-1, RETE-2, SAFE],
+  PERSONE:   [PERS-1, PERS-2, SAFE],
+  FISICO:    [FIS-1, FIS-2, SAFE],
+  FORNITORI: [FORN-1, FORN-2, SAFE],
+  IOT:       [IOT-1, IOT-2, SAFE],
+}
+```
 
-Due caratteristiche della stessa partita non toccano mai lo stesso ambito (ad esempio non escono insieme "personale formato" e "personale stanco").
+Una falla estratta uniformemente per area. Il numero atteso di aree vulnerabili è 3/4 + 5·2/3 ≈ 4,08.
 
-## Dove si vede nel gioco
+## 2. Situazione di partenza
 
-- Tab **AI COACH** e tab **FASI KILLCHAIN**: riquadro "Profilo della clinica". Il Red vede solo ciò che ha scoperto e quante caratteristiche restano da scoprire.
-- **Cronologia mosse**: per il Blue il profilo all'inizio, per il Red ogni scoperta con la spiegazione del corrispettivo reale.
-- Quando un attacco va a vuoto per il profilo, il registro lo dice esplicitamente ("Attacco a vuoto: … personale formato contro il phishing").
+```
+indiziDiPartenza(state):
+  rnd ← rngDerivato(seed, 0x51ed270b)
+  V   ← { a ∈ AREAS : superficie[a].vulnId ≠ SAFE }
+  se V ≠ ∅:
+     aR ← V[⌊rnd()·|V|⌋];  superficie[aR].vistaDalRed ← true
+     log(Red, FONTE_INDIZIO[aR] + nome falla)
+  aB ← (AREAS \ {aR})[⌊rnd()·5⌋]; superficie[aB].vistaDalBlue ← true
+  log(Blue, esito audit: falla ancora aperta | area sicura)
+```
 
-## Effetto misurato
+- La falla nota al Red è sempre reale (mai `SAFE`); l'area nota al Blue è sempre diversa da quella del Red e può essere sicura.
+- Il Blue non riceve informazioni su quale falla conosca il Red.
+- `FONTE_INDIZIO` associa a ogni area una fonte plausibile (forum di sicurezza, elenchi venduti sul dark web, ex dipendente, recensione, broker di accessi iniziali, motore di ricerca IoT).
+- Disattivabile con `creaStato({ indiziIniziali: false })` (usato in `tests/rules.test.ts` per isolare le regole base).
 
-Simulazione di 800 partite per livello, IA contro IA, con e senza profilo (2026-12-04):
+## 3. Profilo della clinica
 
-| Livello | Red vince senza profilo | Red vince con profilo | Catena d'attacco più frequente, senza profilo | con profilo |
-|---|---|---|---|---|
-| Script kiddie | 31,9% | 30,8% | 26% delle partite | 19% |
-| Criminalità organizzata | 44,9% | 47,5% | 24% | 17% |
-| APT | 59,9% | 58,9% | 47% | 34% |
+### Struttura
 
-Il bilanciamento resta quasi invariato, mentre la Kill Chain più usata si ripete molto meno spesso: le partite sono più varie.
+```ts
+interface CondizioneDef {
+  id: CondizioneId;
+  tipo: 'forte' | 'debole';
+  modificatore: number;        // < 0 forte, > 0 debole
+  categoria?: Categoria;       // tocca tutti gli attacchi di questa categoria
+  carte?: string[];            // oppure carte specifiche
+  ambito: Categoria;           // per il vincolo di non sovrapposizione
+  rivelataDa: string[];        // carte K1 che la rivelano al Red
+  mitre?: string;              // mitigazione ATT&CK corrispondente
+}
+```
 
-## Situazione di partenza
+### Catalogo
 
-Prima di questa modifica tutte le partite iniziavano allo stesso modo per chi guardava lo schermo: sei aree coperte, nessuna informazione. Ora:
+| id | tipo | mod | bersaglio | ambito | rivelataDa | MITRE |
+|---|---|---|---|---|---|---|
+| `FORMAZIONE_PHISHING` | forte | −2 | K3-01, K3-02, K4-01 | PERSONE | K1-02, K1-03, K1-15 | M1017 |
+| `MFA` | forte | −2 | categoria ACCESSI | ACCESSI | K1-05, K1-13 | M1032 |
+| `PATCH` | forte | −2 | K4-02, K4-03, K4-04 | WEB | K1-09, K1-11, K1-12, K1-13 | M1051 |
+| `SEGMENTAZIONE` | forte | −2 | K5-04, K6-01, K6-02 | RETE | K1-04, K1-09 | M1030 |
+| `VIGILANZA` | forte | −2 | K3-06, K3-04, K4-09 | PERSONE | K1-14 | — |
+| `EDR` | forte | −1 | categoria PC | PC | K1-13 | M1040 |
+| `PERSONALE_STANCO` | debole | +1 | categoria PERSONE | PERSONE | K1-03, K1-15 | — |
+| `PC_OBSOLETI` | debole | +1 | categoria PC | PC | K1-09, K1-13 | — |
+| `PORTALE_TRASCURATO` | debole | +1 | categoria WEB | WEB | K1-06, K1-10, K1-11, K1-12 | — |
+| `PASSWORD_CONDIVISE` | debole | +1 | categoria ACCESSI | ACCESSI | K1-05, K1-15 | — |
 
-- il **Red** parte conoscendo **una falla vera**, scelta a caso tra le aree vulnerabili. Il registro dice da dove arriva, con una fonte diversa per area (un forum di sicurezza per il sito, un elenco di indirizzi venduto sul dark web per la rete, un ex dipendente per il personale, un broker di accessi iniziali per i fornitori...);
-- il **Blue** parte conoscendo **un'altra area**, grazie all'audit dell'anno precedente: può essere una falla ancora da correggere oppure un'area già sicura.
+### Estrazione
 
-Il Blue non sa quale falla conosce il Red. È quello che succede nella realtà: molti attacchi partono da informazioni già in circolazione, e il difensore ha una visione parziale della propria superficie d'attacco.
+```
+estraiProfilo(seed):
+  rnd ← rngDerivato(seed, 0x9e3779b9)
+  scelte ← [], ambiti ← ∅
+  per pool in [FORTI, FORTI, DEBOLI]:
+     candidati ← { c ∈ pool \ scelte : ambito(c) ∉ ambiti }
+     c ← candidati[⌊rnd()·|candidati|⌋]
+     scelte += c; ambiti += ambito(c)
+  return scelte            // |scelte| = 3, ambiti distinti
+```
 
-Effetto misurato insieme al profilo (800 partite per livello, 2026-12-04): Red vince 30,5% (Script kiddie), 49,3% (Criminalità organizzata), 58,3% (APT); la catena d'attacco più frequente scende al 18%, 15% e 36% delle partite.
+Il vincolo sugli ambiti impedisce combinazioni contraddittorie (es. `FORMAZIONE_PHISHING` + `PERSONALE_STANCO`). Il test verifica almeno 15 profili distinti su 60 seed.
 
-## Codice
+### Applicazione
 
-- Definizioni ed estrazione: `src/engine/condizioni.ts`
-- Applicazione alla forza degli attacchi: `forzaAttacco` in `src/engine/rules.ts`
-- Scoperta da parte del Red e attacco "a vuoto": `src/engine/reducer.ts`
-- Cosa vede ciascuno: `src/engine/vista.ts` (`condizioni`, `condizioniNascoste`)
-- Situazione di partenza: `indiziDiPartenza` in `src/engine/reducer.ts` (disattivabile con `indiziIniziali: false` in `creaStato`, usato nei test delle regole)
-- Test: `tests/condizioni.test.ts`
+```
+condizioneTocca(cond, card) ⇔ card.phase ≥ 3 ∧ (card.id ∈ cond.carte ∨ card.categoria = cond.categoria)
+modProfilo(card)            = Σ_{cond ∈ profilo, condizioneTocca} cond.modificatore
+forzaAttacco(card)          = max(0, score + xforce + modProfilo)
+```
+
+Con forza 0 l'attacco è sempre fermato (`difesa ≥ 0`), anche senza difese schierate: viene registrato come "attacco a vuoto" con la condizione responsabile.
+
+### Scoperta da parte del Red
+
+`scopriCondizione(state, id, come)` imposta `scopertaDalRed = true` (idempotente) e scrive una voce visibile solo al Red con effetto e corrispettivo reale. Avviene:
+
+- in `RED_USA_K1`, per ogni condizione con `card.id ∈ rivelataDa`, salvo che lo strumento sia bloccato dal WAF;
+- in `RED_COMPRA` di fase ≥ 3, per ogni condizione che tocca la carta, **prima** della risoluzione (il Red impara a proprie spese).
+
+La vista espone `condizioni` (scoperte, per il Red; tutte, per il Blue) e `condizioniNascoste` (solo Red).
+
+### Uso da parte dei decisori
+
+| Componente | Condizioni usate |
+|---|---|
+| IA Red (`ai/index.ts`, `valoreAcquisto`) | Solo quelle in `vista.condizioni`; scarta attacchi con forza prevista ≤ 0 |
+| IA Blue (`minacce`) | Tutte; stima la minaccia per categoria con la forza modificata |
+| Pianificatore | Quelle in vista; vedi [ai-coach.md](ai-coach.md) |
+
+## Metriche
+
+Simulazione IA contro IA, seed 1…800 per livello (script equivalente a `tests/sim.ts`), 2026-12-04. "Catena più frequente" = quota di partite con la stessa sequenza dei primi tre attacchi riusciti di fase ≥ 3.
+
+| Livello | Red vince, base | + profilo | + profilo + partenza | Catena più frequente, base | finale |
+|---|---|---|---|---|---|
+| Script kiddie | 31,9% | 30,8% | 30,5% | 26% | 18% |
+| Criminalità organizzata | 44,9% | 47,5% | 49,3% | 24% | 15% |
+| APT | 59,9% | 58,9% | 58,3% | 47% | 36% |
+
+Il tasso di vittoria resta entro la tolleranza del test di bilanciamento (±6 punti dal valore atteso, ordine crescente tra livelli); la ripetitività delle catene d'attacco si riduce di 8-12 punti.

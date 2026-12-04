@@ -4,6 +4,10 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ## 2026-12-04
 
+### Documentazione tecnica
+- `docs/` riscritta come riferimento tecnico: architettura e dipendenze, motore (modello dati, macchina a stati, formule di risoluzione, RNG e flussi derivati, informazione nascosta), variabilità per partita, pianificatore (algoritmo, punteggio, prestazioni misurate) e API del servizio LLM, protocollo online, topologia e API del laboratorio, strategia di test.
+- Nuovi documenti: `motore.md`, `online.md`, `test.md`.
+
 ### AI Coach: motivazioni lette correttamente
 - Dopo l'aggiornamento della VM le carte consigliate variavano, ma la spiegazione era sempre quella di riserva: il parser non riconosceva il modo in cui il modello va a capo o separa la motivazione.
 - Parser reso tollerante (riga successiva, numerazione, grassetto, trattini lunghi, "perché") e campo `raw` con il testo originale del modello per i controlli.

@@ -1,29 +1,29 @@
-# Documentazione di BREACH
+# BREACH — Documentazione tecnica
 
-BREACH è un gioco di carte didattico sulla sicurezza informatica in ambito sanitario: un **Red Team** attacca la Clinica Santa Venera seguendo la Cyber Kill Chain, un **Blue Team** la difende. Ogni carta corrisponde a una tecnica reale, mappata su MITRE ATT&CK, e il gioco può essere collegato a un laboratorio vero (Kali Linux contro un bersaglio vulnerabile) in una rete isolata.
+Riferimento tecnico del progetto BREACH: simulatore a carte Red Team / Blue Team su un'organizzazione sanitaria fittizia (Clinica Santa Venera), con motore deterministico, avversario automatico, pianificatore della Cyber Kill Chain, LLM locale e laboratorio reale containerizzato.
 
-Questa cartella è la documentazione tecnica e didattica del progetto. Viene aggiornata **insieme a ogni modifica del codice**, nello stesso commit, così descrive sempre la versione presente nel repository.
+La documentazione è versionata con il codice: ogni commit che modifica comportamento, interfacce o infrastruttura aggiorna il documento corrispondente e [CHANGELOG.md](CHANGELOG.md).
 
 ## Indice
 
 | Documento | Contenuto |
 |---|---|
-| [panoramica.md](panoramica.md) | Obiettivi didattici, a chi si rivolge, come si gioca in sintesi |
-| [architettura.md](architettura.md) | Tecnologie, struttura del codice, motore di gioco, online, report PDF |
-| [profilo-clinica.md](profilo-clinica.md) | Perché ogni partita è diversa: falle, situazione di partenza, punti forti e deboli della clinica |
-| [ai-coach.md](ai-coach.md) | L'AI Coach: percorsi della Kill Chain calcolati dal motore e consigli dell'LLM locale |
-| [laboratorio.md](laboratorio.md) | Il laboratorio reale (Kali, bersaglio DVWA, postazione SOC) e la sua sicurezza |
-| [CHANGELOG.md](CHANGELOG.md) | Storia delle modifiche, giorno per giorno |
+| [architettura.md](architettura.md) | Stack, moduli, dipendenze, flusso dati, build e deploy |
+| [motore.md](motore.md) | Modello dati, macchina a stati, azioni e precondizioni, risoluzione, RNG, informazione nascosta |
+| [profilo-clinica.md](profilo-clinica.md) | Variabilità per partita: estrazione delle falle, situazione di partenza, profilo della clinica |
+| [ai-coach.md](ai-coach.md) | Pianificatore della Kill Chain (algoritmo, punteggio, complessità) e servizio LLM (API, prompt, parser) |
+| [online.md](online.md) | Multigiocatore peer-to-peer: topologia, protocollo dei messaggi, modello di fiducia |
+| [laboratorio.md](laboratorio.md) | Cyber range Docker: topologia di rete, isolamento, bridge carte→comandi, API |
+| [test.md](test.md) | Strategia di verifica: test unitari, simulazione Monte Carlo, metriche di bilanciamento |
+| [panoramica.md](panoramica.md) | Sintesi del gioco e degli obiettivi didattici (contesto per i documenti tecnici) |
+| [CHANGELOG.md](CHANGELOG.md) | Storia delle modifiche |
 
-Documenti già presenti nella radice del progetto:
+Documenti di gioco nella radice: [regolamento.md](../regolamento.md) (regole v4, carte, mappa MITRE ATT&CK), [manuale_red.md](../manuale_red.md), [manuale_blue.md](../manuale_blue.md).
 
-- [regolamento.md](../regolamento.md): regole complete (v4), elenco carte e mappa MITRE ATT&CK.
-- [manuale_red.md](../manuale_red.md) e [manuale_blue.md](../manuale_blue.md): guide per i due ruoli.
-- [lab/](../lab/) e [cyber-range/](../cyber-range/): istruzioni operative dei due laboratori.
+## Convenzioni
 
-## Regola di manutenzione
-
-Ogni commit che cambia il comportamento del gioco, dell'AI Coach o del laboratorio deve:
-
-1. aggiornare il documento di questa cartella che descrive la parte toccata;
-2. aggiungere una voce in [CHANGELOG.md](CHANGELOG.md) con data e cosa cambia per chi gioca.
+- Percorsi di file relativi alla radice del repository (`src/engine/rules.ts`).
+- Identificatori come nel codice (`GameState`, `applica`, `forzaAttacco`).
+- Le carte sono indicate con il loro id: `K<fase>-<nn>` per il Red (fasi 1-7 della Kill Chain), `BP-`/`BD-`/`BR-` per il Blue (Prevenzione, Rilevamento, Risposta).
+- Le falle con il loro `sim_id` (`WEB-1`, `RETE-2`, …); `SAFE` indica un'area senza falla.
+- I valori numerici citati (costanti, percentuali) si riferiscono alla versione del commit in cui il documento è stato aggiornato.
