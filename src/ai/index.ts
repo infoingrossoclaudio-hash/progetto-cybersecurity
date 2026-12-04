@@ -1,4 +1,5 @@
 import { BLUE_CARDS, DANNI_K7, RED_CARDS, VULNS_BY_SIM_ID } from '../engine/data';
+import { modificatoreCondizioni } from '../engine/condizioni';
 import { getUnlockedSet } from '../engine/rules';
 import { AREAS, Categoria, CATEGORIE, GameAction, GameVista } from '../engine/types';
 
@@ -30,9 +31,10 @@ function nuoviSblocchi(v: GameVista, cardId: string): number {
 function valoreAcquisto(v: GameVista, cardId: string, difficile: boolean): number {
   const c = RED_CARDS[cardId];
   if (c.phase === 2) return 20 + nuoviSblocchi(v, cardId) * 6 - c.cost * 2;
-  const forza = (c.score ?? 0) + (v.red.xforceAttivo && c.requires_vuln ? 1 : 0);
+  // Il Red usa solo i punti forti/deboli della clinica che ha già scoperto
+  const forza = Math.max(0, (c.score ?? 0) + (v.red.xforceAttivo && c.requires_vuln ? 1 : 0) + modificatoreCondizioni(v.condizioni ?? [], cardId));
   const nota = difesaNotaRed(v, c.categoria!);
-  if (nota >= forza) return -1000; // so già che verrà fermato
+  if (forza <= 0 || nota >= forza) return -1000; // so già che verrà fermato
   // Difese coperte: più slot nascosti, più rischio (stima grezza)
   const coperte = v.blue.slot.filter((s) => !s.id).length;
   const rischio = coperte * (difficile ? 2.5 : 1.5) * Math.max(0, 5 - forza);
@@ -91,13 +93,14 @@ function minacce(v: GameVista): Record<Categoria, number> {
   const unl = getUnlockedSet(v.red.catena);
   for (const id of unl) {
     const c = RED_CARDS[id];
-    if (c.phase >= 3 && c.categoria) m[c.categoria] = Math.max(m[c.categoria], (c.score ?? 0) + (c.phase >= 6 ? 1 : 0));
+    // Il Blue conosce il profilo della sua clinica: un attacco già indebolito è meno minaccioso
+    if (c.phase >= 3 && c.categoria) m[c.categoria] = Math.max(m[c.categoria], (c.score ?? 0) + (c.phase >= 6 ? 1 : 0) + modificatoreCondizioni(v.condizioni ?? [], id));
   }
   // Fase successiva probabile: anche le carte a un passo di distanza
   for (const id of unl) {
     for (const u of RED_CARDS[id].unlocks) {
       const c = RED_CARDS[u];
-      if (c.phase >= 3 && c.categoria) m[c.categoria] = Math.max(m[c.categoria], (c.score ?? 0) - 1);
+      if (c.phase >= 3 && c.categoria) m[c.categoria] = Math.max(m[c.categoria], (c.score ?? 0) - 1 + modificatoreCondizioni(v.condizioni ?? [], u));
     }
   }
   if (!v.red.catena.length) {

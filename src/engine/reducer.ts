@@ -10,6 +10,7 @@ import {
   VULNS_BY_SIM_ID,
 } from './data';
 import { choice, normalizeSeed, sample, shuffle } from './rng';
+import { CONDIZIONI, CondizioneId, condizioneTocca, estraiProfilo, rngDerivato } from './condizioni';
 import {
   bersagliChiusura,
   checkVictory,
@@ -216,6 +217,7 @@ export function creaStato(options: SetupOptions = {}): GameState {
     registro: [],
     vincitore: null,
     causaVittoria: null,
+    condizioni: (options.condizioni ?? estraiProfilo(numericSeed)).map((id) => ({ id, scopertaDalRed: false })),
   };
 
   const cfg = THREAT_AGENTS_CONFIG[agent];
@@ -227,8 +229,87 @@ export function creaStato(options: SetupOptions = {}): GameState {
     'Ogni area della clinica nasconde una falla o una configurazione sicura: va scoperta prima di poterla sfruttare o chiudere.'
   );
 
+  if (state.condizioni.length) {
+    addLog(
+      state,
+      'Sistema',
+      'Profilo della clinica',
+      state.condizioni
+        .map((c) => `${CONDIZIONI[c.id].tipo === 'forte' ? 'Punto forte' : 'Punto debole'}: ${CONDIZIONI[c.id].nome} (${CONDIZIONI[c.id].effetto})`)
+        .join(' '),
+      'Ogni organizzazione è diversa: la stessa Kill Chain non funziona ovunque. Il Red deve scoprire i punti forti e deboli con la ricognizione.',
+      'Blue'
+    );
+  }
+
+  if (options.indiziIniziali !== false) indiziDiPartenza(state);
+
   inizioRound(state);
   return state;
+}
+
+/** Da dove arriva la falla che il Red conosce già a inizio partita (una fonte diversa per area). */
+const FONTE_INDIZIO: Record<AreaId, string> = {
+  WEB: 'Un post su un forum di sicurezza segnala il sito della clinica:',
+  RETE: 'Un elenco di indirizzi vulnerabili venduto sul dark web include la clinica:',
+  PERSONE: 'Un ex dipendente scontento racconta in un gruppo Telegram:',
+  FISICO: 'Una recensione di un paziente descrive la corsia:',
+  FORNITORI: 'Un broker di accessi iniziali mette in vendita un ingresso:',
+  IOT: 'Un motore di ricerca per dispositivi IoT mostra un apparato della clinica:',
+};
+
+/**
+ * Situazione di partenza diversa a ogni partita: il Red parte conoscendo una falla
+ * (come succede con le fughe di notizie e i broker di accessi), il Blue un'area dal suo ultimo audit.
+ * Usa un generatore separato derivato dal seed, così falle e mazzo non cambiano.
+ */
+function indiziDiPartenza(state: GameState): void {
+  const rnd = rngDerivato(state.seed, 0x51ed270b);
+  const vulnerabili = AREAS.filter((a) => state.superficie[a].vulnId !== 'SAFE');
+  let areaRed: AreaId | null = null;
+  if (vulnerabili.length) {
+    areaRed = vulnerabili[Math.floor(rnd() * vulnerabili.length)];
+    const s = state.superficie[areaRed];
+    s.vistaDalRed = true;
+    addLog(
+      state,
+      'Red',
+      `Informazione di partenza: ${areaRed}`,
+      `${FONTE_INDIZIO[areaRed]} ${VULNS_BY_SIM_ID[s.vulnId]?.name}.`,
+      'Molti attacchi reali partono da informazioni già in circolazione: fughe di dati, forum, broker che vendono accessi.',
+      'Red'
+    );
+  }
+  const altre = AREAS.filter((a) => a !== areaRed);
+  const areaBlue = altre[Math.floor(rnd() * altre.length)];
+  const sb = state.superficie[areaBlue];
+  sb.vistaDalBlue = true;
+  addLog(
+    state,
+    'Blue',
+    `Ultimo audit: ${areaBlue}`,
+    sb.vulnId === 'SAFE'
+      ? `L'audit dell'anno scorso ha verificato l'area ${areaBlue}: è configurata in modo sicuro.`
+      : `L'audit dell'anno scorso ha trovato in ${areaBlue}: ${VULNS_BY_SIM_ID[sb.vulnId]?.name}. Non è ancora stata corretta.`,
+    'Un audit periodico dice al difensore dove sono le falle prima che le trovi un attaccante.',
+    'Blue'
+  );
+}
+
+/** Rivela al Red una condizione del profilo (una volta sola) e lo scrive nel registro. */
+function scopriCondizione(state: GameState, id: CondizioneId, come: string): void {
+  const c = state.condizioni.find((x) => x.id === id);
+  if (!c || c.scopertaDalRed) return;
+  c.scopertaDalRed = true;
+  const d = CONDIZIONI[id];
+  addLog(
+    state,
+    'Red',
+    `${d.tipo === 'forte' ? 'Punto forte scoperto' : 'Punto debole scoperto'}: ${d.nome}`,
+    `${come} ${d.effetto}`,
+    d.realta,
+    'Red'
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -299,6 +380,21 @@ function risolviAttacco(state: GameState, rispostaId: string | null): void {
   if (slot) difeseUsate.push(slot.id);
   if (rispostaId) difeseUsate.push(rispostaId);
   state.attaccoInCorso = null;
+
+  if (fermato && difesa === 0) {
+    // Nessuna difesa schierata: l'attacco è caduto per il profilo della clinica
+    state.red.bruciateQuestoRound.push(atk.cardId);
+    state.ultimoEsito = { cardId: atk.cardId, riuscito: false, punteggio: atk.punteggio, difesa, categoria: atk.categoria, difeseUsate, pazienti: [], round: state.round };
+    const cause = state.condizioni.filter((x) => condizioneTocca(x.id, atk.cardId) && CONDIZIONI[x.id].tipo === 'forte');
+    addLog(
+      state,
+      'Blue',
+      `Attacco a vuoto: ${c.name}`,
+      `${c.name} non ha effetto: ${cause.map((x) => CONDIZIONI[x.id].nome.toLowerCase()).join(', ') || 'la clinica resiste'}.`,
+      'Non serve sempre una carta difesa: buone pratiche quotidiane (formazione, MFA, aggiornamenti) fermano molti attacchi da sole.'
+    );
+    return;
+  }
 
   if (fermato) {
     if (slot) slot.rivelata = true;
@@ -526,6 +622,13 @@ export function applica(prevState: GameState, action: GameAction): GameState {
 
       if (!state.red.catena.includes(c.id)) state.red.catena.push(c.id);
 
+      // La ricognizione giusta rivela il profilo della clinica
+      if (!waf) {
+        for (const x of state.condizioni) {
+          if (CONDIZIONI[x.id].rivelataDa.includes(c.id)) scopriCondizione(state, x.id, `${c.name} rivela un dettaglio sulla clinica:`);
+        }
+      }
+
       const esito = waf
         ? 'Il WAF della clinica blocca lo scanner: nessuna informazione.'
         : viste.length
@@ -577,13 +680,18 @@ export function applica(prevState: GameState, action: GameAction): GameState {
       }
 
       state.red.attacchiFattiQuestoRound += 1;
-      const { forza, xforce } = forzaAttacco(state, c.id);
+      const { forza, xforce, modProfilo } = forzaAttacco(state, c.id);
+      // Il Red scopre "a sue spese" le condizioni che toccano questo attacco
+      for (const x of state.condizioni) {
+        if (condizioneTocca(x.id, c.id)) scopriCondizione(state, x.id, `Durante l'attacco "${c.name}" ti accorgi che:`);
+      }
       if (xforce) state.red.xforceAttivo = false;
       const cat = c.categoria!;
       const schierata = difesaSchierata(state, cat);
       state.attaccoInCorso = {
         cardId: c.id,
         punteggio: forza,
+        modProfilo,
         categoria: cat,
         difesa: forzaDifesa(state, cat),
         difesaSlotUid: schierata.slotUid,

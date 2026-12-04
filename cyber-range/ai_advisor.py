@@ -85,13 +85,25 @@ def build_prompt(side: str, state: dict, question: str, options: list[str]) -> t
     avversario = "Blue" if side == "Red" else "Red"
     system = (
         f"Sei il coach {side} Team del gioco di cybersecurity BREACH (ospedale Clinica Santa Venera). "
-        "Scegli tra le opzioni date usando SOLO la loro lettera. Rispondi in italiano con 3 righe, niente altro:\n"
+        "Scegli tra le opzioni date usando SOLO la loro lettera. Rispondi in italiano con queste righe, niente altro:\n"
         "PRINCIPALE: <lettera> - <perché tattico, max 18 parole>\n"
         "ALTERNATIVA: <altra lettera> - <perché, max 18 parole>\n"
         f"CONTROMOSSA: <cosa farà {avversario}, max 18 parole>"
     )
+    pa = str(state.get("percorsoA") or "").strip()
+    pb = str(state.get("percorsoB") or "").strip()
+    if pa:
+        system += (
+            "\nPERCORSO: <1 o 2> - <quale Kill Chain completa seguire e perché, max 20 parole>"
+            if side == "Red"
+            else "\nPERCORSO: <1 o 2> - <quale Kill Chain del Red presidiare per prima e perché, max 20 parole>"
+        )
     opts = "\n".join(f"{LETTERS[i]}) {_strip_tags(m)}" for i, m in enumerate(options))
     user = f"Stato: {build_context(side, state)}.\nOpzioni:\n{opts}"
+    if pa:
+        user += f"\nKill Chain 1: {pa[:260]}"
+        if pb:
+            user += f"\nKill Chain 2: {pb[:260]}"
     if question.strip():
         user += f"\nDomanda del giocatore: {question.strip()[:120]}"
     return system, user
@@ -128,9 +140,9 @@ def _explanation(s: str) -> str:
     return s.strip().strip('"').strip()
 
 
-def parse_three_lines(text: str, options: list[str], side: str) -> dict:
+def parse_three_lines(text: str, options: list[str], side: str, has_paths: bool = False, has_b: bool = False) -> dict:
     n = len(options)
-    p_line = a_line = c_line = ""
+    p_line = a_line = c_line = k_line = ""
     for raw_line in text.splitlines():
         line = raw_line.strip().lstrip("-*• ").replace("**", "")
         up = line.upper()
@@ -140,6 +152,8 @@ def parse_three_lines(text: str, options: list[str], side: str) -> dict:
             a_line = line.split(":", 1)[1].strip()
         elif (up.startswith("CONTROMOSSA") or up.startswith("RISCHIO")) and ":" in line:
             c_line = line.split(":", 1)[1].strip()
+        elif up.startswith("PERCORSO") and ":" in line:
+            k_line = line.split(":", 1)[1].strip()
 
     p_idx = _letter_index(p_line, n)
     if p_idx is None:
@@ -184,7 +198,23 @@ def parse_three_lines(text: str, options: list[str], side: str) -> dict:
         },
         "rischio_avversario": clean_exp(c_line, "L'avversario preparerà contromisure sulle aree più esposte."),
         "mitre": extract_mitre(scelte, side),
+        "percorso": parse_percorso(k_line, side, has_b) if has_paths else None,
     }
+
+
+def parse_percorso(line: str, side: str, has_b: bool) -> dict:
+    m = re.match(r"^\s*\(?\s*(?:percorso\s+|kill chain\s+)?([12ABab])\b", line, re.I)
+    scelta = {"1": "A", "2": "B"}.get(m.group(1), m.group(1).upper()) if m else "A"
+    if scelta == "B" and not has_b:
+        scelta = "A"
+    spieg = _explanation(re.sub(r"^\s*(?:percorso\s+|kill chain\s+)?[12]\b", "", line, flags=re.I)) if line else ""
+    if len(spieg) < 12:
+        spieg = (
+            "È la catena con meno rischio di essere fermata rispetto alle difese e al profilo noti della clinica."
+            if side == "Red"
+            else "È la catena che il Red può completare prima: conviene coprire subito il suo primo attacco scoperto."
+        )
+    return {"scelta": scelta, "spiegazione": spieg[:220]}
 
 
 def query_ollama(side: str, state: dict, question: str) -> dict:
@@ -199,7 +229,7 @@ def query_ollama(side: str, state: dict, question: str) -> dict:
             "temperature": 0.8,
             "top_p": 0.9,
             "seed": random.randint(1, 2**31 - 1),
-            "num_predict": 110,
+            "num_predict": 150,
             # 384 tagliava l'inizio del prompt (istruzioni comprese): ora ci sta tutto
             "num_ctx": 1024,
             "num_thread": 2,
@@ -221,7 +251,9 @@ def query_ollama(side: str, state: dict, question: str) -> dict:
     elapsed = round(time.time() - t0, 1)
 
     content = raw.get("message", {}).get("content", "")
-    advice = parse_three_lines(content, options, side)
+    advice = parse_three_lines(
+        content, options, side, has_paths=bool(state.get("percorsoA")), has_b=bool(state.get("percorsoB"))
+    )
     return {
         "ok": True,
         "model": MODEL,

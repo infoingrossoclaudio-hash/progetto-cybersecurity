@@ -1,3 +1,5 @@
+import type { CondizioneId } from './condizioni';
+
 /**
  * BREACH v4 — tipi del motore di gioco (regole semplificate).
  * Vedi regolamento.md.
@@ -140,6 +142,8 @@ export type Phase = 'TURNO_BLUE' | 'TURNO_RED' | 'RISPOSTA_BLUE' | 'FINE_PARTITA
 export interface PendingAttack {
   cardId: string;
   punteggio: number;
+  /** Modificatore del profilo della clinica già incluso nel punteggio. */
+  modProfilo?: number;
   categoria: Categoria;
   /** Forza della difesa schierata (già comprensiva di bonus). */
   difesa: number;
@@ -214,11 +218,17 @@ export interface GameState {
   registro: LogEntry[];
   vincitore: PlayerSide | null;
   causaVittoria: string | null;
+  /** Profilo della clinica per questa partita (punti forti e deboli). */
+  condizioni: Array<{ id: CondizioneId; scopertaDalRed: boolean }>;
 }
 
 export interface SetupOptions {
   seed?: number | string;
   threatAgent?: ThreatAgentId;
+  /** Forza un profilo della clinica (test, tutorial). Default: estratto dal seed. */
+  condizioni?: CondizioneId[];
+  /** Situazione di partenza: il Red conosce già una falla, il Blue un'area. Default true. */
+  indiziIniziali?: boolean;
 }
 
 export type GameAction =
@@ -299,4 +309,8 @@ export interface GameVista {
   }>;
   vincitore: PlayerSide | null;
   causaVittoria: string | null;
+  /** Condizioni del profilo note a chi guarda (il Blue le vede tutte, il Red solo quelle scoperte). */
+  condizioni: CondizioneId[];
+  /** Quante condizioni il Red non ha ancora scoperto (0 per il Blue). */
+  condizioniNascoste: number;
 }

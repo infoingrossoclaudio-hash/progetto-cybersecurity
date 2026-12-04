@@ -1,0 +1,63 @@
+# Changelog
+
+Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia per chi gioca; i dettagli tecnici sono nei documenti collegati.
+
+## 2026-12-04
+
+### Situazione di partenza sempre diversa
+- Il Red parte conoscendo già una falla vera (da un forum, dal dark web, da un ex dipendente...), il Blue un'altra area dal suo ultimo audit.
+- La mappa a inizio partita non è più sempre "tutto coperto": cambia a ogni partita.
+- Dettagli: [profilo-clinica.md](profilo-clinica.md#situazione-di-partenza).
+
+### Profilo della clinica: ogni partita è diversa
+- A ogni partita la clinica ha **due punti forti e un punto debole** estratti dal seed (es. personale formato contro il phishing, MFA, PC obsoleti). Modificano la forza degli attacchi che toccano.
+- Un attacco con forza 0 **va a vuoto anche senza difese**: la clinica resiste da sola.
+- Il Blue conosce il profilo; il Red lo scopre con la ricognizione giusta o quando un attacco ne viene influenzato.
+- L'IA avversaria usa solo le caratteristiche che conosce.
+- Bilanciamento invariato (scarti entro 3 punti percentuali); la Kill Chain più frequente passa, ad esempio con l'APT, dal 47% al 34% delle partite.
+- Dettagli: [profilo-clinica.md](profilo-clinica.md).
+
+### AI Coach: Kill Chain complete, non solo la prossima carta
+- Nuovo **pianificatore** che calcola due Kill Chain complete fino all'azione finale: percorso A e percorso B alternativo, senza attacchi in comune.
+- Per ogni passo: forza prevista, falle da scoprire (con probabilità), effetto del profilo della clinica.
+- Per il Blue: Kill Chain più probabile del Red, attacchi coperti e scoperti, dove fermarlo e con quale carta.
+- L'LLM riceve i due percorsi e indica quale seguire (o presidiare) e perché.
+- Tasti **EVIDENZIA PASSO** / **EVIDENZIA CARTA**.
+- Dettagli: [ai-coach.md](ai-coach.md).
+
+### AI Coach: risposte varie e carta evidenziata
+- Mosse proposte all'LLM in ordine casuale (prima la mossa del motore era sempre la prima e il modello la sceglieva quasi sempre).
+- Il modello risponde con una lettera, il server rimette il nome esatto della carta.
+- Più contesto di gioco nel prompt, temperatura più alta, seed casuale, contesto da 1024 token (prima 384, che tagliava le istruzioni).
+- La carta consigliata dall'LLM diventa quella evidenziata nella mano, anche senza modalità consigli; tasto EVIDENZIA anche sul piano B.
+
+### Documentazione
+- Nuova cartella `docs/` con panoramica, architettura, profilo della clinica, AI Coach, laboratorio e questo changelog.
+
+### Altre modifiche del giorno
+- AI Coach con LLM locale (Ollama, Qwen2.5) sulla VM del laboratorio, tab AI COACH con strategia principale e alternativa, codici MITRE reali.
+- Browser simulato cliccabile con il sito della Clinica Santa Venera (login, SQL injection sui referti, robots.txt, backup esposto), 404 e errori DNS realistici, cronologia con avanti/indietro.
+- Tutte le schermate delle app rese cliccabili (OSINT, data breach, scansione vulnerabilità, posta di phishing, login).
+- Terminale reale sempre attivo con riquadro didattico che spiega l'output e la tecnica MITRE.
+- Report PDF con la trascrizione reale dei terminali Red e Blue.
+
+## 2026-12-03
+- Mappa **MITRE ATT&CK** di tutte le carte, matrice in partita e nel report.
+- Pubblicazione automatica su **GitHub Pages**.
+- **Laboratorio reale**: versione VirtualBox (Kali contro Metasploitable) e versione Docker (terminale Kali nel browser, bersaglio DVWA, rete isolata).
+- Postazione **SOC del Blue Team** live e collegamento delle carte ai terminali reali tramite bridge.
+- Online: terminale live separato per lato.
+
+## 2026-12-02
+- Partita **online** con lobby e codice (chi crea la partita fa da server).
+- **Report PDF** della partita con tutta la Kill Chain e i comandi del terminale (sostituisce il replay deterministico).
+- Le app (phishing, browser...) si aprono subito quando si gioca la carta.
+- Correzioni al tutorial.
+
+## 2026-12-01
+- Interfaccia ridisegnata senza scorrimento, menu di pausa, consigli tattici, audio di fine partita.
+
+## 2026-11-30
+- Primo commit del progetto.
+- Terminale Kali simulato, schermate delle app (Shodan, phishing...), guida laterale della Kill Chain, tutorial della prima partita.
+- **Regole v4** semplificate: 6 categorie, regola "stessa categoria con forza uguale o maggiore", albero della Kill Chain al posto della mano per il Red.

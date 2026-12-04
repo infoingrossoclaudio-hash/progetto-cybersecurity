@@ -11,6 +11,7 @@ import { GameAction, GameVista, PlayerSide, TraceId } from '../../engine/types';
 import { CardBackView, CardView } from './CardView';
 import { CyberTerminal } from './CyberTerminal';
 import { AiAdvisorPanel } from './AiAdvisorPanel';
+import { ProfiloClinica } from './PercorsiCoach';
 import { KillChainGuide } from './KillChainGuide';
 import { MitrePanel } from './MitrePanel';
 import { EventLog } from './EventLog';
@@ -1081,7 +1082,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             {rightTab === 'mitre' && <MitrePanel vista={vista} />}
 
             {rightTab === 'kc' && (
-              <KillChainGuide vista={vista} legal={legal} viewerSide={viewerSide} />
+              <>
+                <ProfiloClinica vista={vista} />
+                <KillChainGuide vista={vista} legal={legal} viewerSide={viewerSide} />
+              </>
             )}
 
             {rightTab === 'card' && (

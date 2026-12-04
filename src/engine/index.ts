@@ -6,3 +6,5 @@ export * from './reducer';
 export * from './vista';
 export * from './replay';
 export * from './mitre';
+export * from './condizioni';
+export * from './planner';

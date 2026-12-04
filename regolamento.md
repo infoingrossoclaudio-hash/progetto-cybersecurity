@@ -400,3 +400,14 @@ Ogni carta Red corrisponde a una o più tecniche del framework MITRE ATT&CK (Ent
 | Comunicazione verificata | — Comunicazione di crisi: fuori dal perimetro di ATT&CK. |
 | Takedown del dominio sosia | M1056 Pre-compromise |
 | Smentita rapida dal canale ufficiale | — Risposta alla disinformazione: framework DISARM. |
+
+## 16. Ogni partita è diversa
+
+Oltre alle falle nascoste nelle aree, a ogni partita cambiano:
+
+- **Situazione di partenza.** Il Red conosce già una falla vera (arriva da un forum, dal dark web, da un ex dipendente…). Il Blue conosce un'altra area grazie all'audit dell'anno precedente. Il Blue non sa quale falla conosce il Red.
+- **Profilo della clinica.** Due punti forti e un punto debole, in ambiti diversi. Un punto forte toglie forza agli attacchi che tocca (es. *Personale formato contro il phishing*: phishing −2), un punto debole ne aggiunge (es. *PC di reparto con sistema obsoleto*: attacchi PC +1). Un attacco con forza 0 va a vuoto anche senza difese.
+- Il Blue conosce il profilo della sua clinica. Il Red lo scopre con la ricognizione giusta oppure quando un attacco ne viene influenzato.
+
+Elenco completo delle caratteristiche e di cosa le rivela: [docs/profilo-clinica.md](docs/profilo-clinica.md).
+

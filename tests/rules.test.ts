@@ -13,7 +13,8 @@ import {
 } from '../src/engine';
 import type { GameState } from '../src/engine/types';
 
-const base = (): GameState => creaStato({ seed: 42, threatAgent: 'Criminalità organizzata' });
+// Profilo della clinica vuoto: questi test controllano le regole base, senza punti forti/deboli
+const base = (): GameState => creaStato({ seed: 42, threatAgent: 'Criminalità organizzata', condizioni: [], indiziIniziali: false });
 
 describe('BREACH v4 — regole', () => {
   it('dati caricati e coerenti', () => {

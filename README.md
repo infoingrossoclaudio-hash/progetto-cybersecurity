@@ -8,6 +8,8 @@ Gioco di carte Red Team vs Blue Team sulla cybersecurity in un ospedale (Clinica
 Non serve installare niente. Si gioca contro l'IA, in due sullo stesso computer, o **online** (lobby con codice).
 
 ## 📘 Documenti
+
+- [docs/](docs/README.md) — documentazione tecnica e didattica completa (architettura, profilo della clinica, AI Coach, laboratorio, changelog)
 - **[regolamento.md](regolamento.md)** — le regole v4 e la mappa MITRE ATT&CK di tutte le carte
 - **[manuale_red.md](manuale_red.md)** / **[manuale_blue.md](manuale_blue.md)** — guide all'attacco e alla difesa
 - **[cyber-range/](cyber-range/)** e **[lab/](lab/)** — i laboratori reali (vedi sotto)

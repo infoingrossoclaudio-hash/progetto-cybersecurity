@@ -1,4 +1,5 @@
 import { BLUE_CARDS, RED_CARDS, RED_CARDS_LIST, THREAT_AGENTS_CONFIG, VULNS_BY_SIM_ID } from './data';
+import { modificatoreCondizioni } from './condizioni';
 import { AREAS, AreaId, Categoria, GameAction, GameState, PlayerSide } from './types';
 
 /* ------------------------------------------------------------------ */
@@ -91,10 +92,15 @@ export function k1Utilizzabile(state: GameState, cardId: string): boolean {
 /*  Forze                                                               */
 /* ------------------------------------------------------------------ */
 
-export function forzaAttacco(state: GameState, cardId: string): { forza: number; xforce: boolean } {
+export function forzaAttacco(state: GameState, cardId: string): { forza: number; xforce: boolean; modProfilo: number } {
   const c = RED_CARDS[cardId];
   const xforce = Boolean(state.red.xforceAttivo && c.requires_vuln !== null);
-  return { forza: (c.score ?? 0) + (xforce ? 1 : 0), xforce };
+  // Profilo della clinica: punti forti abbassano la forza, punti deboli la alzano (minimo 0)
+  const modProfilo = modificatoreCondizioni(
+    (state.condizioni ?? []).map((x) => x.id),
+    cardId
+  );
+  return { forza: Math.max(0, (c.score ?? 0) + (xforce ? 1 : 0) + modProfilo), xforce, modProfilo };
 }
 
 /** Bonus delle carte di supporto e del piano di risposta su una categoria. */

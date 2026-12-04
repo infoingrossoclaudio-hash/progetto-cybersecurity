@@ -3,6 +3,8 @@ import { BLUE_CARDS, RED_CARDS, THREAT_AGENTS_CONFIG } from '../../engine/data';
 import { MITRE_BLUE, MITRE_RED } from '../../engine/mitre';
 import { AREAS, GameAction, GameVista, PlayerSide } from '../../engine/types';
 import { spiegaMossa } from '../didattica';
+import { percorsoInBreve, pianificaPercorsi } from '../../engine/planner';
+import { PercorsiCoach, ProfiloClinica } from './PercorsiCoach';
 
 interface StrategyItem {
   titolo?: string;
@@ -15,6 +17,8 @@ interface AiAdvice {
   strategia_alternativa: StrategyItem;
   rischio_avversario: string;
   mitre: string;
+  /** Quale dei due percorsi della Kill Chain l'LLM consiglia e perché. */
+  percorso?: { scelta: 'A' | 'B'; spiegazione: string } | null;
 }
 
 interface AiAdvisorPanelProps {
@@ -183,6 +187,8 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
     };
   }, [aiUrl]);
 
+  const percorsi = useMemo(() => pianificaPercorsi(vista), [vista]);
+
   const askLlm = async () => {
     setLoading(true);
     const agentCfg = THREAT_AGENTS_CONFIG[vista.threatAgent];
@@ -224,6 +230,8 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       aree,
       mosseLegali: orderedLegal.map((a) => formatActionLabel(a, vista)),
       mossaEuristica: recommendedAction ? formatActionLabel(recommendedAction, vista) : '',
+      percorsoA: percorsoInBreve(percorsi.principale),
+      percorsoB: percorsoInBreve(percorsi.alternativo),
     };
 
     try {
@@ -301,6 +309,15 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
         Analizza lo stato attuale del Round {vista.round} ({isRed ? `Risorse ${vista.red.risorse}` : `Budget ${vista.blue.budget}`}) con un <strong>LLM locale sulla VM</strong> e propone strategia principale + piano B alternativo.
       </div>
+
+      <ProfiloClinica vista={vista} />
+
+      <PercorsiCoach
+        vista={vista}
+        legal={legal}
+        sceltaLlm={advice?.percorso?.scelta ?? null}
+        onEvidenzia={onLlmRecommendation ? (a) => onLlmRecommendation(a) : undefined}
+      />
 
       <form
         onSubmit={(ev) => {
@@ -421,6 +438,15 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
               {advice.strategia_alternativa?.spiegazione}
             </div>
           </div>
+
+          {advice.percorso && (
+            <div style={{ padding: '7px 10px', borderRadius: 5, background: 'rgba(15, 22, 34, 0.5)', border: '1px solid var(--border-subtle)', fontSize: '0.72rem', lineHeight: 1.4 }}>
+              <strong style={{ color: '#c9d1d9' }}>
+                {isRed ? `Kill Chain consigliata: percorso ${advice.percorso.scelta}` : `Kill Chain da presidiare: ${advice.percorso.scelta === 'A' ? 'la più probabile' : "l'alternativa"}`}
+              </strong>{' '}
+              — {advice.percorso.spiegazione}
+            </div>
+          )}
 
           <div style={{ padding: '7px 10px', borderRadius: 5, background: 'rgba(15, 22, 34, 0.5)', border: '1px solid var(--border-subtle)', fontSize: '0.72rem', lineHeight: 1.4 }}>
             <strong style={{ color: '#c9d1d9' }}>Contromossa avversario:</strong> {advice.rischio_avversario}
