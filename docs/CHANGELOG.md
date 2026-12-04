@@ -6,7 +6,7 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ### HexStrike AI integrato in partita + Qwen 2.5 3B su Oracle ARM64
 - **HexStrike come attaccante AI (Blue vs AI):** quando giochi Blue contro l'IA, le carte Red giocate dall'IA eseguono sonde reali tramite HexStrike contro `bersaglio` (rete isolata `internal: true`) attraverso il bridge sicuro `/api/ai` (`action: "hexstrike_probe"`), senza esporre la porta `:8888`. Il banner nel terminale mostra l'esito, l'output reale espandibile e segnala subito se il firewall Blue (`ban-red`) ha bloccato il traffico.
-- **HexStrike come consigliere Red + Qwen 2.5 3B:** aggiornato `ai_advisor.py` e `setup-ai.sh` al modello `qwen2.5:3b` (4 thread ARM64 su Oracle Cloud 24 GB RAM) per ragionamenti Kill Chain più accurati. Dal lato Red, `AiAdvisorPanel` affianca a Qwen il riquadro **HexStrike AI · Consigliere offensivo** con superficie/rischio reali di `bersaglio`, catena d'attacco suggerita e pulsante **SONDA REALE**.
+- **HexStrike come consigliere Red + Qwen 2.5 3B:** aggiornato `ai_advisor.py` e `setup-ai.sh` al modello `qwen2.5:3b` (4 thread ARM64 su Oracle Cloud 24 GB RAM) per ragionamenti Kill Chain più accurati. Dal lato Red, `AiAdvisorPanel` affianca a Qwen il riquadro **HexStrike AI · Consigliere offensivo** con superficie/rischio reali di `bersaglio` (pre-caricata in cache), catena d'attacco suggerita e pulsante **SONDA REALE** (con invalidazione cache HexStrike per riflettere in diretta `ban-red`).
 - Aggiornati [ai-coach.md](ai-coach.md) e [laboratorio.md](laboratorio.md).
 
 ### Laboratorio: overlay HexStrike AI isolato (MCP privato)

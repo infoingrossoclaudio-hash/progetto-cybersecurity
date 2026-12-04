@@ -12,6 +12,7 @@ import os
 import random
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -24,8 +25,9 @@ MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:3b")
 OLLAMA_THREADS = int(os.environ.get("OLLAMA_THREADS", "4"))
 HEXSTRIKE_URL = os.environ.get("HEXSTRIKE_URL", "http://127.0.0.1:8888").rstrip("/")
 
-# Cache breve (60s) per l'intelligence HexStrike su bersaglio, così non rallenta il Coach LLM
+# Cache (5 min) per l'intelligence HexStrike su bersaglio, così Qwen non attende mai
 _HEX_INTEL_CACHE: dict = {"ts": 0.0, "data": None}
+_HEX_INTEL_LOCK = threading.Lock()
 
 
 def _http_json(url: str, payload: dict | None = None, timeout: float = 10.0) -> dict:
@@ -60,24 +62,40 @@ def check_hexstrike() -> dict:
         return {"ok": False, "version": None, "toolsCount": 0, "tools": []}
 
 
-def fetch_hexstrike_intel() -> dict | None:
+def fetch_hexstrike_intel(allow_wait: bool = True) -> dict | None:
     """Interroga gli endpoint intelligence di HexStrike sul solo target interno http://bersaglio."""
     now = time.time()
-    if _HEX_INTEL_CACHE["data"] and (now - _HEX_INTEL_CACHE["ts"]) < 60.0:
+    if _HEX_INTEL_CACHE["data"] and (now - _HEX_INTEL_CACHE["ts"]) < 300.0:
         return _HEX_INTEL_CACHE["data"]
-    try:
-        profile_res = _http_json(
-            f"{HEXSTRIKE_URL}/api/intelligence/analyze-target",
-            {"target": "http://bersaglio", "analysis_type": "comprehensive"},
-            timeout=6.0,
-        )
-        chain_res = _http_json(
-            f"{HEXSTRIKE_URL}/api/intelligence/create-attack-chain",
-            {"target": "http://bersaglio", "objective": "comprehensive"},
-            timeout=6.0,
-        )
-        profile = profile_res.get("target_profile") or {}
-        chain = chain_res.get("attack_chain") or {}
+    if not allow_wait:
+        threading.Thread(target=fetch_hexstrike_intel, args=(True,), daemon=True).start()
+        return _HEX_INTEL_CACHE["data"]
+    with _HEX_INTEL_LOCK:
+        now = time.time()
+        if _HEX_INTEL_CACHE["data"] and (now - _HEX_INTEL_CACHE["ts"]) < 300.0:
+            return _HEX_INTEL_CACHE["data"]
+        profile: dict = {}
+        chain: dict = {}
+        try:
+            profile_res = _http_json(
+                f"{HEXSTRIKE_URL}/api/intelligence/analyze-target",
+                {"target": "http://bersaglio", "analysis_type": "comprehensive"},
+                timeout=15.0,
+            )
+            profile = profile_res.get("target_profile") or {}
+        except Exception as exc:
+            print(f"[HEXSTRIKE] analyze-target warning: {exc}", file=sys.stderr, flush=True)
+        try:
+            chain_res = _http_json(
+                f"{HEXSTRIKE_URL}/api/intelligence/create-attack-chain",
+                {"target": "http://bersaglio", "objective": "comprehensive"},
+                timeout=15.0,
+            )
+            chain = chain_res.get("attack_chain") or {}
+        except Exception as exc:
+            print(f"[HEXSTRIKE] create-attack-chain warning: {exc}", file=sys.stderr, flush=True)
+        if not profile and not chain:
+            return None
         steps = chain.get("steps") or []
         top_steps = []
         for s in steps[:3]:
@@ -97,11 +115,9 @@ def fetch_hexstrike_intel() -> dict | None:
             "targetType": str(profile.get("target_type", "web_application")),
             "steps": top_steps,
         }
-        _HEX_INTEL_CACHE["ts"] = now
+        _HEX_INTEL_CACHE["ts"] = time.time()
         _HEX_INTEL_CACHE["data"] = intel
         return intel
-    except Exception:
-        return None
 
 
 def _is_blocked_output(stdout: str, stderr: str, rc: int) -> bool:
@@ -182,6 +198,13 @@ def run_hexstrike_probe(card_id: str) -> dict:
         payload = {"target": "bersaglio", "scan_type": "-sV", "ports": "80", "additional_args": "--host-timeout 8s"}
         label = "Ricognizione attiva del bersaglio"
 
+    # Pulisce la cache interna di HexStrike così ogni sonda invia traffico reale su lab
+    # e rispetta in diretta eventuali regole ban-red (iptables DROP) del Blue Team.
+    try:
+        _http_json(f"{HEXSTRIKE_URL}/api/cache/clear", {}, timeout=3.0)
+    except Exception:
+        pass
+    payload["use_cache"] = False
     res = _http_json(f"{HEXSTRIKE_URL}{endpoint}", payload, timeout=18.0)
     elapsed = round(time.time() - t0, 1)
     stdout = str(res.get("stdout") or "")
@@ -418,7 +441,7 @@ def parse_percorso(line: str, side: str, has_b: bool) -> dict:
 
 def query_ollama(side: str, state: dict, question: str) -> dict:
     options = pick_options(state)
-    hex_intel = fetch_hexstrike_intel() if side == "Red" else None
+    hex_intel = fetch_hexstrike_intel(allow_wait=False) if side == "Red" else None
     system, user_msg = build_prompt(side, state, question, options, hex_intel=hex_intel)
     payload = {
         "model": MODEL,
@@ -531,4 +554,5 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    threading.Thread(target=fetch_hexstrike_intel, args=(True,), daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
