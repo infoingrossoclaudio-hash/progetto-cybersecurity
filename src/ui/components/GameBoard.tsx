@@ -993,7 +993,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               style={
                 rightTab === 'kali'
                   ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }
-                  : { position: 'absolute', inset: 0, visibility: 'hidden', pointerEvents: 'none', zIndex: -1 }
+                  : { position: 'absolute', inset: 0, visibility: 'hidden', opacity: 0, pointerEvents: 'none', zIndex: -1, overflow: 'hidden' }
               }
             >
               <CyberTerminal
@@ -1003,6 +1003,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 playMode={playMode}
                 isWide={isWideTerminal}
                 onToggleWide={toggleWideTerminal}
+                isTabActive={rightTab === 'kali'}
               />
             </div>
 

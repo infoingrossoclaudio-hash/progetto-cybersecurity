@@ -52,6 +52,8 @@ interface CyberTerminalProps {
   playMode?: 'vs_ai' | 'hotseat' | 'online';
   isWide?: boolean;
   onToggleWide?: () => void;
+  /** False quando un altro tab destro (AI Coach, Pazienti, Log...) è attivo: nasconde gli iframe senza smontarli. */
+  isTabActive?: boolean;
 }
 
 const DEFAULT_LAB_BASE = 'https://breach-lab.taila808af.ts.net';
@@ -177,6 +179,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   playMode,
   isWide = false,
   onToggleWide,
+  isTabActive = true,
 }) => {
   const isRed = viewerSide === 'Red';
   const [liveSide, setLiveSide] = useState<PlayerSide>(viewerSide);
@@ -885,9 +888,9 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
             style={{
               position: 'absolute',
               inset: 0,
-              visibility: activeWin === 'terminale' ? 'visible' : 'hidden',
-              pointerEvents: activeWin === 'terminale' ? 'auto' : 'none',
-              zIndex: activeWin === 'terminale' ? 2 : 1,
+              visibility: isTabActive && activeWin === 'terminale' ? 'visible' : 'hidden',
+              pointerEvents: isTabActive && activeWin === 'terminale' ? 'auto' : 'none',
+              zIndex: isTabActive && activeWin === 'terminale' ? 2 : 1,
             }}
             toolbar={
               <div className="dk-menubar">
@@ -953,8 +956,8 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                       height: '100%',
                       border: 0,
                       background: '#0b0e13',
-                      visibility: activeWin === 'terminale' && liveSide === 'Red' ? 'visible' : 'hidden',
-                      pointerEvents: activeWin === 'terminale' && liveSide === 'Red' ? 'auto' : 'none',
+                      visibility: isTabActive && activeWin === 'terminale' && liveSide === 'Red' ? 'visible' : 'hidden',
+                      pointerEvents: isTabActive && activeWin === 'terminale' && liveSide === 'Red' ? 'auto' : 'none',
                       zIndex: liveSide === 'Red' ? 2 : 1,
                     }}
                   />
@@ -970,8 +973,8 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                       height: '100%',
                       border: 0,
                       background: '#07101c',
-                      visibility: activeWin === 'terminale' && liveSide === 'Blue' ? 'visible' : 'hidden',
-                      pointerEvents: activeWin === 'terminale' && liveSide === 'Blue' ? 'auto' : 'none',
+                      visibility: isTabActive && activeWin === 'terminale' && liveSide === 'Blue' ? 'visible' : 'hidden',
+                      pointerEvents: isTabActive && activeWin === 'terminale' && liveSide === 'Blue' ? 'auto' : 'none',
                       zIndex: liveSide === 'Blue' ? 2 : 1,
                     }}
                   />
