@@ -12,6 +12,7 @@ type RouteKey =
   | 'referti'
   | 'contatti'
   | 'admin'
+  | 'phish'
   | 'robots'
   | 'backup'
   | 'doc_org'
@@ -22,6 +23,7 @@ type RouteKey =
 function parseRoute(rawUrl: string): RouteKey {
   const u = rawUrl.trim().toLowerCase();
   if (u.includes('mitre')) return 'mitre';
+  if (u.includes('santavenera-portal.org') || u.includes('santavenera-')) return 'phish';
   if (u.includes('robots.txt')) return 'robots';
   if (u.includes('organigramma')) return 'doc_org';
   if (u.includes('turni')) return 'doc_turni';
@@ -65,6 +67,62 @@ export const FakeClinicBrowser: React.FC<FakeBrowserProps> = ({ url, onNavigate,
 
   // Stato interattivo Prenotazione rapida
   const [bookingSent, setBookingSent] = useState(false);
+
+  if (route === 'phish') {
+    return (
+      <div style={{ padding: 14, fontFamily: 'system-ui, sans-serif', color: '#1f2328', background: '#fff5f5', minHeight: '100%' }}>
+        <div style={{ background: '#cf222e', color: '#fff', padding: '8px 12px', borderRadius: 4, fontSize: '0.72rem', fontWeight: 700, marginBottom: 10 }}>
+          ⚠ SITO CLONE PHISHING: <code>login.santavenera-portal.org</code> (dominio falso, NON <code>santavenera.lab</code>!)
+        </div>
+        <div style={{ ...cardStyle, maxWidth: 320, margin: '0 auto' }}>
+          <div style={{ fontWeight: 800, color: '#0f3d5e', marginBottom: 8 }}>✚ Accesso Urgente Turni — Clinica Santa Venera</div>
+          {loginState === 'ok' ? (
+            <div style={{ background: '#ffebe9', border: '1px solid #ff8182', color: '#cf222e', padding: 8, borderRadius: 4, fontSize: '0.72rem' }}>
+              <strong>CREDENZIALI CATTURATE (MITRE T1566.002)!</strong>
+              <div style={{ fontFamily: 'var(--font-mono)', marginTop: 4 }}>
+                {loginUser || 'operatore@santavenera.lab'} / {loginPass || '••••••'}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginState('idle');
+                  onNavigate('https://www.santavenera.lab/');
+                }}
+                style={{ ...secondaryBtnStyle, marginTop: 8 }}
+              >
+                Torna al sito vero →
+              </button>
+            </div>
+          ) : (
+            <form
+              onSubmit={(ev) => {
+                ev.preventDefault();
+                setLoginState('ok');
+              }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+            >
+              <input
+                value={loginUser}
+                onChange={(ev) => setLoginUser(ev.target.value)}
+                placeholder="email@santavenera.lab"
+                style={{ padding: '5px 7px', border: '1px solid #8c959f', borderRadius: 4 }}
+              />
+              <input
+                type="password"
+                value={loginPass}
+                onChange={(ev) => setLoginPass(ev.target.value)}
+                placeholder="Password"
+                style={{ padding: '5px 7px', border: '1px solid #8c959f', borderRadius: 4 }}
+              />
+              <button type="submit" style={primaryBtnStyle}>
+                Verifica account
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (route === 'doc_org' || route === 'doc_turni') {
     const isOrg = route === 'doc_org';

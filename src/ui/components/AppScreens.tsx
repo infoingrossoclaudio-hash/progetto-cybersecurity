@@ -112,35 +112,28 @@ export function Corpo({
             {s.righe.length ? `${s.righe.length} account di ${s.dominio} compromessi` : `Nessun account di ${s.dominio} trovato`}
           </div>
           {s.righe.map((r, i) => (
-            <div key={i} className="scr-card scr-evid">
+            <div
+              key={i}
+              className="scr-card scr-evid"
+              onClick={() => onNavigate?.('https://www.santavenera.lab/admin')}
+              style={onNavigate ? { cursor: 'pointer' } : undefined}
+              title={onNavigate ? 'Prova accesso sul portale Clinica' : undefined}
+            >
               <div className="scr-mono">{r.email}</div>
               {r.password && <div className="scr-mono scr-red">password: {r.password}</div>}
               <div className="scr-muted">{r.fonti.join(' · ')}</div>
+              {onNavigate && (
+                <div style={{ marginTop: 4, fontSize: '0.68rem', color: '#0969da', textDecoration: 'underline' }}>
+                  Apri Area Dipendenti per verificare credenziali →
+                </div>
+              )}
             </div>
           ))}
         </div>
       );
 
     case 'social':
-      return (
-        <div className="scr-pad">
-          {s.profili.map((p, i) => (
-            <div key={i} className="scr-card scr-profile">
-              <div className="scr-avatar">{p.nome.split(' ').map((x) => x[0]).join('')}</div>
-              <div>
-                <div className="scr-result-title">{p.nome}</div>
-                <div className="scr-muted">{p.ruolo}</div>
-                {p.righe.map((r, j) => (
-                  <div key={j} className="scr-small">
-                    {r}
-                  </div>
-                ))}
-                {note && p.evid && <div className="scr-flag">{p.evid}</div>}
-              </div>
-            </div>
-          ))}
-        </div>
-      );
+      return <SocialOsint s={s} note={note} onNavigate={onNavigate} />;
 
     case 'report':
       return (
@@ -149,7 +142,20 @@ export function Corpo({
           <table className="scr-table">
             <tbody>
               {s.righe.map((r, i) => (
-                <tr key={i} className={r.evid ? 'scr-evid' : ''}>
+                <tr
+                  key={i}
+                  className={r.evid ? 'scr-evid' : ''}
+                  onClick={() => {
+                    if (!onNavigate) return;
+                    const txt = `${r.k} ${r.v}`.toLowerCase();
+                    if (txt.includes('refert')) onNavigate('https://www.santavenera.lab/referti');
+                    else if (txt.includes('backup') || txt.includes('dir')) onNavigate('https://www.santavenera.lab/backup');
+                    else if (txt.includes('vpn') || txt.includes('admin') || txt.includes('login')) onNavigate('https://www.santavenera.lab/admin');
+                    else onNavigate('https://www.santavenera.lab/');
+                  }}
+                  style={onNavigate ? { cursor: 'pointer' } : undefined}
+                  title={onNavigate ? 'Apri nel browser della clinica' : undefined}
+                >
                   <td className="scr-k">{r.k}</td>
                   <td>{r.v}</td>
                 </tr>
@@ -173,7 +179,18 @@ export function Corpo({
             </thead>
             <tbody>
               {s.righe.map((r, i) => (
-                <tr key={i}>
+                <tr
+                  key={i}
+                  onClick={() => {
+                    if (!onNavigate) return;
+                    const txt = `${r.nome} ${r.host}`.toLowerCase();
+                    if (txt.includes('sql') || txt.includes('refert')) onNavigate('https://www.santavenera.lab/referti');
+                    else if (txt.includes('backup') || txt.includes('index')) onNavigate('https://www.santavenera.lab/backup');
+                    else onNavigate('https://www.santavenera.lab/admin');
+                  }}
+                  style={onNavigate ? { cursor: 'pointer' } : undefined}
+                  title={onNavigate ? 'Ispeziona nel browser della clinica' : undefined}
+                >
                   <td>
                     <span className={`scr-sev ${SEV_CLASS[r.sev]}`}>{r.sev}</span>
                   </td>
@@ -204,33 +221,10 @@ export function Corpo({
       );
 
     case 'mail':
-      return <Posta s={s} note={note} />;
+      return <Posta s={s} note={note} onNavigate={onNavigate} />;
 
     case 'login':
-      return (
-        <div className="scr-pad">
-          <div className="scr-login">
-            <div className="scr-login-brand">{s.marchio}</div>
-            <div className="scr-input">nome.cognome@santavenera.lab</div>
-            <div className="scr-input">••••••••••</div>
-            <div className="scr-login-btn">Accedi</div>
-          </div>
-          {s.catturate.length > 0 && (
-            <table className="scr-table">
-              <tbody>
-                {s.catturate.map((c, i) => (
-                  <tr key={i} className="scr-evid">
-                    <td>{c.ora}</td>
-                    <td className="scr-mono">{c.utente}</td>
-                    <td className="scr-mono">{c.password}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          <Segnali segnali={s.segnali} note={note} />
-        </div>
-      );
+      return <PhishLogin s={s} note={note} />;
 
     case 'campagna': {
       const tot = Math.max(1, s.inviate);
@@ -568,21 +562,172 @@ const Pacchetti: React.FC<{ s: PacchettiS }> = ({ s }) => {
 };
 
 /* ------------------------------------------------------------------ */
+/*  OSINT Social interattivo: profili espandibili + collegamenti       */
+/* ------------------------------------------------------------------ */
+
+type SocialS = Extract<Schermo, { app: 'social' }>;
+
+const SocialOsint: React.FC<{ s: SocialS; note: boolean; onNavigate?: (url: string) => void }> = ({ s, note, onNavigate }) => {
+  const [selected, setSelected] = useState<number | null>(0);
+  return (
+    <div className="scr-pad">
+      {s.profili.map((p, i) => {
+        const isOpen = selected === i;
+        const guessEmail = `${p.nome.toLowerCase().replace(/[^a-z ]/g, '').trim().replace(/\s+/g, '.')}@santavenera.lab`;
+        return (
+          <div
+            key={i}
+            className="scr-card scr-profile"
+            onClick={() => setSelected(isOpen ? null : i)}
+            style={{ cursor: 'pointer', borderColor: isOpen ? '#0969da' : undefined }}
+          >
+            <div className="scr-avatar">{p.nome.split(' ').map((x) => x[0]).join('')}</div>
+            <div style={{ flex: 1 }}>
+              <div className="scr-result-title" style={{ textDecoration: 'underline' }}>
+                {p.nome}
+              </div>
+              <div className="scr-muted">{p.ruolo}</div>
+              {p.righe.map((r, j) => (
+                <div key={j} className="scr-small">
+                  {r}
+                </div>
+              ))}
+              {note && p.evid && <div className="scr-flag">{p.evid}</div>}
+              {isOpen && (
+                <div
+                  style={{
+                    marginTop: 8,
+                    padding: '7px 9px',
+                    background: '#f6f8fa',
+                    border: '1px solid #d0d7de',
+                    borderRadius: 4,
+                    fontSize: '0.7rem',
+                  }}
+                  onClick={(ev) => ev.stopPropagation()}
+                >
+                  <div style={{ fontWeight: 700, marginBottom: 3 }}>Dettagli OSINT estratti (EXIF &amp; profilo):</div>
+                  <div className="scr-mono">Email stimata: {guessEmail}</div>
+                  <div className="scr-muted">Metadati foto: Clinica Santa Venera · Reparto interno</div>
+                  {onNavigate && (
+                    <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('https://www.santavenera.lab/contatti')}
+                        style={{ background: '#0f3d5e', color: '#fff', border: 0, borderRadius: 3, padding: '3px 7px', fontSize: '0.68rem', cursor: 'pointer' }}
+                      >
+                        Verifica in Rubrica Staff →
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate('https://www.santavenera.lab/admin')}
+                        style={{ background: '#fff', color: '#0f3d5e', border: '1px solid #0f3d5e', borderRadius: 3, padding: '3px 7px', fontSize: '0.68rem', cursor: 'pointer' }}
+                      >
+                        Apri Portale Login →
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/*  Login Phishing interattivo: inserisci credenziali finte e cattura  */
+/* ------------------------------------------------------------------ */
+
+type LoginS = Extract<Schermo, { app: 'login' }>;
+
+const PhishLogin: React.FC<{ s: LoginS; note: boolean }> = ({ s, note }) => {
+  const [u, setU] = useState('operatore@santavenera.lab');
+  const [p, setP] = useState('');
+  const [extra, setExtra] = useState<{ ora: string; utente: string; password: string }[]>([]);
+  const tutte = [...s.catturate, ...extra];
+
+  return (
+    <div className="scr-pad">
+      <form
+        className="scr-login"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          if (!u.trim()) return;
+          const now = new Date().toTimeString().slice(0, 5);
+          setExtra((arr) => [...arr, { ora: now, utente: u.trim(), password: p || '(vuota)' }]);
+          setP('');
+        }}
+      >
+        <div className="scr-login-brand">{s.marchio}</div>
+        <input
+          className="scr-input"
+          value={u}
+          onChange={(ev) => setU(ev.target.value)}
+          placeholder="nome.cognome@santavenera.lab"
+          style={{ width: '100%', boxSizing: 'border-box' }}
+        />
+        <input
+          className="scr-input"
+          type="password"
+          value={p}
+          onChange={(ev) => setP(ev.target.value)}
+          placeholder="Inserisci una password di prova..."
+          style={{ width: '100%', boxSizing: 'border-box' }}
+        />
+        <button type="submit" className="scr-login-btn" style={{ width: '100%', border: 0, cursor: 'pointer' }}>
+          Accedi
+        </button>
+      </form>
+      {tutte.length > 0 && (
+        <table className="scr-table">
+          <tbody>
+            {tutte.map((c, i) => (
+              <tr key={i} className="scr-evid">
+                <td>{c.ora}</td>
+                <td className="scr-mono">{c.utente}</td>
+                <td className="scr-mono">{c.password}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <Segnali segnali={s.segnali} note={note} />
+    </div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
 /*  Client di posta: cartelle, elenco messaggi, lettura                 */
 /* ------------------------------------------------------------------ */
 
 type MailS = Extract<Schermo, { app: 'mail' }>;
 
-const Posta: React.FC<{ s: MailS; note: boolean }> = ({ s, note }) => {
+const Posta: React.FC<{ s: MailS; note: boolean; onNavigate?: (url: string) => void }> = ({ s, note, onNavigate }) => {
+  const [selMail, setSelMail] = useState<number>(0);
+  const [attachClicked, setAttachClicked] = useState(false);
   const altri = [
-    { da: 'Direzione Sanitaria', ogg: 'Riunione di reparto giovedì', ora: '08:12' },
-    { da: 'Servizio Mensa', ogg: 'Menù della settimana', ora: 'ieri' },
+    {
+      da: 'Direzione Sanitaria <direzione@santavenera.lab>',
+      ogg: 'Riunione di reparto giovedì',
+      ora: '08:12',
+      corpo: ['Buongiorno a tutto il personale,', 'ricordiamo la riunione di coordinamento giovedì alle 10:00 in Aula Magna.'],
+    },
+    {
+      da: 'Servizio Mensa <mensa@santavenera.lab>',
+      ogg: 'Menù della settimana',
+      ora: 'ieri',
+      corpo: ['In allegato il menù settimanale della mensa interna della Clinica Santa Venera.'],
+    },
   ];
   const nomeMitt = s.da.split('<')[0].trim();
+  const isMain = selMail === 0;
+  const other = !isMain ? altri[selMail - 1] : null;
   return (
     <div className="ml">
       <div className="ml-folders">
-        <div className="ml-folder ml-on">
+        <div className="ml-folder ml-on" onClick={() => setSelMail(0)} style={{ cursor: 'pointer' }}>
           Posta in arrivo <b>3</b>
         </div>
         <div className="ml-folder">Inviata</div>
@@ -592,46 +737,90 @@ const Posta: React.FC<{ s: MailS; note: boolean }> = ({ s, note }) => {
       </div>
       <div className="ml-main">
         <div className="ml-list">
-          <div className="ml-item ml-item-on">
+          <div className={`ml-item ${selMail === 0 ? 'ml-item-on' : ''}`} onClick={() => setSelMail(0)} style={{ cursor: 'pointer' }}>
             <span className="ml-unread" />
             <span className="ml-from">{nomeMitt}</span>
             <span className="ml-subj">{s.oggetto}</span>
             <span className="ml-time">adesso</span>
           </div>
           {altri.map((a, i) => (
-            <div key={i} className="ml-item">
-              <span className="ml-from">{a.da}</span>
+            <div
+              key={i}
+              className={`ml-item ${selMail === i + 1 ? 'ml-item-on' : ''}`}
+              onClick={() => setSelMail(i + 1)}
+              style={{ cursor: 'pointer' }}
+            >
+              <span className="ml-from">{a.da.split('<')[0].trim()}</span>
               <span className="ml-subj">{a.ogg}</span>
               <span className="ml-time">{a.ora}</span>
             </div>
           ))}
         </div>
         <div className="scr-mail">
-          {s.banner && <div className="scr-mail-banner">{s.banner}</div>}
-          <div className="scr-mail-head">
-            <div className="scr-mail-subj">{s.oggetto}</div>
-            <div>
-              <span className="scr-muted">Da: </span>
-              <span className={note ? 'scr-red' : ''}>{s.da}</span>
-            </div>
-            <div>
-              <span className="scr-muted">A: </span>
-              {s.a}
-            </div>
-          </div>
-          <div className="scr-mail-body">
-            {s.corpo.map((c, i) => (
-              <p key={i}>{c}</p>
-            ))}
-            {s.link && (
-              <span className="scr-mail-btn" title="https://login.santavenera-portal.org/turni">
-                {s.link}
-              </span>
-            )}
-            {s.link && <div className="ml-hover">https://login.santavenera-portal.org/turni</div>}
-            {s.allegato && <div className="scr-attach">{s.allegato}</div>}
-          </div>
-          <Segnali segnali={s.segnali} note={note} />
+          {isMain ? (
+            <>
+              {s.banner && <div className="scr-mail-banner">{s.banner}</div>}
+              <div className="scr-mail-head">
+                <div className="scr-mail-subj">{s.oggetto}</div>
+                <div>
+                  <span className="scr-muted">Da: </span>
+                  <span className={note ? 'scr-red' : ''}>{s.da}</span>
+                </div>
+                <div>
+                  <span className="scr-muted">A: </span>
+                  {s.a}
+                </div>
+              </div>
+              <div className="scr-mail-body">
+                {s.corpo.map((c, i) => (
+                  <p key={i}>{c}</p>
+                ))}
+                {s.link && (
+                  <button
+                    type="button"
+                    className="scr-mail-btn"
+                    title="https://login.santavenera-portal.org/turni"
+                    onClick={() => onNavigate?.('https://login.santavenera-portal.org/turni')}
+                    style={{ border: 0, cursor: 'pointer' }}
+                  >
+                    {s.link}
+                  </button>
+                )}
+                {s.link && <div className="ml-hover">https://login.santavenera-portal.org/turni</div>}
+                {s.allegato && (
+                  <button
+                    type="button"
+                    className="scr-attach"
+                    onClick={() => setAttachClicked((v) => !v)}
+                    style={{ cursor: 'pointer', textAlign: 'left' }}
+                  >
+                    {s.allegato}
+                  </button>
+                )}
+                {attachClicked && (
+                  <div className="scr-flag" style={{ marginTop: 6 }}>
+                    ⚠ Allegato sospetto cliccato (MITRE T1566.001): in uno scenario reale questo documento con macro tenterebbe di eseguire un payload!
+                  </div>
+                )}
+              </div>
+              <Segnali segnali={s.segnali} note={note} />
+            </>
+          ) : other ? (
+            <>
+              <div className="scr-mail-head">
+                <div className="scr-mail-subj">{other.ogg}</div>
+                <div>
+                  <span className="scr-muted">Da: </span>
+                  {other.da}
+                </div>
+              </div>
+              <div className="scr-mail-body">
+                {other.corpo.map((c, i) => (
+                  <p key={i}>{c}</p>
+                ))}
+              </div>
+            </>
+          ) : null}
         </div>
       </div>
     </div>
