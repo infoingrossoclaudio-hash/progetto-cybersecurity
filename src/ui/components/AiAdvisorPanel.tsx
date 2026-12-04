@@ -22,6 +22,8 @@ interface AiAdvisorPanelProps {
   legal: GameAction[];
   viewerSide: PlayerSide;
   recommendedAction: GameAction | null;
+  onLlmRecommendation?: (action: GameAction | null) => void;
+  onApplyAction?: (action: GameAction) => void;
 }
 
 const DEFAULT_LAB_BASE = 'https://breach-lab.taila808af.ts.net';
@@ -95,7 +97,42 @@ function buildLocalFallback(
   };
 }
 
-export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({ vista, legal, viewerSide, recommendedAction }) => {
+function cardIdOfAction(a: GameAction, vista: GameVista): string | null {
+  if (a.type === 'RED_USA_K1' || a.type === 'RED_COMPRA') return a.cardId;
+  if (a.type === 'BLUE_GIOCA_CARTA') return vista.blue.mano?.[a.handIndex] ?? null;
+  if (a.type === 'BLUE_RISPOSTA' && a.handIndex !== null) return vista.blue.mano?.[a.handIndex] ?? null;
+  return null;
+}
+
+function matchAdviceToLegal(mossaText: string | undefined, legal: GameAction[], vista: GameVista): GameAction | null {
+  if (!mossaText) return null;
+  const up = mossaText.toUpperCase();
+  // 1) Match esatto per codice carta (es. K1-02, BP-05, BD-01, BR-02)
+  const codeMatch = up.match(/\b(K[1-7]-\d{2}|B[PDR]-\d{2})\b/);
+  if (codeMatch) {
+    const cid = codeMatch[1];
+    const hit = legal.find((a) => cardIdOfAction(a, vista)?.toUpperCase() === cid);
+    if (hit) return hit;
+  }
+  // 2) Match per nome carta
+  const lower = mossaText.toLowerCase();
+  for (const a of legal) {
+    const cid = cardIdOfAction(a, vista);
+    if (!cid) continue;
+    const name = (RED_CARDS[cid]?.name ?? BLUE_CARDS[cid]?.name ?? '').toLowerCase();
+    if (name && name.length >= 4 && lower.includes(name)) return a;
+  }
+  return null;
+}
+
+export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
+  vista,
+  legal,
+  viewerSide,
+  recommendedAction,
+  onLlmRecommendation,
+  onApplyAction,
+}) => {
   const isRed = viewerSide === 'Red';
   const [onlineModel, setOnlineModel] = useState<string | null>(null);
   const [checking, setChecking] = useState(true);
@@ -148,6 +185,21 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({ vista, legal, vi
       return `${id}: ${stato}`;
     }).join(' | ');
 
+    // Metti sempre la mossa consigliata del motore come prima opzione seguita da carte distinte
+    const orderedLegal: GameAction[] = [];
+    const seenCids = new Set<string>();
+    const pushIfNew = (a: GameAction | null) => {
+      if (!a) return;
+      if (a.type === 'RED_TERMINA_TURNO' || a.type === 'BLUE_TERMINA_TURNO') return;
+      const cid = cardIdOfAction(a, vista) ?? a.type;
+      if (seenCids.has(cid)) return;
+      seenCids.add(cid);
+      orderedLegal.push(a);
+    };
+    pushIfNew(recommendedAction);
+    for (const a of legal) pushIfNew(a);
+    if (!orderedLegal.length && legal.length) orderedLegal.push(legal[0]);
+
     const payloadState = {
       round: vista.round,
       fase: vista.fase,
@@ -163,7 +215,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({ vista, legal, vi
       difeseAttive: vista.blue.slot.filter((s) => s.id).map((s) => `${s.id} ${BLUE_CARDS[s.id!]?.name ?? ''}`),
       mano: (vista.blue.mano ?? []).map((id) => `${id} ${BLUE_CARDS[id]?.name ?? ''}`),
       aree,
-      mosseLegali: legal.map((a) => formatActionLabel(a, vista)),
+      mosseLegali: orderedLegal.map((a) => formatActionLabel(a, vista)),
       mossaEuristica: recommendedAction ? formatActionLabel(recommendedAction, vista) : '',
     };
 
@@ -194,10 +246,14 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({ vista, legal, vi
       }
       setOnlineModel(json.model ?? 'qwen2.5:0.5b');
       setAdvice(json.advice);
+      const matched = matchAdviceToLegal(json.advice.strategia_principale?.mossa, legal, vista);
+      onLlmRecommendation?.(matched ?? recommendedAction);
       setMeta({ source: 'llm', model: json.model ?? 'qwen2.5:0.5b', elapsedSec: json.elapsedSec });
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'errore di rete';
-      setAdvice(buildLocalFallback(vista, legal, viewerSide, recommendedAction));
+      const fb = buildLocalFallback(vista, legal, viewerSide, recommendedAction);
+      setAdvice(fb);
+      onLlmRecommendation?.(recommendedAction);
       setMeta({
         source: 'fallback',
         note: `Fallback locale (${reason}) — riprova tra pochi secondi.`,
@@ -206,6 +262,9 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({ vista, legal, vi
       setLoading(false);
     }
   };
+
+  const mainMatchedAction = advice ? matchAdviceToLegal(advice.strategia_principale?.mossa, legal, vista) : null;
+  const altMatchedAction = advice ? matchAdviceToLegal(advice.strategia_alternativa?.mossa, legal, vista) : null;
 
   const accent = isRed ? '#ff7b72' : '#79c0ff';
   const borderAccent = isRed ? '#b93832' : '#2f6ea5';
@@ -266,8 +325,20 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({ vista, legal, vi
       {advice && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ padding: '8px 10px', borderRadius: 5, background: 'rgba(15, 22, 34, 0.85)', borderLeft: `3px solid ${borderAccent}` }}>
-            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: accent, letterSpacing: '0.04em' }}>
-              1. STRATEGIA PRINCIPALE
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+              <div style={{ fontSize: '0.68rem', fontWeight: 800, color: accent, letterSpacing: '0.04em' }}>
+                1. STRATEGIA PRINCIPALE (ALLINEATA A CONSIGLIATA)
+              </div>
+              {mainMatchedAction && onApplyAction && (
+                <button
+                  type="button"
+                  className="btn-pixel btn-green"
+                  style={{ padding: '2px 7px', fontSize: '0.62rem' }}
+                  onClick={() => onApplyAction(mainMatchedAction)}
+                >
+                  APPLICA
+                </button>
+              )}
             </div>
             {advice.strategia_principale?.titolo && (
               <div style={{ fontWeight: 700, fontSize: '0.78rem', marginTop: 2 }}>{advice.strategia_principale.titolo}</div>
@@ -283,8 +354,20 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({ vista, legal, vi
           </div>
 
           <div style={{ padding: '8px 10px', borderRadius: 5, background: 'rgba(15, 22, 34, 0.65)', borderLeft: '3px solid #d29922' }}>
-            <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#e3b341', letterSpacing: '0.04em' }}>
-              2. STRATEGIA ALTERNATIVA (PIANO B)
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+              <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#e3b341', letterSpacing: '0.04em' }}>
+                2. STRATEGIA ALTERNATIVA (PIANO B)
+              </div>
+              {altMatchedAction && onApplyAction && (
+                <button
+                  type="button"
+                  className="btn-pixel"
+                  style={{ padding: '2px 7px', fontSize: '0.62rem' }}
+                  onClick={() => onApplyAction(altMatchedAction)}
+                >
+                  APPLICA
+                </button>
+              )}
             </div>
             {advice.strategia_alternativa?.titolo && (
               <div style={{ fontWeight: 700, fontSize: '0.78rem', marginTop: 2 }}>{advice.strategia_alternativa.titolo}</div>

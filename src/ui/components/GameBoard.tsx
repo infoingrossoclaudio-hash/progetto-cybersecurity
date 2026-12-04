@@ -139,15 +139,23 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const [showRealWorld, setShowRealWorld] = useState(false);
   const [hoveredRec, setHoveredRec] = useState(false);
   const [inspectedCard, setInspectedCard] = useState<{ side: 'Red' | 'Blue'; id: string } | null>(null);
+  const [llmRecAction, setLlmRecAction] = useState<GameAction | null>(null);
+
+  // Quando cambia turno/round/mosse legali, azzera l'override LLM così non resta mai stantio
+  useEffect(() => {
+    setLlmRecAction(null);
+  }, [vista.round, vista.fase, activeActor, legal.length]);
+
+  const effectiveRec = llmRecAction ?? recommendedAction;
 
   useEffect(() => {
     setHoveredRec(false);
-  }, [recommendedAction, vista.round, vista.fase, activeActor]);
+  }, [effectiveRec, vista.round, vista.fase, activeActor]);
 
   const kcGuida = useMemo(() => calcolaGuida(vista, legal, viewerSide), [vista, legal, viewerSide]);
   const recExplanation = useMemo(
-    () => (simplifiedMode && activeActor === viewerSide && recommendedAction ? spiegaMossa(vista, recommendedAction) : null),
-    [simplifiedMode, activeActor, viewerSide, recommendedAction, vista]
+    () => (simplifiedMode && activeActor === viewerSide && effectiveRec ? spiegaMossa(vista, effectiveRec) : null),
+    [simplifiedMode, activeActor, viewerSide, effectiveRec, vista]
   );
 
   const isMyTurn = activeActor === viewerSide;
@@ -188,7 +196,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   );
 
   const visibleK1List = useMemo(() => {
-    const recK1 = recommendedAction?.type === 'RED_USA_K1' ? recommendedAction.cardId : null;
+    const recK1 = effectiveRec?.type === 'RED_USA_K1' ? effectiveRec.cardId : null;
     const list = showLockedRed ? [...k1Cards] : k1Cards.filter((c) => playableK1Ids.has(c.id));
     list.sort((a, b) => {
       if (a.id === recK1) return -1;
@@ -199,7 +207,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       return a.cost - b.cost;
     });
     return showLockedRed ? list : list.slice(0, 5);
-  }, [k1Cards, playableK1Ids, recommendedAction, showLockedRed]);
+  }, [k1Cards, playableK1Ids, effectiveRec, showLockedRed]);
 
   const handleBlueCardClick = (handIndex: number, cardId: string) => {
     const matching = legal.filter(
@@ -234,8 +242,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       onDispatch(matching[0]);
       return;
     }
-    if (simplifiedMode && recommendedAction?.type === 'RED_USA_K1' && recommendedAction.cardId === cardId) {
-      onDispatch(recommendedAction);
+    if (simplifiedMode && effectiveRec?.type === 'RED_USA_K1' && effectiveRec.cardId === cardId) {
+      onDispatch(effectiveRec);
       return;
     }
     onRequestTarget({ kind: 'k1', cardId });
@@ -382,7 +390,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               type="button"
               className={`btn-pixel hud-uniform-btn ${showCoach && isMyTurn ? 'btn-blue' : ''}`}
               data-tour="coach"
-              disabled={!isMyTurn || !recommendedAction}
+              disabled={!isMyTurn || !effectiveRec}
               onClick={() => setShowCoach((v) => !v)}
               title={isMyTurn ? 'Mostra o nascondi la mossa consigliata' : 'Disponibile durante il tuo turno'}
             >
@@ -443,13 +451,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({
       </header>
 
       {/* OPTIONAL 1-LINE COACH TIP (ONLY WHEN ? CLICKED) */}
-      {showCoach && simplifiedMode && isMyTurn && recommendedAction && vista.fase !== 'RISPOSTA_BLUE' && (
+      {showCoach && simplifiedMode && isMyTurn && effectiveRec && vista.fase !== 'RISPOSTA_BLUE' && (
         <CoachPanel
           vista={vista}
-          action={recommendedAction}
+          action={effectiveRec}
           onApply={() => {
             soundEngine.playClick();
-            onDispatch(recommendedAction);
+            onDispatch(effectiveRec);
             setShowCoach(false);
           }}
         />
@@ -598,7 +606,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               {viewerSide === 'Blue' ? (
                 <strong style={{ fontFamily: 'var(--font-pixel)', fontSize: '0.74rem', color: '#c2dcf2', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   MANO ({vista.blue.mano?.length ?? 0})
-                  {simplifiedMode && isMyTurn && recommendedAction?.type === 'BLUE_GIOCA_CARTA' && (
+                  {simplifiedMode && isMyTurn && effectiveRec?.type === 'BLUE_GIOCA_CARTA' && (
                     <span className="rec-tab-dot rec-tab-dot-blue" title="C'è una carta consigliata in mano">!</span>
                   )}
                 </strong>
@@ -611,7 +619,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                     onClick={() => setRedDockTab('recon')}
                   >
                     <span>1 · Ricognizione</span>
-                    {simplifiedMode && isMyTurn && recommendedAction?.type === 'RED_USA_K1' && (
+                    {simplifiedMode && isMyTurn && effectiveRec?.type === 'RED_USA_K1' && (
                       <span className="rec-tab-dot rec-tab-dot-red" title="La mossa consigliata è in Ricognizione">!</span>
                     )}
                   </button>
@@ -622,7 +630,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                     onClick={() => setRedDockTab('chain')}
                   >
                     <span>2–7 · Kill Chain ({Object.values(alberoRed).reduce((s, a) => s + a.length, 0)})</span>
-                    {simplifiedMode && isMyTurn && recommendedAction?.type === 'RED_COMPRA' && (
+                    {simplifiedMode && isMyTurn && effectiveRec?.type === 'RED_COMPRA' && (
                       <span className="rec-tab-dot rec-tab-dot-red" title="La mossa consigliata è nella Kill Chain">!</span>
                     )}
                   </button>
@@ -659,7 +667,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               const blueItems = (vista.blue.mano ?? []).map((cid, idx) => {
                 const b = BLUE_CARDS[cid];
                 const canPlay = isMyTurn && vista.fase === 'TURNO_BLUE' && legal.some((a) => a.type === 'BLUE_GIOCA_CARTA' && a.handIndex === idx);
-                const isRec = Boolean(simplifiedMode && recommendedAction?.type === 'BLUE_GIOCA_CARTA' && recommendedAction.handIndex === idx);
+                const isRec = Boolean(simplifiedMode && effectiveRec?.type === 'BLUE_GIOCA_CARTA' && effectiveRec.handIndex === idx);
                 const motivo =
                   b.ruolo === 'risposta'
                     ? 'Solo su attacco'
@@ -745,7 +753,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 }
                 const k1Items = visibleK1List.map((c) => {
                   const canUse = playableK1Ids.has(c.id);
-                  const isRec = Boolean(simplifiedMode && recommendedAction?.type === 'RED_USA_K1' && recommendedAction.cardId === c.id);
+                  const isRec = Boolean(simplifiedMode && effectiveRec?.type === 'RED_USA_K1' && effectiveRec.cardId === c.id);
                   return {
                     isRec,
                     canPlay: canUse,
@@ -819,7 +827,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             ) : (() => {
               const chainItems = unlockedChainIds.map((cid) => {
                 const ok = isMyTurn && acquistabili.has(cid);
-                const isRec = Boolean(simplifiedMode && recommendedAction?.type === 'RED_COMPRA' && recommendedAction.cardId === cid);
+                const isRec = Boolean(simplifiedMode && effectiveRec?.type === 'RED_COMPRA' && effectiveRec.cardId === cid);
                 return {
                   isRec,
                   canPlay: ok,
@@ -978,7 +986,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 vista={vista}
                 legal={legal}
                 viewerSide={viewerSide}
-                recommendedAction={recommendedAction}
+                recommendedAction={effectiveRec}
+                onLlmRecommendation={(act) => setLlmRecAction(act)}
+                onApplyAction={(act) => {
+                  soundEngine.playClick();
+                  onDispatch(act);
+                }}
               />
             )}
 
