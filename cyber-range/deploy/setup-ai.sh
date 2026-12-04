@@ -38,7 +38,8 @@ WantedBy=multi-user.target
 EOF
 
 sudo systemctl daemon-reload
-sudo systemctl enable --now breach-ai.service
+sudo systemctl enable breach-ai.service
+sudo systemctl restart breach-ai.service
 sleep 1
 
 echo "[*] Espongo /api/ai su Tailscale Funnel..."
