@@ -6,6 +6,7 @@ parsate in Python -> risposta in ~3-5 secondi anche su 2 vCPU.
 """
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -41,79 +42,121 @@ def extract_mitre(moves: list[str], side: str) -> str:
     return "TA0043 / TA0001" if side == "Red" else "M1030 / M1051"
 
 
-def build_prompt(side: str, state: dict, question: str) -> tuple[str, str]:
-    moves = [re.sub(r"\s*\[[^\]]+\]", "", m) for m in (state.get("mosseLegali") or [])[:4]]
-    m1 = moves[0] if moves else "Termina turno"
-    m2 = moves[1] if len(moves) > 1 else m1
+LETTERS = "ABCD"
 
+
+def _strip_tags(m: str) -> str:
+    return re.sub(r"\s*\[[^\]]+\]", "", m).strip()
+
+
+def pick_options(state: dict) -> list[str]:
+    """Fino a 4 mosse legali (con tag MITRE), in ordine CASUALE.
+    Il frontend mette sempre per prima la mossa del motore: se la lasciassimo in posizione A
+    il modello piccolo sceglierebbe quasi sempre A, dando sempre la stessa risposta."""
+    tutte = [str(m) for m in (state.get("mosseLegali") or []) if str(m).strip()]
+    # "Termina turno" non è una strategia: la teniamo solo se non c'è altro
+    moves = [m for m in tutte if not m.lower().startswith("termina turno")][:4] or tutte[:1]
+    if not moves:
+        moves = ["Termina turno"]
+    random.shuffle(moves)
+    return moves
+
+
+def build_context(side: str, state: dict) -> str:
+    """Stato di gioco compatto: senza questo il modello non ha nulla su cui ragionare."""
+    parti = [f"Round {state.get('round', '?')}", f"fase {state.get('fase', '')}"]
     if side == "Red":
-        example = (
-            "Esempio risposta:\n"
-            "PRINCIPALE: K1-02 (theHarvester) - Raccoglie email e domini senza allertare il SOC Blue.\n"
-            "ALTERNATIVA: K1-01 (Google Dorks) - Trova PDF e cartelle esposte pubblicamente per preparare il phishing.\n"
-            "CONTROMOSSA: Blue cercherà di schierare Hardening o filtraggio email sulle aree esposte."
-        )
+        parti.append(f"risorse {state.get('risorse', 0)}")
+        catena = state.get("catena") or []
+        parti.append("catena: " + (", ".join(catena[-3:]) if catena else "vuota"))
+        parti.append(f"punti {state.get('puntiCartelle', 0)}/{state.get('winPts', '?')}")
     else:
-        example = (
-            "Esempio risposta:\n"
-            "PRINCIPALE: BP-04 (WAF) - Blocca sul nascere SQL injection e scansioni web sul portale.\n"
-            "ALTERNATIVA: BD-01 (SIEM) - Aumenta la visibilità per intercettare la ricognizione Red.\n"
-            "CONTROMOSSA: Red sposterà l'attacco su un'altra area come Persone o Fornitori."
-        )
+        parti.append(f"budget {state.get('budget', 0)}")
+        difese = state.get("difeseAttive") or []
+        parti.append("difese: " + (", ".join(difese[:3]) if difese else "nessuna"))
+        parti.append(f"fatturato {state.get('fatturato', 25)}/25")
+    aree = str(state.get("aree", ""))
+    scoperte = [a.split(":")[0].strip() for a in aree.split("|") if "SCOPERTA" in a]
+    parti.append("aree scoperte: " + (", ".join(scoperte) if scoperte else "nessuna"))
+    return "; ".join(parti)
 
+
+def build_prompt(side: str, state: dict, question: str, options: list[str]) -> tuple[str, str]:
+    avversario = "Blue" if side == "Red" else "Red"
     system = (
-        f"Sei un esperto di cybersecurity ({side} Team) per il gioco BREACH. "
-        "Scrivi SOLO 3 righe brevi in italiano (PRINCIPALE, ALTERNATIVA, CONTROMOSSA) spiegando il PERCHÉ tattico. "
-        "Non ripetere mai la domanda o i numeri del round.\n"
-        f"{example}"
+        f"Sei il coach {side} Team del gioco di cybersecurity BREACH (ospedale Clinica Santa Venera). "
+        "Scegli tra le opzioni date usando SOLO la loro lettera. Rispondi in italiano con 3 righe, niente altro:\n"
+        "PRINCIPALE: <lettera> - <perché tattico, max 18 parole>\n"
+        "ALTERNATIVA: <altra lettera> - <perché, max 18 parole>\n"
+        f"CONTROMOSSA: <cosa farà {avversario}, max 18 parole>"
     )
-    user = (
-        f"Scegli tra: A) {m1} e B) {m2}. "
-        f"Contesto: fase {state.get('fase', '')}, risorse/budget {state.get('risorse' if side == 'Red' else 'budget', 0)}."
-    )
+    opts = "\n".join(f"{LETTERS[i]}) {_strip_tags(m)}" for i, m in enumerate(options))
+    user = f"Stato: {build_context(side, state)}.\nOpzioni:\n{opts}"
     if question.strip():
-        user += f" Richiesta: {question.strip()[:100]}"
+        user += f"\nDomanda del giocatore: {question.strip()[:120]}"
     return system, user
 
 
-def parse_three_lines(text: str, moves: list[str], side: str) -> dict:
-    clean_moves = [re.sub(r"\s*\[[^\]]+\]", "", m) for m in moves]
-    m1 = clean_moves[0] if clean_moves else "Termina turno"
-    m2 = clean_moves[1] if len(clean_moves) > 1 else "Conserva risorse"
+def _letter_index(s: str, n: int) -> int | None:
+    m = re.match(r"^\s*\(?\s*(?:opzione\s+)?([A-Da-d])\b\s*\)?", s, re.I)
+    if m:
+        i = LETTERS.index(m.group(1).upper())
+        if i < n:
+            return i
+    return None
 
+
+def _match_option(text: str, options: list[str]) -> int | None:
+    """Se il modello scrive il nome/codice della carta invece della lettera."""
+    up = text.upper()
+    for i, m in enumerate(options):
+        code = re.match(r"\s*([A-Z0-9]+-\d{2})", m.upper())
+        if code and code.group(1) in up:
+            return i
+    for i, m in enumerate(options):
+        name = re.search(r"\(([^,)]+)", m)
+        if name and len(name.group(1)) >= 4 and name.group(1).lower() in text.lower():
+            return i
+    return None
+
+
+def _explanation(s: str) -> str:
+    if " - " in s:
+        # "B - motivo" oppure "K2-03 SQL Injection - motivo": teniamo solo il motivo
+        return s.split(" - ", 1)[1].strip().strip('"').strip()
+    s = re.sub(r"^\s*\(?\s*(?:opzione\s+)?[A-Da-d]\b\s*\)?\s*[-:–.)]?\s*", "", s, flags=re.I)
+    return s.strip().strip('"').strip()
+
+
+def parse_three_lines(text: str, options: list[str], side: str) -> dict:
+    n = len(options)
     p_line = a_line = c_line = ""
     for raw_line in text.splitlines():
-        line = raw_line.strip().lstrip("-*• ")
+        line = raw_line.strip().lstrip("-*• ").replace("**", "")
         up = line.upper()
-        if up.startswith("PRINCIPALE:"):
+        if up.startswith("PRINCIPALE") and ":" in line:
             p_line = line.split(":", 1)[1].strip()
-        elif up.startswith("ALTERNATIVA:"):
+        elif up.startswith("ALTERNATIVA") and ":" in line:
             a_line = line.split(":", 1)[1].strip()
-        elif up.startswith("CONTROMOSSA:") or up.startswith("RISCHIO:"):
+        elif (up.startswith("CONTROMOSSA") or up.startswith("RISCHIO")) and ":" in line:
             c_line = line.split(":", 1)[1].strip()
 
-    if not p_line and text.strip():
-        parts = [ln.strip() for ln in text.splitlines() if ln.strip()]
-        p_line = parts[0] if parts else f"{m1} - Mossa consigliata ora."
-        a_line = parts[1] if len(parts) > 1 else f"{m2} - Alternativa tattica."
-        c_line = parts[2] if len(parts) > 2 else "Attenzione alla risposta dell'avversario."
-
-    def split_move(s: str, fallback_move: str) -> tuple[str, str]:
-        if " - " in s:
-            left, right = s.split(" - ", 1)
-            return left.strip()[:70], right.strip()
-        return fallback_move, s
+    p_idx = _letter_index(p_line, n)
+    if p_idx is None:
+        p_idx = _match_option(p_line, options)
+    if p_idx is None:
+        p_idx = 0  # opzioni già mescolate: niente bias fisso sulla mossa del motore
+    a_idx = _letter_index(a_line, n)
+    if a_idx is None:
+        a_idx = _match_option(a_line, options)
+    if a_idx is None or a_idx == p_idx:
+        a_idx = next((i for i in range(n) if i != p_idx), p_idx)
 
     def clean_exp(exp: str, fallback: str) -> str:
         low = exp.lower()
-        if not exp or len(exp) < 12 or "opzione 1" in low or "scegli tra:" in low or "domanda:" in low or "richiesta:" in low:
+        if not exp or len(exp) < 12 or "opzioni:" in low or "stato:" in low or "domanda del giocatore" in low:
             return fallback
-        return exp
-
-    p_move, p_exp = split_move(p_line, m1)
-    a_move, a_exp = split_move(a_line, m2)
-    if a_move.lower() == p_move.lower() and m2.lower() != p_move.lower():
-        a_move = m2
+        return exp[:220]
 
     fb_p = (
         "Avanza nella Cyber Kill Chain massimizzando l'efficacia con il minimo rischio di rilevamento."
@@ -126,33 +169,39 @@ def parse_three_lines(text: str, moves: list[str], side: str) -> dict:
         else "Alternativa prudente per aumentare la visibilità SOC o conservare budget per risposte rapide."
     )
 
+    scelte = [options[p_idx]] + ([options[a_idx]] if a_idx != p_idx else [])
     return {
         "strategia_principale": {
             "titolo": "Piano A (LLM locale)",
-            "mossa": p_move,
-            "spiegazione": clean_exp(p_exp, fb_p),
+            # testo esatto della mossa legale: il frontend lo aggancia alla carta tramite il codice
+            "mossa": _strip_tags(options[p_idx]),
+            "spiegazione": clean_exp(_explanation(p_line), fb_p),
         },
         "strategia_alternativa": {
             "titolo": "Piano B alternativo",
-            "mossa": a_move,
-            "spiegazione": clean_exp(a_exp, fb_a),
+            "mossa": _strip_tags(options[a_idx]),
+            "spiegazione": clean_exp(_explanation(a_line), fb_a),
         },
         "rischio_avversario": clean_exp(c_line, "L'avversario preparerà contromisure sulle aree più esposte."),
-        "mitre": extract_mitre(moves, side),
+        "mitre": extract_mitre(scelte, side),
     }
 
 
 def query_ollama(side: str, state: dict, question: str) -> dict:
-    system, user_msg = build_prompt(side, state, question)
-    moves = state.get("mosseLegali") or []
+    options = pick_options(state)
+    system, user_msg = build_prompt(side, state, question, options)
     payload = {
         "model": MODEL,
         "stream": False,
         "keep_alive": "60m",
         "options": {
-            "temperature": 0.25,
-            "num_predict": 95,
-            "num_ctx": 384,
+            # temperatura più alta + seed casuale: risposte diverse a parità di stato
+            "temperature": 0.8,
+            "top_p": 0.9,
+            "seed": random.randint(1, 2**31 - 1),
+            "num_predict": 110,
+            # 384 tagliava l'inizio del prompt (istruzioni comprese): ora ci sta tutto
+            "num_ctx": 1024,
             "num_thread": 2,
         },
         "messages": [
@@ -172,7 +221,7 @@ def query_ollama(side: str, state: dict, question: str) -> dict:
     elapsed = round(time.time() - t0, 1)
 
     content = raw.get("message", {}).get("content", "")
-    advice = parse_three_lines(content, moves, side)
+    advice = parse_three_lines(content, options, side)
     return {
         "ok": True,
         "model": MODEL,
