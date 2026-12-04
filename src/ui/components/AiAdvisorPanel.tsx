@@ -21,10 +21,40 @@ interface AiAdvice {
   percorso?: { scelta: 'A' | 'B'; spiegazione: string } | null;
 }
 
+interface HexStrikeStatus {
+  ok: boolean;
+  version?: string | null;
+  toolsCount?: number;
+  tools?: string[];
+}
+
+interface HexStrikeIntel {
+  ok: boolean;
+  target: string;
+  ip: string;
+  riskLevel: string;
+  attackSurfaceScore: number;
+  targetType: string;
+  steps: { tool: string; outcome: string; prob: number }[];
+}
+
+interface HexStrikeProbeResult {
+  ok: boolean;
+  cardId: string;
+  tool?: string;
+  label?: string;
+  blocked?: boolean;
+  elapsedSec?: number;
+  summary?: string;
+  output?: string;
+  error?: string;
+}
+
 interface AiAdvisorPanelProps {
   vista: GameVista;
   legal: GameAction[];
   viewerSide: PlayerSide;
+  playMode?: 'vs_ai' | 'hotseat' | 'online';
   recommendedAction: GameAction | null;
   onLlmRecommendation?: (action: GameAction | null) => void;
   onApplyAction?: (action: GameAction) => void;
@@ -139,6 +169,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
   vista,
   legal,
   viewerSide,
+  playMode = 'vs_ai',
   recommendedAction,
   onLlmRecommendation,
   onApplyAction,
@@ -146,6 +177,10 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
 }) => {
   const isRed = viewerSide === 'Red';
   const [onlineModel, setOnlineModel] = useState<string | null>(null);
+  const [hexStatus, setHexStatus] = useState<HexStrikeStatus | null>(null);
+  const [hexIntel, setHexIntel] = useState<HexStrikeIntel | null>(null);
+  const [hexProbe, setHexProbe] = useState<HexStrikeProbeResult | null>(null);
+  const [hexLoading, setHexLoading] = useState(false);
   const [checking, setChecking] = useState(true);
   const [loading, setLoading] = useState(false);
   const [question, setQuestion] = useState('');
@@ -166,15 +201,19 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
   useEffect(() => {
     let active = true;
     const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 3000);
+    const timer = window.setTimeout(() => ctrl.abort(), 3500);
     fetch(aiUrl, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { ok?: boolean; model?: string } | null) => {
+      .then((j: { ok?: boolean; model?: string; hexstrike?: HexStrikeStatus } | null) => {
         if (!active) return;
-        setOnlineModel(j?.ok ? j.model ?? 'qwen2.5:0.5b' : null);
+        setOnlineModel(j?.ok ? j.model ?? 'qwen2.5:3b' : null);
+        setHexStatus(j?.hexstrike ?? null);
       })
       .catch(() => {
-        if (active) setOnlineModel(null);
+        if (active) {
+          setOnlineModel(null);
+          setHexStatus(null);
+        }
       })
       .finally(() => {
         window.clearTimeout(timer);
@@ -186,6 +225,44 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       ctrl.abort();
     };
   }, [aiUrl]);
+
+  const activeRedCardId = useMemo(() => {
+    const pick = highlightedAction ?? recommendedAction;
+    if (pick && (pick.type === 'RED_USA_K1' || pick.type === 'RED_COMPRA')) return pick.cardId;
+    return 'K1-09';
+  }, [highlightedAction, recommendedAction]);
+
+  const runHexProbe = async () => {
+    setHexLoading(true);
+    try {
+      const [probeRes, intelRes] = await Promise.all([
+        fetch(aiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: 'breach', action: 'hexstrike_probe', cardId: activeRedCardId }),
+        }).then((r) => r.json().catch(() => ({ ok: false, error: `HTTP ${r.status}` }))),
+        hexIntel
+          ? Promise.resolve(hexIntel)
+          : fetch(aiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ token: 'breach', action: 'hexstrike_intel' }),
+            })
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null),
+      ]);
+      setHexProbe(probeRes as HexStrikeProbeResult);
+      if (intelRes?.ok) setHexIntel(intelRes as HexStrikeIntel);
+    } catch (err) {
+      setHexProbe({
+        ok: false,
+        cardId: activeRedCardId,
+        error: err instanceof Error ? err.message : 'HexStrike non raggiungibile',
+      });
+    } finally {
+      setHexLoading(false);
+    }
+  };
 
   const percorsi = useMemo(() => pianificaPercorsi(vista), [vista]);
 
@@ -254,16 +331,18 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
         model?: string;
         elapsedSec?: number;
         advice?: AiAdvice;
+        hexstrike?: HexStrikeIntel | null;
         error?: string;
       };
       if (!res.ok || !json.ok || !json.advice) {
         throw new Error(json.error || `HTTP ${res.status}`);
       }
-      setOnlineModel(json.model ?? 'qwen2.5:0.5b');
+      setOnlineModel(json.model ?? 'qwen2.5:3b');
+      if (json.hexstrike?.ok) setHexIntel(json.hexstrike);
       setAdvice(json.advice);
       const matched = matchAdviceToLegal(json.advice.strategia_principale?.mossa, legal, vista);
       onLlmRecommendation?.(matched ?? recommendedAction);
-      setMeta({ source: 'llm', model: json.model ?? 'qwen2.5:0.5b', elapsedSec: json.elapsedSec });
+      setMeta({ source: 'llm', model: json.model ?? 'qwen2.5:3b', elapsedSec: json.elapsedSec });
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'errore di rete';
       const fb = buildLocalFallback(vista, legal, viewerSide, recommendedAction);
@@ -289,26 +368,149 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
     <div className="pixel-box" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 9 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <strong style={{ fontSize: '0.8rem', color: accent }}>
-          {isRed ? 'AI RED TEAM · STRATEGA LLM' : 'AI BLUE TEAM · STRATEGA SOC LLM'}
+          {isRed ? 'AI RED TEAM · QWEN + HEXSTRIKE' : 'AI BLUE TEAM · STRATEGA SOC LLM'}
         </strong>
-        <span
-          style={{
-            fontSize: '0.66rem',
-            fontFamily: 'var(--font-mono)',
-            padding: '2px 6px',
-            borderRadius: 4,
-            background: onlineModel ? 'rgba(46, 160, 67, 0.2)' : 'rgba(139, 148, 158, 0.18)',
-            color: onlineModel ? '#3fb950' : '#9aa4af',
-            border: `1px solid ${onlineModel ? '#2ea043' : '#444c56'}`,
-          }}
-        >
-          {checking ? 'verifica LLM...' : onlineModel ? `● Ollama ${onlineModel}` : '○ Fallback locale'}
-        </span>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+          <span
+            style={{
+              fontSize: '0.64rem',
+              fontFamily: 'var(--font-mono)',
+              padding: '2px 6px',
+              borderRadius: 4,
+              background: onlineModel ? 'rgba(46, 160, 67, 0.2)' : 'rgba(139, 148, 158, 0.18)',
+              color: onlineModel ? '#3fb950' : '#9aa4af',
+              border: `1px solid ${onlineModel ? '#2ea043' : '#444c56'}`,
+            }}
+          >
+            {checking ? 'verifica LLM...' : onlineModel ? `● ${onlineModel}` : '○ Fallback'}
+          </span>
+          {hexStatus?.ok && (
+            <span
+              title={`HexStrike AI v${hexStatus.version ?? '6.0'} · ${hexStatus.toolsCount ?? 0} tool nel lab isolato`}
+              style={{
+                fontSize: '0.64rem',
+                fontFamily: 'var(--font-mono)',
+                padding: '2px 6px',
+                borderRadius: 4,
+                background: 'rgba(218, 54, 51, 0.18)',
+                color: '#ff7b72',
+                border: '1px solid #b93832',
+              }}
+            >
+              ● HexStrike v{hexStatus.version ?? '6.0'}
+            </span>
+          )}
+        </div>
       </div>
 
       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
-        Analizza lo stato attuale del Round {vista.round} ({isRed ? `Risorse ${vista.red.risorse}` : `Budget ${vista.blue.budget}`}) con un <strong>LLM locale sulla VM</strong> e propone strategia principale + piano B alternativo.
+        {isRed
+          ? `Round ${vista.round} (Risorse ${vista.red.risorse}): Qwen pianifica la Kill Chain; HexStrike AI ti affianca con telemetria e sonde reali su bersaglio.`
+          : `Round ${vista.round} (Budget ${vista.blue.budget}): Qwen pianifica le difese SOC sulla Kill Chain del Red.`}
       </div>
+
+      {!isRed && playMode === 'vs_ai' && hexStatus?.ok && (
+        <div
+          style={{
+            padding: '7px 9px',
+            borderRadius: 5,
+            background: 'rgba(218, 54, 51, 0.1)',
+            border: '1px solid rgba(218, 54, 51, 0.4)',
+            fontSize: '0.7rem',
+            lineHeight: 1.4,
+            color: '#e6edf3',
+          }}
+        >
+          <strong style={{ color: '#ff7b72' }}>ATTACCANTE REALE: HEXSTRIKE AI</strong> — Le carte Red dell&apos;IA lanciano sonde reali su <code>bersaglio</code>. Usa <code>soc-status</code> nel terminale Blue e carte di contenimento (<code>ban-red</code>) per bloccarlo davvero.
+        </div>
+      )}
+
+      {isRed && (
+        <div
+          style={{
+            padding: '8px 10px',
+            borderRadius: 5,
+            background: 'rgba(30, 14, 18, 0.85)',
+            border: '1px solid rgba(185, 56, 50, 0.55)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: '0.7rem', color: '#ff7b72', letterSpacing: '0.03em' }}>
+              HEXSTRIKE AI · CONSIGLIERE OFFENSIVO
+            </strong>
+            <button
+              type="button"
+              className="btn-pixel btn-red"
+              disabled={hexLoading}
+              onClick={() => void runHexProbe()}
+              style={{ padding: '3px 8px', fontSize: '0.64rem' }}
+            >
+              {hexLoading ? 'SONDA IN CORSO...' : `SONDA REALE (${activeRedCardId})`}
+            </button>
+          </div>
+          {hexIntel ? (
+            <div style={{ fontSize: '0.69rem', color: '#c9d1d9', lineHeight: 1.4 }}>
+              <div>
+                Target <code>{hexIntel.target}</code> ({hexIntel.ip}) · Superficie{' '}
+                <strong>{hexIntel.attackSurfaceScore}/10</strong> · Rischio{' '}
+                <strong style={{ color: '#ff7b72' }}>{hexIntel.riskLevel.toUpperCase()}</strong>
+              </div>
+              {hexIntel.steps.length > 0 && (
+                <div style={{ marginTop: 3, fontFamily: 'var(--font-mono)', fontSize: '0.64rem', color: '#9aa4af' }}>
+                  Catena HexStrike: {hexIntel.steps.map((s) => `${s.tool} (${s.prob}%)`).join(' → ')}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div style={{ fontSize: '0.68rem', color: '#9aa4af', lineHeight: 1.35 }}>
+              Premi <strong>SONDA REALE</strong> o chiedi a Qwen per analizzare in diretta <code>bersaglio</code> (DVWA) tramite HexStrike AI.
+            </div>
+          )}
+          {hexProbe && (
+            <div
+              style={{
+                padding: '6px 8px',
+                borderRadius: 4,
+                background: hexProbe.blocked ? 'rgba(46, 160, 67, 0.14)' : 'rgba(9, 13, 18, 0.9)',
+                border: `1px solid ${hexProbe.blocked ? '#2ea043' : '#30363d'}`,
+                fontSize: '0.66rem',
+              }}
+            >
+              {hexProbe.ok ? (
+                <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: hexProbe.blocked ? '#3fb950' : '#ff7b72', fontWeight: 700 }}>
+                    <span>
+                      {hexProbe.cardId} · {hexProbe.tool} {hexProbe.blocked ? '(BLOCCATO DA BLUE)' : ''}
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono)', color: '#8b949e' }}>{hexProbe.elapsedSec}s</span>
+                  </div>
+                  <div style={{ color: '#e6edf3', marginTop: 2 }}>{hexProbe.summary}</div>
+                  {hexProbe.output && (
+                    <pre
+                      style={{
+                        margin: '4px 0 0',
+                        maxHeight: 88,
+                        overflow: 'auto',
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: '0.61rem',
+                        color: '#b1bac4',
+                        whiteSpace: 'pre-wrap',
+                      }}
+                    >
+                      {hexProbe.output}
+                    </pre>
+                  )}
+                </>
+              ) : (
+                <div style={{ color: '#f85149' }}>HexStrike non raggiungibile: {hexProbe.error}</div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <ProfiloClinica vista={vista} />
 
@@ -460,7 +662,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
           {meta && (
             <div style={{ fontSize: '0.64rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
               {meta.source === 'llm'
-                ? `Generato dal modello locale ${meta.model} su VM Google Cloud in ${meta.elapsedSec ?? '?'}s`
+                ? `Generato dal modello locale ${meta.model} su VM Oracle Cloud in ${meta.elapsedSec ?? '?'}s`
                 : meta.note}
             </div>
           )}

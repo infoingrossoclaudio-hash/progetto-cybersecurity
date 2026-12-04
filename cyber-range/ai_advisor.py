@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """
-AI Strategist locale ultra-veloce (Ollama qwen2.5:0.5b) per BREACH — Red & Blue.
-Evita il grammar-lock JSON (lento sui modelli piccoli su CPU) e usa 3 righe secche
-parsate in Python -> risposta in ~3-5 secondi anche su 2 vCPU.
+AI Strategist locale (Ollama qwen2.5:3b) + bridge sicuro verso HexStrike AI per BREACH.
+- Modalità 'advise' (default): genera strategia Kill Chain (Principale, Alternativa, Contromossa,
+  Percorso A/B) con Ollama locale; per il lato Red allega l'analisi reale di HexStrike su bersaglio.
+- Modalità 'hexstrike_probe': esegue una sonda didattica predefinita e sicura tramite HexStrike
+  contro il solo target interno 'bersaglio' (rete Docker internal:true), usata sia dall'IA Red
+  avversaria (vs Blue) sia dal pannello Consigliere Red.
 """
 import json
 import os
@@ -17,18 +20,196 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PORT = int(os.environ.get("AI_PORT", "7685"))
 TOKEN = os.environ.get("TTYD_PASS", "breach")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
-MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:0.5b")
+MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:3b")
+OLLAMA_THREADS = int(os.environ.get("OLLAMA_THREADS", "4"))
+HEXSTRIKE_URL = os.environ.get("HEXSTRIKE_URL", "http://127.0.0.1:8888").rstrip("/")
+
+# Cache breve (60s) per l'intelligence HexStrike su bersaglio, così non rallenta il Coach LLM
+_HEX_INTEL_CACHE: dict = {"ts": 0.0, "data": None}
+
+
+def _http_json(url: str, payload: dict | None = None, timeout: float = 10.0) -> dict:
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    headers = {"Content-Type": "application/json"} if data is not None else {}
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST" if data is not None else "GET")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
 
 
 def check_ollama() -> tuple[bool, list[str]]:
     try:
-        req = urllib.request.Request(f"{OLLAMA_URL}/api/tags", method="GET")
-        with urllib.request.urlopen(req, timeout=2.5) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            models = [m.get("name", "") for m in data.get("models", [])]
-            return True, models
+        data = _http_json(f"{OLLAMA_URL}/api/tags", timeout=2.5)
+        models = [m.get("name", "") for m in data.get("models", [])]
+        return True, models
     except Exception:
         return False, []
+
+
+def check_hexstrike() -> dict:
+    try:
+        data = _http_json(f"{HEXSTRIKE_URL}/health", timeout=2.5)
+        tools_status = data.get("tools_status") or {}
+        avail = sorted(k for k, v in tools_status.items() if v)
+        return {
+            "ok": data.get("status") == "healthy",
+            "version": data.get("version", "6.0.0"),
+            "toolsCount": len(avail),
+            "tools": avail[:16],
+        }
+    except Exception:
+        return {"ok": False, "version": None, "toolsCount": 0, "tools": []}
+
+
+def fetch_hexstrike_intel() -> dict | None:
+    """Interroga gli endpoint intelligence di HexStrike sul solo target interno http://bersaglio."""
+    now = time.time()
+    if _HEX_INTEL_CACHE["data"] and (now - _HEX_INTEL_CACHE["ts"]) < 60.0:
+        return _HEX_INTEL_CACHE["data"]
+    try:
+        profile_res = _http_json(
+            f"{HEXSTRIKE_URL}/api/intelligence/analyze-target",
+            {"target": "http://bersaglio", "analysis_type": "comprehensive"},
+            timeout=6.0,
+        )
+        chain_res = _http_json(
+            f"{HEXSTRIKE_URL}/api/intelligence/create-attack-chain",
+            {"target": "http://bersaglio", "objective": "comprehensive"},
+            timeout=6.0,
+        )
+        profile = profile_res.get("target_profile") or {}
+        chain = chain_res.get("attack_chain") or {}
+        steps = chain.get("steps") or []
+        top_steps = []
+        for s in steps[:3]:
+            top_steps.append(
+                {
+                    "tool": str(s.get("tool", "nmap")),
+                    "outcome": str(s.get("expected_outcome", ""))[:120],
+                    "prob": round(float(s.get("success_probability", 0.5)) * 100),
+                }
+            )
+        intel = {
+            "ok": True,
+            "target": "http://bersaglio",
+            "ip": (profile.get("ip_addresses") or ["bersaglio"])[0],
+            "riskLevel": str(profile.get("risk_level", chain.get("risk_level", "high"))),
+            "attackSurfaceScore": profile.get("attack_surface_score", 7.5),
+            "targetType": str(profile.get("target_type", "web_application")),
+            "steps": top_steps,
+        }
+        _HEX_INTEL_CACHE["ts"] = now
+        _HEX_INTEL_CACHE["data"] = intel
+        return intel
+    except Exception:
+        return None
+
+
+def _is_blocked_output(stdout: str, stderr: str, rc: int) -> bool:
+    low = f"{stdout}\n{stderr}".lower()
+    if "0 hosts up" in low or "host seems down" in low or "100% packet loss" in low:
+        return True
+    if "connection timed out" in low or "timed out" in low or "failed to connect" in low:
+        return True
+    if rc != 0 and not stdout.strip():
+        return True
+    return False
+
+
+def run_hexstrike_probe(card_id: str) -> dict:
+    """
+    Esegue una sonda didattica predefinita tramite HexStrike contro il solo 'bersaglio'
+    nella rete isolata internal:true. Nessun comando o target libero viene accettato dal client.
+    """
+    cid = re.sub(r"[^A-Z0-9-]", "", (card_id or "K1-09").upper())[:12] or "K1-09"
+    prefix = cid.split("-")[0]
+    t0 = time.time()
+
+    # Mappa fissa lato server: ogni carta seleziona solo una sonda sicura su bersaglio
+    if cid == "K1-09":
+        tool = "nmap"
+        endpoint = "/api/tools/nmap"
+        payload = {"target": "bersaglio", "scan_type": "-sV", "ports": "80,443,22", "additional_args": "--host-timeout 8s"}
+        label = "Scansione servizi e versioni (-sV)"
+    elif cid == "K1-10":
+        tool = "gobuster"
+        endpoint = "/api/tools/nmap"
+        payload = {"target": "bersaglio", "scan_type": "-sT", "ports": "80", "additional_args": "--script http-enum --host-timeout 10s"}
+        label = "Enumerazione percorsi web (http-enum)"
+    elif cid == "K1-11":
+        tool = "httpx"
+        endpoint = "/api/tools/nmap"
+        payload = {"target": "bersaglio", "scan_type": "-sV", "ports": "80", "additional_args": "--script http-headers,http-server-header --host-timeout 8s"}
+        label = "Fingerprinting HTTP e banner server"
+    elif cid == "K1-12":
+        tool = "nikto"
+        endpoint = "/api/tools/nikto"
+        payload = {"target": "http://bersaglio", "additional_args": "-Tuning 1 -maxtime 8s"}
+        label = "Audit configurazioni web (Nikto)"
+    elif prefix == "K2":
+        tool = "hexstrike-planner"
+        intel = fetch_hexstrike_intel()
+        elapsed = round(time.time() - t0, 1)
+        if not intel:
+            return {"ok": False, "engine": "hexstrike", "cardId": cid, "error": "HexStrike non raggiungibile"}
+        steps_txt = "\n".join(
+            f"- {s['tool']}: {s['outcome']} (stima {s['prob']}%)" for s in intel.get("steps", [])
+        )
+        return {
+            "ok": True,
+            "engine": "hexstrike",
+            "cardId": cid,
+            "tool": tool,
+            "label": "Pianificazione catena d'attacco HexStrike",
+            "target": "http://bersaglio",
+            "blocked": False,
+            "elapsedSec": elapsed,
+            "summary": f"Superficie {intel['attackSurfaceScore']}/10 · rischio {intel['riskLevel']} · target {intel['ip']}",
+            "output": f"Target: {intel['target']} ({intel['ip']})\nRisk: {intel['riskLevel']} | Score: {intel['attackSurfaceScore']}\n{steps_txt}",
+        }
+    elif prefix in ("K3", "K4"):
+        tool = "nmap-http"
+        endpoint = "/api/tools/nmap"
+        payload = {"target": "bersaglio", "scan_type": "-sV", "ports": "80", "additional_args": "--script http-title,http-methods --host-timeout 8s"}
+        label = "Verifica superficie applicativa e metodi HTTP"
+    elif prefix in ("K5", "K6", "K7"):
+        tool = "nmap-check"
+        endpoint = "/api/tools/nmap"
+        payload = {"target": "bersaglio", "scan_type": "-sT", "ports": "80", "additional_args": "--script http-headers --host-timeout 8s"}
+        label = "Verifica canale e raggiungibilità servizio HTTP"
+    else:
+        tool = "nmap"
+        endpoint = "/api/tools/nmap"
+        payload = {"target": "bersaglio", "scan_type": "-sV", "ports": "80", "additional_args": "--host-timeout 8s"}
+        label = "Ricognizione attiva del bersaglio"
+
+    res = _http_json(f"{HEXSTRIKE_URL}{endpoint}", payload, timeout=18.0)
+    elapsed = round(time.time() - t0, 1)
+    stdout = str(res.get("stdout") or "")
+    stderr = str(res.get("stderr") or "")
+    rc = int(res.get("return_code", 0 if res.get("success") else 1))
+    blocked = _is_blocked_output(stdout, stderr, rc) or bool(res.get("timed_out"))
+
+    lines = [ln.rstrip() for ln in stdout.splitlines() if ln.strip()]
+    trimmed = "\n".join(lines[:18])[:1400]
+    if blocked:
+        summary = "Traffico bloccato dal firewall Blue Team (ban-red / iptables DROP attivo)."
+    else:
+        open_line = next((ln for ln in lines if "/tcp" in ln and "open" in ln), "")
+        server_line = next((ln for ln in lines if "server:" in ln.lower() or "apache" in ln.lower()), "")
+        summary = open_line or server_line or f"Sonda {tool} completata su bersaglio in {elapsed}s."
+
+    return {
+        "ok": True,
+        "engine": "hexstrike",
+        "cardId": cid,
+        "tool": tool,
+        "label": label,
+        "target": "bersaglio",
+        "blocked": blocked,
+        "elapsedSec": elapsed,
+        "summary": summary[:220],
+        "output": trimmed or (stderr[:400] if stderr else "(nessun output)"),
+    }
 
 
 def extract_mitre(moves: list[str], side: str) -> str:
@@ -50,11 +231,8 @@ def _strip_tags(m: str) -> str:
 
 
 def pick_options(state: dict) -> list[str]:
-    """Fino a 4 mosse legali (con tag MITRE), in ordine CASUALE.
-    Il frontend mette sempre per prima la mossa del motore: se la lasciassimo in posizione A
-    il modello piccolo sceglierebbe quasi sempre A, dando sempre la stessa risposta."""
+    """Fino a 4 mosse legali (con tag MITRE), in ordine CASUALE."""
     tutte = [str(m) for m in (state.get("mosseLegali") or []) if str(m).strip()]
-    # "Termina turno" non è una strategia: la teniamo solo se non c'è altro
     moves = [m for m in tutte if not m.lower().startswith("termina turno")][:4] or tutte[:1]
     if not moves:
         moves = ["Termina turno"]
@@ -63,7 +241,6 @@ def pick_options(state: dict) -> list[str]:
 
 
 def build_context(side: str, state: dict) -> str:
-    """Stato di gioco compatto: senza questo il modello non ha nulla su cui ragionare."""
     parti = [f"Round {state.get('round', '?')}", f"fase {state.get('fase', '')}"]
     if side == "Red":
         parti.append(f"risorse {state.get('risorse', 0)}")
@@ -81,29 +258,33 @@ def build_context(side: str, state: dict) -> str:
     return "; ".join(parti)
 
 
-def build_prompt(side: str, state: dict, question: str, options: list[str]) -> tuple[str, str]:
+def build_prompt(side: str, state: dict, question: str, options: list[str], hex_intel: dict | None = None) -> tuple[str, str]:
     avversario = "Blue" if side == "Red" else "Red"
     system = (
         f"Sei il coach {side} Team del gioco di cybersecurity BREACH (ospedale Clinica Santa Venera). "
-        "Scegli tra le opzioni date usando SOLO la loro lettera. Rispondi in italiano con queste righe, niente altro:\n"
-        "PRINCIPALE: <lettera> - <perché tattico, max 18 parole>\n"
-        "ALTERNATIVA: <altra lettera> - <perché, max 18 parole>\n"
-        f"CONTROMOSSA: <cosa farà {avversario}, max 18 parole>"
+        "Ragiona sulla Cyber Kill Chain e scegli tra le opzioni date usando SOLO la loro lettera. "
+        "Rispondi in italiano conciso con esattamente queste righe, niente altro:\n"
+        "PRINCIPALE: <lettera> - <perché tattico, max 22 parole>\n"
+        "ALTERNATIVA: <altra lettera> - <perché, max 22 parole>\n"
+        f"CONTROMOSSA: <cosa farà {avversario}, max 22 parole>"
     )
     pa = str(state.get("percorsoA") or "").strip()
     pb = str(state.get("percorsoB") or "").strip()
     if pa:
         system += (
-            "\nPERCORSO: <1 o 2> - <quale Kill Chain completa seguire e perché, max 20 parole>"
+            "\nPERCORSO: <1 o 2> - <quale Kill Chain completa seguire e perché, max 24 parole>"
             if side == "Red"
-            else "\nPERCORSO: <1 o 2> - <quale Kill Chain del Red presidiare per prima e perché, max 20 parole>"
+            else "\nPERCORSO: <1 o 2> - <quale Kill Chain del Red presidiare per prima e perché, max 24 parole>"
         )
     opts = "\n".join(f"{LETTERS[i]}) {_strip_tags(m)}" for i, m in enumerate(options))
     user = f"Stato: {build_context(side, state)}.\nOpzioni:\n{opts}"
     if pa:
-        user += f"\nKill Chain 1: {pa[:260]}"
+        user += f"\nKill Chain 1: {pa[:280]}"
         if pb:
-            user += f"\nKill Chain 2: {pb[:260]}"
+            user += f"\nKill Chain 2: {pb[:280]}"
+    if hex_intel and side == "Red":
+        tools = ", ".join(s["tool"] for s in hex_intel.get("steps", [])[:3])
+        user += f"\nTelemetria HexStrike sul lab DVWA: rischio {hex_intel.get('riskLevel')}, superficie {hex_intel.get('attackSurfaceScore')}/10, tool consigliati: {tools}."
     if question.strip():
         user += f"\nDomanda del giocatore: {question.strip()[:120]}"
     return system, user
@@ -119,7 +300,6 @@ def _letter_index(s: str, n: int) -> int | None:
 
 
 def _match_option(text: str, options: list[str]) -> int | None:
-    """Se il modello scrive il nome/codice della carta invece della lettera."""
     up = text.upper()
     for i, m in enumerate(options):
         code = re.match(r"\s*([A-Z0-9]+-\d{2})", m.upper())
@@ -134,14 +314,12 @@ def _match_option(text: str, options: list[str]) -> int | None:
 
 def _explanation(s: str) -> str:
     s = s.replace("–", " - ").replace("—", " - ")
-    # "A) K3-03 (Nome) - motivo", "A - motivo", "K2-03 SQL Injection - motivo": teniamo solo il motivo
     m = re.match(r"^\s*\(?\s*(?:opzione\s+)?[A-Da-d1-4]\b[^-]*?\s-\s+(.*)$", s, re.I)
     if m:
         return m.group(1).strip().strip('"').strip()
     if " - " in s:
         return s.split(" - ", 1)[1].strip().strip('"').strip()
     s = re.sub(r"^\s*\(?\s*(?:opzione\s+)?[A-Da-d]\b\s*\)?\s*[-:.),;]?\s*", "", s, flags=re.I)
-    # "B) Google Dorks perché ..." / "B, perché ...": togli l'eventuale nome della carta prima di "perché"
     low = s.lower()
     for k in ("perché", "perche", "poiché", "così", "per "):
         i = low.find(k)
@@ -173,8 +351,7 @@ def parse_three_lines(text: str, options: list[str], side: str, has_paths: bool 
             corrente = chiave
             resto = re.sub(r"^[A-ZÀ-Ü ]+\s*[:\-–]?\s*", "", line, count=1) if ":" not in line[:20] else line.split(":", 1)[1]
             righe[chiave] = resto.strip()
-        elif corrente and len(righe[corrente]) < 200:
-            # il modello a volte va a capo prima della spiegazione
+        elif corrente and len(righe[corrente]) < 220:
             righe[corrente] = (righe[corrente] + " - " + line) if righe[corrente] else line
     p_line, a_line, c_line, k_line = righe["p"], righe["a"], righe["c"], righe["k"]
 
@@ -182,7 +359,7 @@ def parse_three_lines(text: str, options: list[str], side: str, has_paths: bool 
     if p_idx is None:
         p_idx = _match_option(p_line, options)
     if p_idx is None:
-        p_idx = 0  # opzioni già mescolate: niente bias fisso sulla mossa del motore
+        p_idx = 0
     a_idx = _letter_index(a_line, n)
     if a_idx is None:
         a_idx = _match_option(a_line, options)
@@ -193,7 +370,7 @@ def parse_three_lines(text: str, options: list[str], side: str, has_paths: bool 
         low = exp.lower()
         if not exp or len(exp) < 12 or "opzioni:" in low or "stato:" in low or "domanda del giocatore" in low:
             return fallback
-        return exp[:220]
+        return exp[:240]
 
     fb_p = (
         "Avanza nella Cyber Kill Chain massimizzando l'efficacia con il minimo rischio di rilevamento."
@@ -210,7 +387,6 @@ def parse_three_lines(text: str, options: list[str], side: str, has_paths: bool 
     return {
         "strategia_principale": {
             "titolo": "Piano A (LLM locale)",
-            # testo esatto della mossa legale: il frontend lo aggancia alla carta tramite il codice
             "mossa": _strip_tags(options[p_idx]),
             "spiegazione": clean_exp(_explanation(p_line), fb_p),
         },
@@ -237,40 +413,32 @@ def parse_percorso(line: str, side: str, has_b: bool) -> dict:
             if side == "Red"
             else "È la catena che il Red può completare prima: conviene coprire subito il suo primo attacco scoperto."
         )
-    return {"scelta": scelta, "spiegazione": spieg[:220]}
+    return {"scelta": scelta, "spiegazione": spieg[:240]}
 
 
 def query_ollama(side: str, state: dict, question: str) -> dict:
     options = pick_options(state)
-    system, user_msg = build_prompt(side, state, question, options)
+    hex_intel = fetch_hexstrike_intel() if side == "Red" else None
+    system, user_msg = build_prompt(side, state, question, options, hex_intel=hex_intel)
     payload = {
         "model": MODEL,
         "stream": False,
         "keep_alive": "60m",
         "options": {
-            # temperatura più alta + seed casuale: risposte diverse a parità di stato
-            "temperature": 0.8,
+            "temperature": 0.7,
             "top_p": 0.9,
             "seed": random.randint(1, 2**31 - 1),
-            "num_predict": 150,
-            # 384 tagliava l'inizio del prompt (istruzioni comprese): ora ci sta tutto
-            "num_ctx": 1024,
-            "num_thread": 2,
+            "num_predict": 180,
+            "num_ctx": 1536,
+            "num_thread": OLLAMA_THREADS,
         },
         "messages": [
             {"role": "system", "content": system},
             {"role": "user", "content": user_msg},
         ],
     }
-    req = urllib.request.Request(
-        f"{OLLAMA_URL}/api/chat",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
     t0 = time.time()
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        raw = json.loads(resp.read().decode("utf-8"))
+    raw = _http_json(f"{OLLAMA_URL}/api/chat", payload, timeout=60.0)
     elapsed = round(time.time() - t0, 1)
 
     content = raw.get("message", {}).get("content", "")
@@ -282,7 +450,7 @@ def query_ollama(side: str, state: dict, question: str) -> dict:
         "model": MODEL,
         "elapsedSec": elapsed,
         "advice": advice,
-        # testo grezzo del modello: serve per capire come risponde e migliorare il parser
+        "hexstrike": hex_intel,
         "raw": content[:600],
     }
 
@@ -309,7 +477,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         ok, models = check_ollama()
-        self._send_json(200, {"ok": ok, "model": MODEL, "models": models})
+        hex_status = check_hexstrike()
+        self._send_json(200, {"ok": ok, "model": MODEL, "models": models, "hexstrike": hex_status})
 
     def do_POST(self) -> None:
         length = int(self.headers.get("Content-Length", "0"))
@@ -322,6 +491,25 @@ class Handler(BaseHTTPRequestHandler):
 
         if data.get("token") != TOKEN:
             self._send_json(403, {"ok": False, "error": "Token non valido"})
+            return
+
+        action = str(data.get("action", "advise")).lower()
+        if action in ("hexstrike_probe", "hexstrike_attack"):
+            card_id = str(data.get("cardId", "K1-09"))
+            try:
+                res = run_hexstrike_probe(card_id)
+                self._send_json(200 if res.get("ok") else 503, res)
+            except Exception as exc:
+                print(f"[HEXSTRIKE] Error: {exc}", file=sys.stderr, flush=True)
+                self._send_json(503, {"ok": False, "engine": "hexstrike", "error": str(exc)})
+            return
+
+        if action == "hexstrike_intel":
+            intel = fetch_hexstrike_intel()
+            if intel:
+                self._send_json(200, intel)
+            else:
+                self._send_json(503, {"ok": False, "error": "HexStrike non raggiungibile"})
             return
 
         side = "Blue" if str(data.get("side", "")).lower() == "blue" else "Red"

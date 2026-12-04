@@ -186,6 +186,16 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     side: PlayerSide;
     spiega?: string;
   } | null>(null);
+  const [hexAttack, setHexAttack] = useState<{
+    cardId: string;
+    status: 'running' | 'ok' | 'blocked' | 'fallback';
+    tool?: string;
+    label?: string;
+    summary?: string;
+    output?: string;
+    elapsedSec?: number;
+  } | null>(null);
+  const [showHexOut, setShowHexOut] = useState(false);
   const [maximized, setMaximized] = useState(false);
 
   // Spiegazioni didattiche nelle app (mail, browser, SIEM...)
@@ -247,6 +257,9 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   const blueApiUrl = labBase.includes('localhost:7681')
     ? labBase.replace(':7681', ':7684')
     : `${labBase}/api/blue`;
+  const aiApiUrl = labBase.includes('localhost:7681')
+    ? labBase.replace(':7681', ':7685')
+    : `${labBase}/api/ai`;
 
   useEffect(() => {
     setLiveSide(viewerSide);
@@ -300,6 +313,8 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     if (entries.length === 0 && lastBridgedIdRef.current > 0) {
       lastBridgedIdRef.current = 0;
       setLastTriggered(null);
+      setHexAttack(null);
+      setShowHexOut(false);
       triggerClear('all');
       return;
     }
@@ -316,6 +331,53 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
       if (!isRedCard && !isBlueCard) continue;
 
       setLastTriggered({ cardId: e.cardId, side: e.side, spiega: e.spiega });
+
+      // Quando il giocatore è Blue contro l'AI, le carte Red dell'AI vengono eseguite davvero da HexStrike AI
+      if (isRedCard && playMode === 'vs_ai' && viewerSide === 'Blue') {
+        const cid = e.cardId;
+        setLiveStatus(`HexStrike AI → ${cid}...`);
+        setHexAttack({ cardId: cid, status: 'running' });
+        fetch(aiApiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'hexstrike_probe', cardId: cid, token: 'breach' }),
+        })
+          .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+          .then(
+            (j: {
+              ok?: boolean;
+              blocked?: boolean;
+              tool?: string;
+              label?: string;
+              summary?: string;
+              output?: string;
+              elapsedSec?: number;
+            }) => {
+              if (!j?.ok) throw new Error('HexStrike offline');
+              setHexAttack({
+                cardId: cid,
+                status: j.blocked ? 'blocked' : 'ok',
+                tool: j.tool,
+                label: j.label,
+                summary: j.summary,
+                output: j.output,
+                elapsedSec: j.elapsedSec,
+              });
+              setLiveStatus(j.blocked ? `HexStrike BLOCCATO (${cid})` : `HexStrike ✓ ${cid}`);
+            }
+          )
+          .catch(() => {
+            // Fallback sul bridge Kali se HexStrike non è attivo
+            setHexAttack({ cardId: cid, status: 'fallback', summary: 'HexStrike non raggiungibile, fallback Kali' });
+            fetch(redApiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ cardId: cid, token: 'breach' }),
+            }).catch(() => {});
+          });
+        continue;
+      }
+
       const endpoint = isRedCard ? redApiUrl : blueApiUrl;
       setLiveStatus(`Invio ${e.cardId}...`);
       fetch(endpoint, {
@@ -334,7 +396,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
           setLiveStatus('Lab offline');
         });
     }
-  }, [entries, playMode, viewerSide, redApiUrl, blueApiUrl, triggerClear]);
+  }, [entries, playMode, viewerSide, redApiUrl, blueApiUrl, aiApiUrl, triggerClear]);
 
   /* ================================================================ */
   /*  App didattiche del desktop (Posta/Phishing, Browser, SIEM...)   */
@@ -915,6 +977,75 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                   />
                 )}
               </div>
+
+              {/* Banner attacco reale HexStrike AI quando giochi Blue vs AI */}
+              {hexAttack && playMode === 'vs_ai' && viewerSide === 'Blue' && (
+                <div
+                  style={{
+                    flexShrink: 0,
+                    padding: '6px 10px',
+                    background: hexAttack.status === 'blocked' ? '#0e1f15' : '#1d1014',
+                    borderTop: `2px solid ${hexAttack.status === 'blocked' ? '#2ea043' : '#da3633'}`,
+                    color: '#e6edf3',
+                    fontSize: '0.68rem',
+                    lineHeight: 1.35,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                    <strong style={{ color: hexAttack.status === 'blocked' ? '#3fb950' : '#ff7b72' }}>
+                      {hexAttack.status === 'running'
+                        ? `HEXSTRIKE AI ATTACCA BERSAGLIO · ${hexAttack.cardId}...`
+                        : hexAttack.status === 'blocked'
+                          ? `HEXSTRIKE AI BLOCCATO DA FIREWALL · ${hexAttack.cardId}`
+                          : `HEXSTRIKE AI · ${hexAttack.cardId}${hexAttack.tool ? ` (${hexAttack.tool})` : ''}`}
+                    </strong>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {hexAttack.elapsedSec !== undefined && (
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: '#8b949e' }}>
+                          {hexAttack.elapsedSec}s
+                        </span>
+                      )}
+                      {hexAttack.output && (
+                        <button
+                          type="button"
+                          onClick={() => setShowHexOut((v) => !v)}
+                          style={{
+                            background: 'rgba(255,255,255,0.08)',
+                            border: '1px solid rgba(255,255,255,0.2)',
+                            borderRadius: 3,
+                            color: '#e6edf3',
+                            fontSize: '0.6rem',
+                            padding: '1px 6px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {showHexOut ? 'Nascondi output' : 'Output reale'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {hexAttack.summary && <div style={{ color: '#c9d1d9', marginTop: 2 }}>{hexAttack.summary}</div>}
+                  {showHexOut && hexAttack.output && (
+                    <pre
+                      style={{
+                        margin: '5px 0 0',
+                        padding: '5px 7px',
+                        maxHeight: 96,
+                        overflow: 'auto',
+                        background: '#090d12',
+                        border: '1px solid #30363d',
+                        borderRadius: 4,
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: '0.62rem',
+                        color: '#b1bac4',
+                        whiteSpace: 'pre-wrap',
+                      }}
+                    >
+                      {hexAttack.output}
+                    </pre>
+                  )}
+                </div>
+              )}
 
               {/* Box didattico che spiega l'output reale del terminale (attivabile/nascondibile con NOTE) */}
               {noteOn && (() => {

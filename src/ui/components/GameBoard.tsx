@@ -1011,6 +1011,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 vista={vista}
                 legal={legal}
                 viewerSide={viewerSide}
+                playMode={playMode}
                 recommendedAction={effectiveRec}
                 onLlmRecommendation={handleLlmRecommendation}
                 highlightedAction={llmRecAction}

@@ -4,6 +4,11 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ## 2026-12-04
 
+### HexStrike AI integrato in partita + Qwen 2.5 3B su Oracle ARM64
+- **HexStrike come attaccante AI (Blue vs AI):** quando giochi Blue contro l'IA, le carte Red giocate dall'IA eseguono sonde reali tramite HexStrike contro `bersaglio` (rete isolata `internal: true`) attraverso il bridge sicuro `/api/ai` (`action: "hexstrike_probe"`), senza esporre la porta `:8888`. Il banner nel terminale mostra l'esito, l'output reale espandibile e segnala subito se il firewall Blue (`ban-red`) ha bloccato il traffico.
+- **HexStrike come consigliere Red + Qwen 2.5 3B:** aggiornato `ai_advisor.py` e `setup-ai.sh` al modello `qwen2.5:3b` (4 thread ARM64 su Oracle Cloud 24 GB RAM) per ragionamenti Kill Chain più accurati. Dal lato Red, `AiAdvisorPanel` affianca a Qwen il riquadro **HexStrike AI · Consigliere offensivo** con superficie/rischio reali di `bersaglio`, catena d'attacco suggerita e pulsante **SONDA REALE**.
+- Aggiornati [ai-coach.md](ai-coach.md) e [laboratorio.md](laboratorio.md).
+
 ### Laboratorio: overlay HexStrike AI isolato (MCP privato)
 - Aggiunti `cyber-range/Dockerfile.hexstrike` (nativo `arm64`/`amd64` su `kali-rolling`), `cyber-range/docker-compose.hexstrike.yml` (overlay separato senza modificare il compose base) e `cyber-range/deploy/setup-hexstrike.sh`.
 - Il container `breach-hexstrike` resta confinato nella rete `lab` (`internal: true`) con proxy `socat` su `127.0.0.1:8888`, esposto solo sul Tailscale privato (`tailscale serve`, mai Funnel) o via tunnel SSH.

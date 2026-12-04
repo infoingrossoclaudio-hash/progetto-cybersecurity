@@ -144,6 +144,13 @@ Permette di affiancare al Red Team manuale un agente **AI Red Team** guidato da 
 3. **Solo canale privato (mai Tailscale Funnel):** l'accesso dal client MCP sul PC del ricercatore passa esclusivamente da `tailscale serve --bg --https=8888 http://127.0.0.1:8888` (raggiungibile solo dai dispositivi autenticati nella tailnet privata) oppure da un tunnel SSH locale (`ssh -N -L 8888:127.0.0.1:8888 ubuntu@<IP_VM>`).
 4. **Contromisura Blue Team:** in `Dockerfile.blue`, `soc-status` elenca sia `kali` sia `hexstrike`, e `ban-red` applica `iptables DROP` su entrambi (o su un IP specifico `ban-red <IP>`), consentendo al SOC di osservare e bloccare in diretta anche l'AI Red Team.
 
+### Integrazione in partita tramite `/api/ai` (bridge sicuro)
+
+Oltre all'uso diretto via MCP privato, `ai_advisor.py` integra HexStrike nel gioco tramite una mappa fissa lato server (nessun comando o target libero dal browser, bersaglio sempre bloccato su `bersaglio` nella rete `internal: true`):
+
+- **Blue vs AI (HexStrike come attaccante Red):** in modalità `vs_ai` dal lato Blue, le carte Red giocate dall'IA attivano sonde reali di HexStrike contro `bersaglio`. Nel terminale Blue si può osservare il traffico reale e bloccare anche HexStrike con `ban-red` (rilevato e mostrato nel banner del terminale).
+- **Red (HexStrike come consigliere al fianco di Qwen):** nel tab `AI COACH`, accanto alla pianificazione Kill Chain di Qwen (`qwen2.5:3b`), HexStrike fornisce analisi della superficie (`analyze-target` + `create-attack-chain`) e il pulsante **SONDA REALE** per testare in diretta `bersaglio`.
+
 ### Avvio e collegamento client MCP
 
 Sulla VM:

@@ -116,24 +116,31 @@ Il phishing massivo (`K3-01`, forza 0 con il personale formato) non compare in n
 
 | Parametro | Valore |
 |---|---|
-| Runtime | Ollama, modello `qwen2.5:0.5b` (installato anche `qwen2.5:1.5b`) |
-| Hardware | VM Google Cloud, solo CPU |
+| Runtime | Ollama, modello `qwen2.5:3b` (su 4 OCPU ARM64 / 24 GB RAM; fallback configurabile `OLLAMA_MODEL`) |
+| Hardware | VM Oracle Cloud Always Free A1.Flex (4 OCPU ARM64, 24 GB RAM) |
 | Servizio | `breach-ai` (systemd), `python3 ai_advisor.py`, bind `127.0.0.1:7685` |
 | Esposizione | Tailscale Funnel, percorso `/api/ai` (`cyber-range/deploy/setup-ai.sh`) |
-| Variabili | `AI_PORT`, `OLLAMA_URL` (default `http://127.0.0.1:11434`), `OLLAMA_MODEL`, `TTYD_PASS` (token) |
+| Variabili | `AI_PORT`, `OLLAMA_URL` (default `http://127.0.0.1:11434`), `OLLAMA_MODEL`, `OLLAMA_THREADS` (default `4`), `HEXSTRIKE_URL` (default `http://127.0.0.1:8888`), `TTYD_PASS` (token) |
 | Dipendenze | solo libreria standard Python |
 
-Lo stato di gioco viene elaborato sulla VM del progetto; non viene inviato a servizi LLM esterni.
+Lo stato di gioco viene elaborato sulla VM del progetto; non viene inviato a servizi LLM esterni. Lo stesso servizio funge anche da **bridge sicuro a mappa fissa** verso HexStrike AI (`127.0.0.1:8888`), senza esporre mai `:8888` verso Internet.
 
 ### API
 
-`GET /` — stato del servizio.
+`GET /` — stato di Ollama e di HexStrike AI.
 
 ```json
-{ "ok": true, "model": "qwen2.5:0.5b", "models": ["qwen2.5:0.5b", "qwen2.5:1.5b"] }
+{
+  "ok": true, "model": "qwen2.5:3b", "models": ["qwen2.5:3b", "qwen2.5:0.5b"],
+  "hexstrike": { "ok": true, "version": "6.0.0", "toolsCount": 13, "tools": ["dirb", "ffuf", "gobuster", "httpx", "hydra", "nikto", "nmap", "sqlmap"] }
+}
 ```
 
-`POST /` — richiesta di consiglio (corpo ≤ 16 KiB).
+`POST /` — supporta tre azioni (`action`):
+
+- `advise` (default): richiede la strategia Kill Chain a Qwen; per il lato `Red` allega anche l'analisi reale di HexStrike su `http://bersaglio` (`analyze-target` + `create-attack-chain`, con cache 60 s).
+- `hexstrike_intel`: restituisce la sola analisi di superficie e catena suggerita da HexStrike su `http://bersaglio`.
+- `hexstrike_probe`: esegue una sonda didattica predefinita (mappa fissa lato server per `cardId`, bersaglio sempre hardcoded su `bersaglio` nella rete `internal: true`) e segnala se il traffico è stato bloccato dal firewall Blue (`blocked: true`). Usata sia dall'IA Red avversaria in `vs_ai` (quando il giocatore è Blue) sia dal pulsante **SONDA REALE** nel pannello Consigliere Red.
 
 ```json
 {
@@ -196,12 +203,12 @@ Nessun esempio con carte reali nel prompt: nelle prove il modello da 0,5B ricopi
 
 | Opzione Ollama | Valore | Motivo |
 |---|---|---|
-| `temperature` | 0.8 | Varietà tra richieste a parità di stato |
+| `temperature` | 0.7 | Equilibrio tra varietà e aderenza alle istruzioni su `qwen2.5:3b` |
 | `top_p` | 0.9 | Limita le code improbabili |
 | `seed` | casuale per richiesta | Evita risposte identiche |
-| `num_ctx` | 1024 | Con 384 il prompt veniva troncato in testa (istruzioni perse) |
-| `num_predict` | 150 | 4 righe brevi |
-| `num_thread` | 2 | vCPU della VM |
+| `num_ctx` | 1536 | Contiene stato, Kill Chain A/B e telemetria HexStrike senza troncamenti |
+| `num_predict` | 180 | 4 righe concise |
+| `num_thread` | 4 | 4 OCPU ARM64 della VM Oracle |
 | `keep_alive` | 60m | Modello residente in memoria, niente latenza di caricamento |
 
 Timeout: 60 s lato server verso Ollama, 90 s lato client, 3 s per il controllo di stato.

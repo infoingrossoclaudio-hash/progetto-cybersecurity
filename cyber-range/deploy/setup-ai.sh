@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Installa Ollama + modello leggero qwen2.5:1.5b (locale sulla VM, gratis),
-# avvia il servizio systemd breach-ai su 127.0.0.1:7685 ed espone /api/ai su Tailscale Funnel.
+# Installa Ollama + modello locale qwen2.5:3b (gratis sulla VM ARM64),
+# avvia il servizio systemd breach-ai su 127.0.0.1:7685 (Ollama + bridge sicuro HexStrike)
+# ed espone /api/ai su Tailscale Funnel.
 set -euo pipefail
 
-MODEL="${OLLAMA_MODEL:-qwen2.5:0.5b}"
+MODEL="${OLLAMA_MODEL:-qwen2.5:3b}"
+THREADS="${OLLAMA_THREADS:-4}"
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 if ! command -v ollama >/dev/null 2>&1; then
@@ -27,8 +29,10 @@ Wants=ollama.service
 Type=simple
 User=${USER}
 Environment=OLLAMA_MODEL=${MODEL}
+Environment=OLLAMA_THREADS=${THREADS}
 Environment=AI_PORT=7685
 Environment=TTYD_PASS=breach
+Environment=HEXSTRIKE_URL=http://127.0.0.1:8888
 ExecStart=/usr/bin/python3 ${REPO_DIR}/ai_advisor.py
 Restart=always
 RestartSec=3
