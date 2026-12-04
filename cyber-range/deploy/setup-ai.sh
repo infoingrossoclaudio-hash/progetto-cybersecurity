@@ -3,7 +3,7 @@
 # avvia il servizio systemd breach-ai su 127.0.0.1:7685 ed espone /api/ai su Tailscale Funnel.
 set -euo pipefail
 
-MODEL="${OLLAMA_MODEL:-qwen2.5:1.5b}"
+MODEL="${OLLAMA_MODEL:-qwen2.5:0.5b}"
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 if ! command -v ollama >/dev/null 2>&1; then

@@ -123,7 +123,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({ vista, legal, vi
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { ok?: boolean; model?: string } | null) => {
         if (!active) return;
-        setOnlineModel(j?.ok ? j.model ?? 'qwen2.5:1.5b' : null);
+        setOnlineModel(j?.ok ? j.model ?? 'qwen2.5:0.5b' : null);
       })
       .catch(() => {
         if (active) setOnlineModel(null);
@@ -192,9 +192,9 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({ vista, legal, vi
       if (!res.ok || !json.ok || !json.advice) {
         throw new Error(json.error || `HTTP ${res.status}`);
       }
-      setOnlineModel(json.model ?? 'qwen2.5:1.5b');
+      setOnlineModel(json.model ?? 'qwen2.5:0.5b');
       setAdvice(json.advice);
-      setMeta({ source: 'llm', model: json.model ?? 'qwen2.5:1.5b', elapsedSec: json.elapsedSec });
+      setMeta({ source: 'llm', model: json.model ?? 'qwen2.5:0.5b', elapsedSec: json.elapsedSec });
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'errore di rete';
       setAdvice(buildLocalFallback(vista, legal, viewerSide, recommendedAction));

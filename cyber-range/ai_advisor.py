@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PORT = int(os.environ.get("AI_PORT", "7685"))
 TOKEN = os.environ.get("TTYD_PASS", "breach")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
-MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:1.5b")
+MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:0.5b")
 
 
 def check_ollama() -> tuple[bool, list[str]]:
@@ -57,11 +57,11 @@ def build_prompt(side: str, state: dict, question: str) -> tuple[str, str]:
         lines.append(f"Budget: {state.get('budget', 0)} | Difese: {', '.join(state.get('difeseAttive', [])[:5]) or 'nessuna'}")
 
     lines.append(f"Aree: {state.get('aree', '')}")
-    lines.append(f"Mosse legali: {'; '.join(state.get('mosseLegali', [])[:8]) or 'Termina turno'}")
+    lines.append(f"Mosse legali: {'; '.join(state.get('mosseLegali', [])[:5]) or 'Termina turno'}")
     if state.get("mossaEuristica"):
-        lines.append(f"Mossa suggerita base: {state.get('mossaEuristica')}")
+        lines.append(f"Consiglio base: {state.get('mossaEuristica')}")
     if question.strip():
-        lines.append(f"Domanda giocatore: {question.strip()[:200]}")
+        lines.append(f"Domanda: {question.strip()[:160]}")
 
     return system, "\n".join(lines)
 
@@ -98,9 +98,10 @@ def query_ollama(side: str, state: dict, question: str) -> dict:
         "format": "json",
         "keep_alive": "60m",
         "options": {
-            "temperature": 0.35,
-            "num_predict": 200,
-            "num_ctx": 1024,
+            "temperature": 0.3,
+            "num_predict": 180,
+            "num_ctx": 512,
+            "num_thread": 2,
         },
         "messages": [
             {"role": "system", "content": system},
