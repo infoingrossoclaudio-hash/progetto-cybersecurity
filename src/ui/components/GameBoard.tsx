@@ -123,9 +123,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     }
   }, [rightColWidth]);
 
+  const wideTarget = Math.min(820, Math.max(540, Math.round((typeof window !== 'undefined' ? window.innerWidth : 1280) * 0.56)));
+  const isWideTerminal = rightColWidth >= wideTarget - 20;
+
   const toggleWideTerminal = () => {
-    const maxW = Math.max(520, window.innerWidth - 380);
-    setRightColWidth((w) => (w >= 640 ? 460 : Math.min(760, maxW)));
+    setRightColWidth((w) => (w >= wideTarget - 20 ? 440 : wideTarget));
   };
 
   const [redDockTab, setRedDockTab] = useState<RedDockTab>('recon');
@@ -957,7 +959,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 viewerSide={viewerSide}
                 activeActor={activeActor}
                 playMode={playMode}
-                isWide={rightColWidth >= 640}
+                isWide={isWideTerminal}
                 onToggleWide={toggleWideTerminal}
               />
             </div>
