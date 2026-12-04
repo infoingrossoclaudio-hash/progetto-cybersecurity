@@ -43,10 +43,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Clona HexStrike AI e installa le dipendenze Python in un virtualenv dedicato
+# Clona HexStrike AI fissando il commit SHA verificato per la riproducibilità dell'artefatto
 ARG HEXSTRIKE_REPO=https://github.com/0x4m4/hexstrike-ai.git
-ARG HEXSTRIKE_REF=master
-RUN git clone --depth 1 --branch "${HEXSTRIKE_REF}" "${HEXSTRIKE_REPO}" /opt/hexstrike-ai \
+ARG HEXSTRIKE_REF=d689933ff579d839c676c82b231f8e98326c5f04
+RUN git clone "${HEXSTRIKE_REPO}" /opt/hexstrike-ai \
+    && git -C /opt/hexstrike-ai checkout "${HEXSTRIKE_REF}" \
     && python3 -m venv /opt/hexstrike-venv \
     && /opt/hexstrike-venv/bin/pip install --no-cache-dir --upgrade pip \
     && /opt/hexstrike-venv/bin/pip install --no-cache-dir -r /opt/hexstrike-ai/requirements.txt

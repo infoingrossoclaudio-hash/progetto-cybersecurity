@@ -22,6 +22,7 @@ import { CoachPanel } from './Didattica';
 import { CreditsModal } from './CreditsModal';
 import type { TourStepId } from './FirstGameTour';
 import { TerminalEntry } from '../terminalCommands';
+import type { AiCoachQueryEvent, HexStrikeProbeEvent } from '../telemetryExport';
 import {
   IconBook,
   IconEye,
@@ -52,6 +53,9 @@ interface GameBoardProps {
   onExitToMenu: () => void;
   onOpenTour: () => void;
   tourStepId?: TourStepId | null;
+  aiOpponentThinking?: boolean;
+  onAiCoachEvent?: (ev: AiCoachQueryEvent) => void;
+  onHexStrikeProbeEvent?: (ev: HexStrikeProbeEvent) => void;
 }
 
 function bloccoBreve(v: GameVista, cardId: string): string {
@@ -86,6 +90,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   onExitToMenu,
   onOpenTour,
   tourStepId = null,
+  aiOpponentThinking = false,
+  onAiCoachEvent,
+  onHexStrikeProbeEvent,
 }) => {
   const [rightTab, setRightTab] = useState<RightTab>('kali');
   const [rightColWidth, setRightColWidth] = useState<number>(() => {
@@ -344,6 +351,15 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           <span className="slim-pill" title={`Round ${vista.round} di 10`}>
             ROUND <strong>{vista.round}/10</strong>
           </span>
+          {aiOpponentThinking && (
+            <span
+              className="slim-pill"
+              style={{ borderColor: '#b93832', color: '#ff7b72', fontFamily: 'var(--font-mono)' }}
+              title="L'IA avversaria Qwen 2.5 3B sta scegliendo la prossima mossa"
+            >
+              IA LLM...
+            </span>
+          )}
 
           <div className="slim-hud-scores" data-tour="scores">
             {/* Compact Fatturato Meter */}
@@ -1004,6 +1020,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 isWide={isWideTerminal}
                 onToggleWide={toggleWideTerminal}
                 isTabActive={rightTab === 'kali'}
+                onHexStrikeProbeEvent={onHexStrikeProbeEvent}
               />
             </div>
 
@@ -1016,6 +1033,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 recommendedAction={effectiveRec}
                 onLlmRecommendation={handleLlmRecommendation}
                 highlightedAction={llmRecAction}
+                onAiCoachEvent={onAiCoachEvent}
+                onHexStrikeProbeEvent={onHexStrikeProbeEvent}
                 onApplyAction={(act) => {
                   soundEngine.playClick();
                   onDispatch(act);

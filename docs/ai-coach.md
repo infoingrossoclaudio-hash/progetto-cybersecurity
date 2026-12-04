@@ -138,7 +138,8 @@ Lo stato di gioco viene elaborato sulla VM del progetto; non viene inviato a ser
 
 `POST /` — supporta tre azioni (`action`):
 
-- `advise` (default): richiede la strategia Kill Chain a Qwen; per il lato `Red` allega anche l'analisi reale di HexStrike su `http://bersaglio` (`analyze-target` + `create-attack-chain`, con cache 60 s).
+- `advise` (default): richiede la strategia Kill Chain a Qwen; per il lato `Red` allega anche l'analisi reale di HexStrike su `http://bersaglio` (`analyze-target` + `create-attack-chain`, con cache 5 min).
+- `choose_move`: scelta rapida di una singola mossa legale da parte di Qwen (`num_predict: 48`) usata nella modalità sperimentale **IA Avversaria: Qwen + HexStrike (LLM)** con fallback automatico all'euristica in caso di timeout o lab offline.
 - `hexstrike_intel`: restituisce la sola analisi di superficie e catena suggerita da HexStrike su `http://bersaglio`.
 - `hexstrike_probe`: esegue una sonda didattica predefinita (mappa fissa lato server per `cardId`, bersaglio sempre hardcoded su `bersaglio` nella rete `internal: true`) e segnala se il traffico è stato bloccato dal firewall Blue (`blocked: true`). Usata sia dall'IA Red avversaria in `vs_ai` (quando il giocatore è Blue) sia dal pulsante **SONDA REALE** nel pannello Consigliere Red.
 

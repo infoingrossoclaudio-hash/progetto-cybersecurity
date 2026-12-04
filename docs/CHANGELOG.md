@@ -4,6 +4,11 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ## 2026-12-04
 
+### Suite sperimentale per articolo scientifico (Telemetria JSON, IA Avversaria LLM, Riproducibilità & User Study)
+- **Export telemetria anonima (JSON):** aggiunti `src/ui/telemetryExport.ts`, test `tests/telemetry.test.ts` e pulsante **ESPORTA DATI (JSON)** nella schermata finale (`VictoryOverlay`) con metriche su durata, aderenza ai consigli Qwen (`adherenceRate`), sonde HexStrike bloccate da Blue (`blockRate`), turni IA LLM e copertura MITRE ATT&CK.
+- **Modalità sperimentale IA avversaria (`Qwen + HexStrike LLM` vs `Euristica`):** nuovo selettore in `MainMenu` (*Opzioni avanzate*) e nuova azione `choose_move` in `cyber-range/ai_advisor.py` con fallback automatico all'euristica e indicatore `IA LLM...` in HUD.
+- **Riproducibilità & sicurezza verificabile:** fissato `HEXSTRIKE_REF` al commit SHA verificato in `Dockerfile.hexstrike`, aggiunti `cyber-range/ARTIFACT-VERSIONS.md`, `cyber-range/tests/verify-isolation.sh` (5 invarianti di sicurezza ripetibili), `cyber-range/bench_llm.py` (`qwen2.5:0.5b` vs `qwen2.5:3b`), [riproduzione.md](riproduzione.md), [benchmark-llm.md](benchmark-llm.md) e [protocollo-valutazione.md](protocollo-valutazione.md).
+
 ### HexStrike AI integrato in partita + Qwen 2.5 3B su Oracle ARM64
 - **HexStrike come attaccante AI (Blue vs AI):** quando giochi Blue contro l'IA, le carte Red giocate dall'IA eseguono sonde reali tramite HexStrike contro `bersaglio` (rete isolata `internal: true`) attraverso il bridge sicuro `/api/ai` (`action: "hexstrike_probe"`), senza esporre la porta `:8888`. Il banner nel terminale mostra l'esito, l'output reale espandibile e segnala subito se il firewall Blue (`ban-red`, rilevato anche su porte `filtered`) ha bloccato il traffico.
 - **HexStrike come consigliere Red + Qwen 2.5 3B:** aggiornato `ai_advisor.py` e `setup-ai.sh` al modello `qwen2.5:3b` (4 thread ARM64 su Oracle Cloud 24 GB RAM) per ragionamenti Kill Chain più accurati. Dal lato Red, `AiAdvisorPanel` affianca a Qwen il riquadro **HexStrike AI · Consigliere offensivo** con superficie/rischio reali di `bersaglio` (pre-caricata in cache), catena d'attacco suggerita e pulsante **SONDA REALE** (con invalidazione cache HexStrike per riflettere in diretta `ban-red`).

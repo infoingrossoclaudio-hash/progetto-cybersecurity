@@ -441,6 +441,59 @@ def parse_percorso(line: str, side: str, has_b: bool) -> dict:
     return {"scelta": scelta, "spiegazione": spieg[:240]}
 
 
+def choose_move_ollama(side: str, state: dict) -> dict:
+    """Scelta rapida di una singola mossa legale da parte di Qwen per la modalità IA avversaria LLM."""
+    options = pick_options(state)
+    if len(options) == 1:
+        return {"ok": True, "model": MODEL, "elapsedSec": 0.0, "move": _strip_tags(options[0]), "reason": "Unica mossa legale", "raw": ""}
+    opts = "\n".join(f"{LETTERS[i]}) {_strip_tags(m)}" for i, m in enumerate(options))
+    pa = str(state.get("percorsoA") or "").strip()
+    system = (
+        f"Sei l'IA avversaria {side} Team di BREACH. Scegli la MIGLIORE mossa tra le opzioni date. "
+        "Rispondi con UNA sola riga esatta:\n"
+        "MOSSA: <lettera> - <motivo tattico breve, max 12 parole>"
+    )
+    user_msg = f"Stato: {build_context(side, state)}.\nOpzioni:\n{opts}"
+    if pa:
+        user_msg += f"\nKill Chain prioritaria: {pa[:220]}"
+    payload = {
+        "model": MODEL,
+        "stream": False,
+        "keep_alive": "60m",
+        "options": {
+            "temperature": 0.55,
+            "top_p": 0.9,
+            "seed": random.randint(1, 2**31 - 1),
+            "num_predict": 48,
+            "num_ctx": 1024,
+            "num_thread": OLLAMA_THREADS,
+        },
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user_msg},
+        ],
+    }
+    t0 = time.time()
+    raw = _http_json(f"{OLLAMA_URL}/api/chat", payload, timeout=25.0)
+    elapsed = round(time.time() - t0, 1)
+    content = raw.get("message", {}).get("content", "").strip()
+    first_line = next((ln.strip() for ln in content.splitlines() if ln.strip()), "")
+    clean = re.sub(r"^\s*MOSSA\s*[:\-–]?\s*", "", first_line, flags=re.I)
+    idx = _letter_index(clean, len(options))
+    if idx is None:
+        idx = _match_option(content, options)
+    if idx is None:
+        idx = 0
+    return {
+        "ok": True,
+        "model": MODEL,
+        "elapsedSec": elapsed,
+        "move": _strip_tags(options[idx]),
+        "reason": _explanation(clean)[:140],
+        "raw": content[:240],
+    }
+
+
 def query_ollama(side: str, state: dict, question: str) -> dict:
     options = pick_options(state)
     hex_intel = fetch_hexstrike_intel(allow_wait=False) if side == "Red" else None
@@ -535,6 +588,17 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(200, intel)
             else:
                 self._send_json(503, {"ok": False, "error": "HexStrike non raggiungibile"})
+            return
+
+        if action == "choose_move":
+            side = "Blue" if str(data.get("side", "")).lower() == "blue" else "Red"
+            state = data.get("state") if isinstance(data.get("state"), dict) else {}
+            try:
+                result = choose_move_ollama(side, state)
+                self._send_json(200, result)
+            except Exception as exc:
+                print(f"[AI] choose_move error: {exc}", file=sys.stderr, flush=True)
+                self._send_json(503, {"ok": False, "error": str(exc)})
             return
 
         side = "Blue" if str(data.get("side", "")).lower() == "blue" else "Red"

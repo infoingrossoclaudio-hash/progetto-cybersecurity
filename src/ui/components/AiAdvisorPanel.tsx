@@ -5,6 +5,7 @@ import { AREAS, GameAction, GameVista, PlayerSide } from '../../engine/types';
 import { spiegaMossa } from '../didattica';
 import { percorsoInBreve, pianificaPercorsi } from '../../engine/planner';
 import { PercorsiCoach, ProfiloClinica } from './PercorsiCoach';
+import type { AiCoachQueryEvent, HexStrikeProbeEvent } from '../telemetryExport';
 
 interface StrategyItem {
   titolo?: string;
@@ -58,6 +59,8 @@ interface AiAdvisorPanelProps {
   recommendedAction: GameAction | null;
   onLlmRecommendation?: (action: GameAction | null) => void;
   onApplyAction?: (action: GameAction) => void;
+  onAiCoachEvent?: (ev: AiCoachQueryEvent) => void;
+  onHexStrikeProbeEvent?: (ev: HexStrikeProbeEvent) => void;
   /** Mossa che l'AI Coach sta evidenziando ora nella mano (null = consiglio del motore). */
   highlightedAction?: GameAction | null;
 }
@@ -173,6 +176,8 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
   recommendedAction,
   onLlmRecommendation,
   onApplyAction,
+  onAiCoachEvent,
+  onHexStrikeProbeEvent,
   highlightedAction = null,
 }) => {
   const isRed = viewerSide === 'Red';
@@ -251,7 +256,17 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
               .then((r) => (r.ok ? r.json() : null))
               .catch(() => null),
       ]);
-      setHexProbe(probeRes as HexStrikeProbeResult);
+      const probeParsed = probeRes as HexStrikeProbeResult;
+      setHexProbe(probeParsed);
+      if (probeParsed?.ok) {
+        onHexStrikeProbeEvent?.({
+          cardId: probeParsed.cardId || activeRedCardId,
+          tool: probeParsed.tool ?? 'nmap',
+          blocked: Boolean(probeParsed.blocked),
+          elapsedSec: probeParsed.elapsedSec ?? 0,
+          source: 'red_advisor',
+        });
+      }
       if (intelRes?.ok) setHexIntel(intelRes as HexStrikeIntel);
     } catch (err) {
       setHexProbe({
@@ -342,6 +357,12 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       setAdvice(json.advice);
       const matched = matchAdviceToLegal(json.advice.strategia_principale?.mossa, legal, vista);
       onLlmRecommendation?.(matched ?? recommendedAction);
+      onAiCoachEvent?.({
+        model: json.model ?? 'qwen2.5:3b',
+        elapsedSec: json.elapsedSec ?? 0,
+        recommendedCardId: matched ? cardIdOfAction(matched, vista) : null,
+        source: 'llm',
+      });
       setMeta({ source: 'llm', model: json.model ?? 'qwen2.5:3b', elapsedSec: json.elapsedSec });
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'errore di rete';
@@ -349,6 +370,12 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       setAdvice(fb);
       // Fallback: niente override, resta evidenziata la carta consigliata dal motore
       onLlmRecommendation?.(null);
+      onAiCoachEvent?.({
+        model: 'fallback',
+        elapsedSec: 0,
+        recommendedCardId: null,
+        source: 'fallback',
+      });
       setMeta({
         source: 'fallback',
         note: `Fallback locale (${reason}) — riprova tra pochi secondi.`,

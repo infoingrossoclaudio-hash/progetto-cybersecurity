@@ -15,11 +15,14 @@ import {
 
 export type PlayMode = 'vs_ai' | 'hotseat' | 'online';
 export type AiDifficulty = 'normal' | 'hard';
+export type AiOpponentMode = 'heuristic' | 'llm_hexstrike';
 
 export interface MatchStartConfig {
   playMode: PlayMode;
   humanSide: PlayerSide;
   aiDifficulty: AiDifficulty;
+  /** Motore decisionale dell'IA avversaria in vs_ai: euristica deterministica o Qwen LLM + HexStrike (sperimentale). */
+  aiOpponentMode?: AiOpponentMode;
   simplifiedMode: boolean;
   threatAgent?: ThreatAgentId;
   seed?: string;
@@ -99,6 +102,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   const [playMode, setPlayMode] = useState<PlayMode>('vs_ai');
   const [humanSide, setHumanSide] = useState<PlayerSide>('Blue');
   const [aiDifficulty, setAiDifficulty] = useState<AiDifficulty>('normal');
+  const [aiOpponentMode, setAiOpponentMode] = useState<AiOpponentMode>('heuristic');
   const [simplifiedMode, setSimplifiedMode] = useState(true);
   const [threatAgentChoice, setThreatAgentChoice] = useState<ThreatAgentId | 'random'>('Criminalità organizzata');
   const [seedInput, setSeedInput] = useState('');
@@ -169,6 +173,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
       playMode,
       humanSide,
       aiDifficulty,
+      aiOpponentMode: playMode === 'vs_ai' ? aiOpponentMode : 'heuristic',
       simplifiedMode,
       threatAgent: threatAgentChoice === 'random' ? undefined : threatAgentChoice,
       seed: seedInput.trim() || undefined,
@@ -430,33 +435,65 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   }}
                 >
                   {playMode === 'vs_ai' && (
-                    <div>
-                      <div className="menu-section-label">DIFFICOLTÀ IA</div>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <button
-                          type="button"
-                          className={`btn-pixel ${aiDifficulty === 'normal' ? 'btn-pause-resume' : ''}`}
-                          style={{ flex: 1, justifyContent: 'center' }}
-                          onClick={() => {
-                            soundEngine.playClick();
-                            setAiDifficulty('normal');
-                          }}
-                        >
-                          NORMALE
-                        </button>
-                        <button
-                          type="button"
-                          className={`btn-pixel ${aiDifficulty === 'hard' ? 'btn-pause-credits' : ''}`}
-                          style={{ flex: 1, justifyContent: 'center' }}
-                          onClick={() => {
-                            soundEngine.playClick();
-                            setAiDifficulty('hard');
-                          }}
-                        >
-                          DIFFICILE
-                        </button>
+                    <>
+                      <div>
+                        <div className="menu-section-label">MOTORE IA AVVERSARIA (SPERIMENTALE)</div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            className={`btn-pixel ${aiOpponentMode === 'heuristic' ? 'btn-pause-resume' : ''}`}
+                            style={{ flex: 1, justifyContent: 'center' }}
+                            title="Decisioni deterministiche istantanee; in Blue vs AI HexStrike esegue comunque le sonde reali"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setAiOpponentMode('heuristic');
+                            }}
+                          >
+                            EURISTICA (VELOCE)
+                          </button>
+                          <button
+                            type="button"
+                            className={`btn-pixel ${aiOpponentMode === 'llm_hexstrike' ? 'btn-red' : ''}`}
+                            style={{ flex: 1, justifyContent: 'center' }}
+                            title="Qwen 2.5 3B sceglie le carte dell'avversario (e HexStrike esegue le sonde sul lab)"
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setAiOpponentMode('llm_hexstrike');
+                            }}
+                          >
+                            QWEN + HEXSTRIKE (LLM)
+                          </button>
+                        </div>
                       </div>
-                    </div>
+
+                      <div>
+                        <div className="menu-section-label">DIFFICOLTÀ IA</div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            className={`btn-pixel ${aiDifficulty === 'normal' ? 'btn-pause-resume' : ''}`}
+                            style={{ flex: 1, justifyContent: 'center' }}
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setAiDifficulty('normal');
+                            }}
+                          >
+                            NORMALE
+                          </button>
+                          <button
+                            type="button"
+                            className={`btn-pixel ${aiDifficulty === 'hard' ? 'btn-pause-credits' : ''}`}
+                            style={{ flex: 1, justifyContent: 'center' }}
+                            onClick={() => {
+                              soundEngine.playClick();
+                              setAiDifficulty('hard');
+                            }}
+                          >
+                            DIFFICILE
+                          </button>
+                        </div>
+                      </div>
+                    </>
                   )}
 
                   <div>

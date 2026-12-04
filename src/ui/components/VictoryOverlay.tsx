@@ -5,6 +5,7 @@ import { IconShield, IconSkull } from './PixelIcons';
 interface VictoryOverlayProps {
   vista: GameVista;
   onExportPdf: () => void;
+  onExportJson?: () => void;
   onRematch?: () => void;
   onMainMenu: () => void;
 }
@@ -12,10 +13,12 @@ interface VictoryOverlayProps {
 export const VictoryOverlay: React.FC<VictoryOverlayProps> = ({
   vista,
   onExportPdf,
+  onExportJson,
   onRematch,
   onMainMenu,
 }) => {
   const [stato, setStato] = useState<'pronto' | 'creo' | 'fatto' | 'errore'>('pronto');
+  const [jsonExported, setJsonExported] = useState(false);
   const isRedWin = vista.vincitore === 'Red';
 
   const handleExport = () => {
@@ -107,9 +110,24 @@ export const VictoryOverlay: React.FC<VictoryOverlayProps> = ({
             Un PDF con la Kill Chain del Red, la cronologia di tutte le mosse, l'andamento round per round, le falle, le
             difese, i pazienti e cosa insegna ogni mossa nel mondo reale.
           </div>
-          <button type="button" className="btn-pixel btn-green" onClick={handleExport} disabled={stato === 'creo'}>
-            {stato === 'creo' ? 'CREO IL PDF...' : stato === 'fatto' ? 'PDF SCARICATO - SCARICA DI NUOVO' : stato === 'errore' ? 'ERRORE - RIPROVA' : 'SCARICA REPORT PDF'}
-          </button>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" className="btn-pixel btn-green" onClick={handleExport} disabled={stato === 'creo'}>
+              {stato === 'creo' ? 'CREO IL PDF...' : stato === 'fatto' ? 'PDF SCARICATO - SCARICA DI NUOVO' : stato === 'errore' ? 'ERRORE - RIPROVA' : 'SCARICA REPORT PDF'}
+            </button>
+            {onExportJson && (
+              <button
+                type="button"
+                className="btn-pixel"
+                title="Esporta telemetria anonima strutturata (JSON) per analisi sperimentale e ricerca"
+                onClick={() => {
+                  onExportJson();
+                  setJsonExported(true);
+                }}
+              >
+                {jsonExported ? 'JSON ESPORTATO ✓' : 'ESPORTA DATI (JSON)'}
+              </button>
+            )}
+          </div>
         </div>
 
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>

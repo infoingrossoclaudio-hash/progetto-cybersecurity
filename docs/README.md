@@ -14,6 +14,9 @@ La documentazione è versionata con il codice: ogni commit che modifica comporta
 | [ai-coach.md](ai-coach.md) | Pianificatore della Kill Chain (algoritmo, punteggio, complessità) e servizio LLM (API, prompt, parser) |
 | [online.md](online.md) | Multigiocatore peer-to-peer: topologia, protocollo dei messaggi, modello di fiducia |
 | [laboratorio.md](laboratorio.md) | Cyber range Docker: topologia di rete, isolamento, bridge carte→comandi, API |
+| [riproduzione.md](riproduzione.md) | Guida Artifact Evaluation: versioni fissate, setup da zero, verifica sicurezza, export JSON |
+| [benchmark-llm.md](benchmark-llm.md) | Benchmark misurato su Oracle ARM64 (`qwen2.5:0.5b` vs `qwen2.5:3b`) |
+| [protocollo-valutazione.md](protocollo-valutazione.md) | Protocollo User Study (RQ1–RQ4, Pre/Post-Test, SUS, analisi statistica, etica) |
 | [test.md](test.md) | Strategia di verifica: test unitari, simulazione Monte Carlo, metriche di bilanciamento |
 | [panoramica.md](panoramica.md) | Sintesi del gioco e degli obiettivi didattici (contesto per i documenti tecnici) |
 | [CHANGELOG.md](CHANGELOG.md) | Storia delle modifiche |

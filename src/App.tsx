@@ -5,11 +5,13 @@ import {
   activePlayerForPhase,
   applica,
   azioniLegali,
+  BLUE_CARDS,
   creaStato,
   RED_CARDS,
   vista,
 } from './engine';
-import { GameAction, GameState, PlayerSide, TraceId } from './engine/types';
+import { AREAS, GameAction, GameState, PlayerSide, TraceId } from './engine/types';
+import { percorsoInBreve, pianificaPercorsi } from './engine/planner';
 import { ActionModals } from './ui/components/ActionModals';
 import { AudioModal } from './ui/components/AudioModal';
 import { EffectsLayer, ActiveFx } from './ui/components/EffectsLayer';
@@ -26,6 +28,27 @@ import { OnlineGuestGame } from './ui/components/OnlineGuestGame';
 import { OnlineLobby } from './ui/components/OnlineLobby';
 import { generaReportPdf } from './ui/report';
 import { buildTerminalEntries, TerminalEntry } from './ui/terminalCommands';
+import {
+  actionCardId,
+  AiCoachQueryEvent,
+  buildMatchTelemetry,
+  createTelemetryAccumulator,
+  downloadMatchTelemetryJson,
+  HexStrikeProbeEvent,
+} from './ui/telemetryExport';
+
+const DEFAULT_LAB_BASE = 'https://breach-lab.taila808af.ts.net';
+
+function getAiEndpoint(): string {
+  let base = DEFAULT_LAB_BASE;
+  try {
+    const saved = localStorage.getItem('breach.lab.term');
+    if (saved && saved !== 'http://localhost:7681') base = saved.trim().replace(/\/+$/, '');
+  } catch {
+    /* ignore */
+  }
+  return base.includes('localhost:7681') ? base.replace(':7681', ':7685') : `${base}/api/ai`;
+}
 
 type Screen = 'menu' | 'tutorial' | 'game' | 'online' | 'online-ospite';
 
@@ -73,6 +96,8 @@ export const App: React.FC = () => {
   const [activeFx, setActiveFx] = useState<ActiveFx | null>(null);
   const [breachShake, setBreachShake] = useState(false);
   const [terminalEntries, setTerminalEntries] = useState<TerminalEntry[]>([]);
+  const [aiOpponentThinking, setAiOpponentThinking] = useState(false);
+  const telemetryRef = useRef(createTelemetryAccumulator());
   const fxIdRef = useRef(1);
   const termIdRef = useRef(1);
   const autoOpenedAttackRef = useRef<string | null>(null);
@@ -98,6 +123,8 @@ export const App: React.FC = () => {
     setPendingTarget(null);
     setManualOpen(null);
     setTerminalEntries([]);
+    setAiOpponentThinking(false);
+    telemetryRef.current = createTelemetryAccumulator();
     autoOpenedAttackRef.current = null;
     const tourSide: TourSide = cfg.playMode === 'hotseat' ? 'both' : cfg.humanSide;
     setTourStepId(null);
@@ -124,6 +151,19 @@ export const App: React.FC = () => {
     if (!gameState || !matchConfig) return;
     const prev = gameState;
     const next = applica(prev, action);
+
+    // Telemetria sperimentale (tempi mossa + aderenza al consiglio dell'AI Coach)
+    const acc = telemetryRef.current;
+    acc.moveTimestampsMs.push(Date.now());
+    const actingSide = activePlayerForPhase(prev);
+    const playedCardId = actionCardId(action, prev);
+    if (actingSide === matchConfig.humanSide && acc.pendingLlmCardId) {
+      acc.aiCoachEvaluated += 1;
+      if (playedCardId && playedCardId.toUpperCase() === acc.pendingLlmCardId.toUpperCase()) {
+        acc.aiCoachFollowed += 1;
+      }
+      acc.pendingLlmCardId = null;
+    }
 
     // Live Kali Terminal command + real output generation
     const newTermEntries = buildTerminalEntries(prev, action, next, () => termIdRef.current++);
@@ -256,7 +296,7 @@ export const App: React.FC = () => {
     }
   }, [screen, gameState]);
 
-  // AI turn automation in vs_ai mode
+  // AI turn automation in vs_ai mode (euristica istantanea oppure Qwen LLM + HexStrike)
   const activeActor = gameState ? activePlayerForPhase(gameState) : null;
   useEffect(() => {
     if (screen !== 'game' || !gameState || !matchConfig || matchConfig.playMode !== 'vs_ai') return;
@@ -264,22 +304,111 @@ export const App: React.FC = () => {
     // L'IA aspetta finché il giocatore legge il tutorial
     if (tourOpen) return;
 
-    const timer = window.setTimeout(() => {
-      const aiVista = vista(gameState, activeActor);
-      const aiLegal = azioniLegali(gameState, activeActor);
-      if (aiLegal.length === 0) return;
+    const aiVista = vista(gameState, activeActor);
+    const aiLegal = azioniLegali(gameState, activeActor);
+    if (aiLegal.length === 0) return;
 
-      const chosen =
-        matchConfig.aiDifficulty === 'hard'
-          ? scegliAzioneDifficile(aiVista, aiLegal, gameState.rngState)
-          : activeActor === 'Red'
-            ? scegliAzioneRedNormale(aiVista, aiLegal, gameState.rngState)
-            : scegliAzioneBlueNormale(aiVista, aiLegal);
+    const heuristicPick = (): GameAction =>
+      matchConfig.aiDifficulty === 'hard'
+        ? scegliAzioneDifficile(aiVista, aiLegal, gameState.rngState)
+        : activeActor === 'Red'
+          ? scegliAzioneRedNormale(aiVista, aiLegal, gameState.rngState)
+          : scegliAzioneBlueNormale(aiVista, aiLegal);
 
-      dispatchAction(chosen);
-    }, 360);
+    const useLlmOpponent =
+      matchConfig.aiOpponentMode === 'llm_hexstrike' &&
+      aiLegal.filter((a) => a.type !== 'RED_TERMINA_TURNO' && a.type !== 'BLUE_TERMINA_TURNO').length > 1;
 
-    return () => window.clearTimeout(timer);
+    if (!useLlmOpponent) {
+      const timer = window.setTimeout(() => {
+        dispatchAction(heuristicPick());
+      }, 360);
+      return () => window.clearTimeout(timer);
+    }
+
+    let cancelled = false;
+    const ctrl = new AbortController();
+    const timeoutId = window.setTimeout(() => ctrl.abort(), 12000);
+    setAiOpponentThinking(true);
+
+    const nonEnd = aiLegal.filter((a) => a.type !== 'RED_TERMINA_TURNO' && a.type !== 'BLUE_TERMINA_TURNO');
+    const seen = new Set<string>();
+    const cand: { action: GameAction; code: string; label: string }[] = [];
+    for (const a of [heuristicPick(), ...nonEnd]) {
+      const code = actionCardId(a, gameState);
+      if (!code || seen.has(code)) continue;
+      seen.add(code);
+      const nome = activeActor === 'Red' ? RED_CARDS[code]?.name ?? code : BLUE_CARDS[code]?.name ?? code;
+      cand.push({ action: a, code, label: `${code} (${nome})` });
+      if (cand.length >= 4) break;
+    }
+
+    const percorsi = pianificaPercorsi(aiVista);
+    const aree = AREAS.map((id) => {
+      const a = aiVista.superficie[id];
+      return `${id}: ${a.chiusa ? 'CHIUSA' : a.vulnId ? `SCOPERTA (${a.vulnId})` : 'coperta'}`;
+    }).join(' | ');
+
+    const t0 = Date.now();
+    fetch(getAiEndpoint(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: ctrl.signal,
+      body: JSON.stringify({
+        token: 'breach',
+        action: 'choose_move',
+        side: activeActor,
+        state: {
+          round: aiVista.round,
+          fase: aiVista.fase,
+          risorse: aiVista.red.risorse,
+          budget: aiVista.blue.budget,
+          fatturato: aiVista.fatturato,
+          puntiCartelle: aiVista.puntiCartelle,
+          catena: aiVista.red.catena.map((id) => `${id} ${RED_CARDS[id]?.name ?? ''}`),
+          difeseAttive: aiVista.blue.slot.filter((s) => s.id).map((s) => `${s.id} ${BLUE_CARDS[s.id!]?.name ?? ''}`),
+          aree,
+          mosseLegali: cand.map((c) => c.label),
+          percorsoA: percorsoInBreve(percorsi.principale),
+        },
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((j: { ok?: boolean; move?: string; elapsedSec?: number }) => {
+        if (cancelled) return;
+        const up = String(j?.move ?? '').toUpperCase();
+        const hit = cand.find((c) => up.includes(c.code.toUpperCase()));
+        const chosen = hit ? hit.action : heuristicPick();
+        telemetryRef.current.llmOpponentTurns.push({
+          side: activeActor,
+          chosenCardId: actionCardId(chosen, gameState),
+          elapsedSec: j?.elapsedSec ?? Math.round((Date.now() - t0) / 100) / 10,
+          fallback: !hit,
+        });
+        dispatchRef.current(chosen);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        const fb = heuristicPick();
+        telemetryRef.current.llmOpponentTurns.push({
+          side: activeActor,
+          chosenCardId: actionCardId(fb, gameState),
+          elapsedSec: Math.round((Date.now() - t0) / 100) / 10,
+          fallback: true,
+        });
+        dispatchRef.current(fb);
+      })
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (!cancelled) setAiOpponentThinking(false);
+      });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+      ctrl.abort();
+      setAiOpponentThinking(false);
+    };
   }, [screen, gameState, matchConfig, activeActor, tourOpen]);
 
   const viewerSide: PlayerSide = useMemo(() => {
@@ -316,6 +445,32 @@ export const App: React.FC = () => {
   const esportaPdf = () => {
     if (!gameState) return;
     generaReportPdf({ seed: gameState.seed, threatAgent: gameState.threatAgent, actions: actionsHistory, giocatori: matchConfig?.nomi });
+  };
+
+  const esportaJson = () => {
+    if (!gameState || !matchConfig) return;
+    const payload = buildMatchTelemetry({
+      finalState: gameState,
+      actions: actionsHistory,
+      config: {
+        playMode: matchConfig.playMode,
+        humanSide: matchConfig.humanSide,
+        aiDifficulty: matchConfig.aiDifficulty,
+        aiOpponentMode: matchConfig.aiOpponentMode,
+        simplifiedMode: matchConfig.simplifiedMode,
+      },
+      acc: telemetryRef.current,
+    });
+    downloadMatchTelemetryJson(payload);
+  };
+
+  const handleAiCoachEvent = (ev: AiCoachQueryEvent) => {
+    telemetryRef.current.aiCoachQueries.push(ev);
+    telemetryRef.current.pendingLlmCardId = ev.recommendedCardId;
+  };
+
+  const handleHexStrikeProbeEvent = (ev: HexStrikeProbeEvent) => {
+    telemetryRef.current.hexStrikeProbes.push(ev);
   };
 
   return (
@@ -406,6 +561,9 @@ export const App: React.FC = () => {
                   setTourOpen(true);
                 }}
                 tourStepId={tourOpen ? tourStepId : null}
+                aiOpponentThinking={aiOpponentThinking}
+                onAiCoachEvent={handleAiCoachEvent}
+                onHexStrikeProbeEvent={handleHexStrikeProbeEvent}
               />
 
               {tourOpen && (
@@ -487,6 +645,7 @@ export const App: React.FC = () => {
             <VictoryOverlay
               vista={currentVista}
               onExportPdf={esportaPdf}
+              onExportJson={esportaJson}
               onRematch={matchConfig.playMode === 'online' ? undefined : () => startMatch(matchConfig)}
               onMainMenu={() => {
                 chiudiOnline();

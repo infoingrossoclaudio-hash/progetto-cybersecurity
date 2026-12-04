@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PlayerSide } from '../../engine/types';
 import { MITRE_BLUE, MITRE_RED } from '../../engine/mitre';
 import { TerminalEntry } from '../terminalCommands';
+import type { HexStrikeProbeEvent } from '../telemetryExport';
 import { Corpo, Finestra, finestraDi } from './AppScreens';
 import { DIcon, NOME_FINESTRA } from './DesktopIcons';
 import { FakeClinicBrowser } from './FakeClinicBrowser';
@@ -54,6 +55,7 @@ interface CyberTerminalProps {
   onToggleWide?: () => void;
   /** False quando un altro tab destro (AI Coach, Pazienti, Log...) è attivo: nasconde gli iframe senza smontarli. */
   isTabActive?: boolean;
+  onHexStrikeProbeEvent?: (ev: HexStrikeProbeEvent) => void;
 }
 
 const DEFAULT_LAB_BASE = 'https://breach-lab.taila808af.ts.net';
@@ -180,6 +182,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   isWide = false,
   onToggleWide,
   isTabActive = true,
+  onHexStrikeProbeEvent,
 }) => {
   const isRed = viewerSide === 'Red';
   const [liveSide, setLiveSide] = useState<PlayerSide>(viewerSide);
@@ -365,6 +368,13 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                 summary: j.summary,
                 output: j.output,
                 elapsedSec: j.elapsedSec,
+              });
+              onHexStrikeProbeEvent?.({
+                cardId: cid,
+                tool: j.tool ?? 'nmap',
+                blocked: Boolean(j.blocked),
+                elapsedSec: j.elapsedSec ?? 0,
+                source: 'ai_attacker',
               });
               setLiveStatus(j.blocked ? `HexStrike BLOCCATO (${cid})` : `HexStrike ✓ ${cid}`);
             }
