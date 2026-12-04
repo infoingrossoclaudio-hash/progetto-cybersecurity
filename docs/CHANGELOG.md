@@ -4,6 +4,12 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ## 2026-12-04
 
+### Laboratorio: overlay HexStrike AI isolato (MCP privato)
+- Aggiunti `cyber-range/Dockerfile.hexstrike` (nativo `arm64`/`amd64` su `kali-rolling`), `cyber-range/docker-compose.hexstrike.yml` (overlay separato senza modificare il compose base) e `cyber-range/deploy/setup-hexstrike.sh`.
+- Il container `breach-hexstrike` resta confinato nella rete `lab` (`internal: true`) con proxy `socat` su `127.0.0.1:8888`, esposto solo sul Tailscale privato (`tailscale serve`, mai Funnel) o via tunnel SSH.
+- Aggiornati `ban-red` e `soc-status` in `cyber-range/Dockerfile.blue` per rilevare e bloccare anche l'IP di `hexstrike` accanto a `kali`.
+- Aggiornata la documentazione in [laboratorio.md](laboratorio.md#hexstrike-ai-overlay-mcp-opzionale-solo-rete-privata).
+
 ### Documentazione tecnica
 - `docs/` riscritta come riferimento tecnico: architettura e dipendenze, motore (modello dati, macchina a stati, formule di risoluzione, RNG e flussi derivati, informazione nascosta), variabilità per partita, pianificatore (algoritmo, punteggio, prestazioni misurate) e API del servizio LLM, protocollo online, topologia e API del laboratorio, strategia di test.
 - Nuovi documenti: `motore.md`, `online.md`, `test.md`.

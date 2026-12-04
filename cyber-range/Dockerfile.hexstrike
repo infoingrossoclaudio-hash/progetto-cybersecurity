@@ -1,0 +1,50 @@
+# HexStrike AI (server MCP/API porta 8888) nel laboratorio isolato BREACH.
+# Compatibile ARM64 (Oracle A1.Flex) e AMD64: usa tool nativi Kali + venv Python.
+# Sicurezza: il container vive SOLO nella rete `lab` (internal: true) e non ha uscita su Internet.
+FROM kalilinux/kali-rolling
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Set mirato di strumenti nativi arm64/amd64 per ricognizione e test sul bersaglio interno
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      python3 \
+      python3-venv \
+      python3-pip \
+      git \
+      ca-certificates \
+      curl \
+      dnsutils \
+      iputils-ping \
+      net-tools \
+      netcat-traditional \
+      nmap \
+      nikto \
+      dirb \
+      gobuster \
+      ffuf \
+      sqlmap \
+      hydra \
+      whatweb \
+      wordlists \
+    && rm -rf /var/lib/apt/lists/*
+
+# Opzionale: passare --build-arg WITH_MSF=1 per includere anche metasploit-framework
+ARG WITH_MSF=0
+RUN if [ "$WITH_MSF" = "1" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends metasploit-framework \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
+
+# Clona HexStrike AI e installa le dipendenze Python in un virtualenv dedicato
+ARG HEXSTRIKE_REPO=https://github.com/0x4m4/hexstrike-ai.git
+ARG HEXSTRIKE_REF=master
+RUN git clone --depth 1 --branch "${HEXSTRIKE_REF}" "${HEXSTRIKE_REPO}" /opt/hexstrike-ai \
+    && python3 -m venv /opt/hexstrike-venv \
+    && /opt/hexstrike-venv/bin/pip install --no-cache-dir --upgrade pip \
+    && /opt/hexstrike-venv/bin/pip install --no-cache-dir -r /opt/hexstrike-ai/requirements.txt
+
+WORKDIR /opt/hexstrike-ai
+ENV PATH="/opt/hexstrike-venv/bin:${PATH}"
+
+EXPOSE 8888
+CMD ["python3", "hexstrike_server.py", "--port", "8888"]

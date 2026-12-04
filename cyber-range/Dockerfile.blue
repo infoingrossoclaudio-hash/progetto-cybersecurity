@@ -40,13 +40,23 @@ EOF
 
 RUN cat <<'EOF' > /usr/local/bin/ban-red
 #!/bin/bash
-KALI_IP="${1:-$(getent hosts kali | awk '{print $1}')}"
-if [ -z "$KALI_IP" ]; then
-  echo "[!] Impossibile trovare l'IP di kali. Usa: ban-red <IP>"
+if [ -n "$1" ]; then
+  TARGETS="$1"
+else
+  TARGETS=""
+  for h in kali hexstrike; do
+    IP="$(getent hosts "$h" | awk '{print $1}')"
+    [ -n "$IP" ] && TARGETS="$TARGETS $IP"
+  done
+fi
+if [ -z "${TARGETS// /}" ]; then
+  echo "[!] Impossibile trovare l'IP di kali/hexstrike. Usa: ban-red <IP>"
   exit 1
 fi
-iptables -C INPUT -s "$KALI_IP" -j DROP 2>/dev/null || iptables -I INPUT 1 -s "$KALI_IP" -j DROP
-echo "[BLUE TEAM] BLOCCATO attaccante: $KALI_IP (DROP su INPUT)"
+for IP in $TARGETS; do
+  iptables -C INPUT -s "$IP" -j DROP 2>/dev/null || iptables -I INPUT 1 -s "$IP" -j DROP
+  echo "[BLUE TEAM] BLOCCATO attaccante: $IP (DROP su INPUT)"
+done
 echo "            Tutti i pacchetti da Red Team verso il bersaglio sono ora scartati."
 EOF
 
@@ -58,8 +68,9 @@ EOF
 
 RUN cat <<'EOF' > /usr/local/bin/soc-status
 #!/bin/bash
-echo "=== IP Red Team (kali) ==="
-getent hosts kali || echo "non risolto"
+echo "=== IP Red Team (kali / hexstrike) ==="
+getent hosts kali || echo "kali: non risolto"
+getent hosts hexstrike 2>/dev/null || true
 echo ""
 echo "=== Regole Firewall (iptables INPUT) ==="
 iptables -L INPUT -n -v --line-numbers

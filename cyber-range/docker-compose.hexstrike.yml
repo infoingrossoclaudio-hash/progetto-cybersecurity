@@ -1,0 +1,42 @@
+# Overlay Docker Compose per aggiungere HexStrike AI al laboratorio BREACH
+# senza modificare docker-compose.yml base.
+#
+# Avvio (dalla cartella cyber-range/):
+#   sudo docker compose -f docker-compose.yml -f docker-compose.hexstrike.yml up -d --build
+#
+# Sicurezza:
+# - `hexstrike` e' collegato SOLO alla rete `lab` (internal: true): nessuna rotta verso Internet.
+# - `proxy-hexstrike` espone la porta 8888 SOLO su 127.0.0.1 della VM.
+# - NON esporre MAI questa porta con `tailscale funnel` (pubblico): usare SOLO
+#   `tailscale serve` (privato sulla tailnet) oppure tunnel SSH `-L 8888:127.0.0.1:8888`.
+
+services:
+  hexstrike:
+    build:
+      context: .
+      dockerfile: Dockerfile.hexstrike
+    container_name: breach-hexstrike
+    hostname: hexstrike
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    networks:
+      - lab
+    depends_on:
+      - target
+    restart: unless-stopped
+
+  proxy-hexstrike:
+    image: alpine/socat
+    container_name: breach-proxy-hexstrike
+    entrypoint: ["sh", "-c"]
+    command:
+      - "exec socat TCP-LISTEN:8888,fork,reuseaddr TCP:hexstrike:8888"
+    ports:
+      - "127.0.0.1:8888:8888"
+    networks:
+      - lab
+      - host_bridge
+    depends_on:
+      - hexstrike
+    restart: unless-stopped

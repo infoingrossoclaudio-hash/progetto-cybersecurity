@@ -1,6 +1,6 @@
 # Laboratorio (cyber range)
 
-File: `cyber-range/docker-compose.yml`, `Dockerfile.kali`, `Dockerfile.blue`, `bridge.py`, `login.sh`, `deploy/`. Variante VirtualBox (Kali + Metasploitable 2) in `lab/`, non collegata al gioco.
+File: `cyber-range/docker-compose.yml`, `docker-compose.hexstrike.yml`, `Dockerfile.kali`, `Dockerfile.blue`, `Dockerfile.hexstrike`, `bridge.py`, `login.sh`, `deploy/`. Variante VirtualBox (Kali + Metasploitable 2) in `lab/`, non collegata al gioco.
 
 ## Servizi
 
@@ -118,8 +118,59 @@ A fine partita il client richiede `capture` a entrambi i bridge e include la tra
 | `deploy/setup.sh` | Installa Docker, clona il repository, genera la password, `docker compose up -d --build` |
 | `deploy/tunnel.sh` | Cloudflare quick tunnel in sessione tmux `tunnel` |
 | `deploy/setup-ai.sh` | Installa Ollama, scarica il modello, crea il servizio `breach-ai`, pubblica `/api/ai` con Tailscale Funnel |
+| `deploy/setup-hexstrike.sh` | Avvia l'overlay `docker-compose.hexstrike.yml`, verifica l'isolamento `internal: true` e pubblica `:8888` solo sul Tailscale privato (`tailscale serve`) |
 
-Requisiti: Ubuntu 22.04 amd64; ≥ 4 GB RAM con Metasploit (la build di `metasploit-framework` su 2 GB esaurisce la memoria), consigliato swap di 2 GB.
+Requisiti: Ubuntu 22.04 `amd64` o `arm64` (es. Oracle Always Free A1.Flex 4 OCPU / 24 GB RAM); ≥ 4 GB RAM con Metasploit (la build di `metasploit-framework` su 2 GB esaurisce la memoria).
+
+## HexStrike AI (overlay MCP opzionale, solo rete privata)
+
+File: `cyber-range/Dockerfile.hexstrike`, `cyber-range/docker-compose.hexstrike.yml`, `cyber-range/deploy/setup-hexstrike.sh`.
+
+Permette di affiancare al Red Team manuale un agente **AI Red Team** guidato da un client MCP (es. Claude Desktop / Claude Code) che orchestra strumenti reali (`nmap`, `nikto`, `dirb`, `gobuster`, `ffuf`, `sqlmap`, `hydra`, `whatweb`, opzionalmente `metasploit-framework` con `--build-arg WITH_MSF=1`) contro il bersaglio interno `bersaglio`.
+
+### Servizi aggiuntivi (overlay)
+
+| Servizio | Immagine | Rete | Porta interna | Funzione |
+|---|---|---|---|---|
+| `hexstrike` | build `Dockerfile.hexstrike` (`kali-rolling` arm64/amd64) | `lab` (`internal: true`) | `8888` | Server API `hexstrike_server.py` (`0x4m4/hexstrike-ai`) + strumenti nativi |
+| `proxy-hexstrike` | `alpine/socat` | `lab` + `host_bridge` | `8888` → `127.0.0.1:8888` | Inoltro TCP locale verso `hexstrike` |
+
+### Modello di sicurezza a 4 livelli
+
+`hexstrike_server.py` ascolta su `0.0.0.0:8888` senza autenticazione applicativa integrata; per evitare qualunque rischio di esecuzione remota non autorizzata:
+
+1. **Isolamento di rete (`internal: true`):** `breach-hexstrike` è collegato solo a `lab`; non ha route verso Internet e può raggiungere solo `bersaglio` e gli altri container interni.
+2. **Bind su loopback:** `proxy-hexstrike` pubblica `:8888` solo su `127.0.0.1` della VM (inaccessibile dall'IP pubblico della VM).
+3. **Solo canale privato (mai Tailscale Funnel):** l'accesso dal client MCP sul PC del ricercatore passa esclusivamente da `tailscale serve --bg --https=8888 http://127.0.0.1:8888` (raggiungibile solo dai dispositivi autenticati nella tailnet privata) oppure da un tunnel SSH locale (`ssh -N -L 8888:127.0.0.1:8888 ubuntu@<IP_VM>`).
+4. **Contromisura Blue Team:** in `Dockerfile.blue`, `soc-status` elenca sia `kali` sia `hexstrike`, e `ban-red` applica `iptables DROP` su entrambi (o su un IP specifico `ban-red <IP>`), consentendo al SOC di osservare e bloccare in diretta anche l'AI Red Team.
+
+### Avvio e collegamento client MCP
+
+Sulla VM:
+
+```bash
+cd ~/progetto-cybersecurity/cyber-range
+bash deploy/setup-hexstrike.sh
+```
+
+Sul Mac (dopo aver clonato `0x4m4/hexstrike-ai` in locale e installato `requirements.txt` in un venv):
+
+```json
+{
+  "mcpServers": {
+    "hexstrike-ai": {
+      "command": "python3",
+      "args": [
+        "<PATH_LOCALE>/hexstrike-ai/hexstrike_mcp.py",
+        "--server",
+        "https://<HOST_TAILSCALE>:8888"
+      ]
+    }
+  }
+}
+```
+
+Se si usa un tunnel SSH invece di `tailscale serve`, sostituire `--server` con `http://127.0.0.1:8888`.
 
 ### Aggiornamento
 
