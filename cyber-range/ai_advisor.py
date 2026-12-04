@@ -39,10 +39,13 @@ def build_prompt(side: str, state: dict, question: str) -> tuple[str, str]:
     )
     system = (
         f"{role} Rispondi in italiano breve e operativo usando SOLO le mosse legali fornite. "
+        "REGOLE OBBLIGATORIE: "
+        "1) strategia_alternativa.mossa DEVE proporre una carta/mossa DIVERSA da strategia_principale.mossa. "
+        "2) Nel campo mitre usa ESCLUSIVAMENTE i codici MITRE tra parentesi quadre presenti nelle mosse legali (non inventare mai codici come T1000). "
         "Rispondi SOLO con questo JSON compatto:\n"
         '{"strategia_principale":{"titolo":"...","mossa":"...","spiegazione":"..."},'
         '"strategia_alternativa":{"titolo":"...","mossa":"...","spiegazione":"..."},'
-        '"rischio_avversario":"...","mitre":"T.... o M...."}'
+        '"rischio_avversario":"...","mitre":"es. T1589.002 · T1593.002"}'
     )
 
     lines = [
@@ -95,8 +98,8 @@ def query_ollama(side: str, state: dict, question: str) -> dict:
         "format": "json",
         "keep_alive": "60m",
         "options": {
-            "temperature": 0.3,
-            "num_predict": 240,
+            "temperature": 0.35,
+            "num_predict": 200,
             "num_ctx": 1024,
         },
         "messages": [

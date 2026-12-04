@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BLUE_CARDS, RED_CARDS, THREAT_AGENTS_CONFIG } from '../../engine/data';
+import { MITRE_BLUE, MITRE_RED } from '../../engine/mitre';
 import { AREAS, GameAction, GameVista, PlayerSide } from '../../engine/types';
 import { spiegaMossa } from '../didattica';
 
@@ -25,26 +26,34 @@ interface AiAdvisorPanelProps {
 
 const DEFAULT_LAB_BASE = 'https://breach-lab.taila808af.ts.net';
 
+function mitreTag(cardId: string, side: PlayerSide): string {
+  const ids =
+    side === 'Red'
+      ? (MITRE_RED[cardId]?.tecniche ?? []).map((t) => `${t.id} ${t.nome}`)
+      : (MITRE_BLUE[cardId]?.mitigazioni ?? []).map((m) => `${m.id} ${m.nome}`);
+  return ids.length ? ` [${ids[0]}]` : '';
+}
+
 function formatActionLabel(a: GameAction, vista: GameVista): string {
   switch (a.type) {
     case 'RED_USA_K1': {
       const aree = a.targetAreas?.length ? ` su ${a.targetAreas.join(', ')}` : '';
-      return `${a.cardId} (${RED_CARDS[a.cardId]?.name ?? a.cardId})${aree}`;
+      return `${a.cardId} (${RED_CARDS[a.cardId]?.name ?? a.cardId})${aree}${mitreTag(a.cardId, 'Red')}`;
     }
     case 'RED_COMPRA':
-      return `${a.cardId} (${RED_CARDS[a.cardId]?.name ?? a.cardId}, fase K${RED_CARDS[a.cardId]?.phase ?? '?'})`;
+      return `${a.cardId} (${RED_CARDS[a.cardId]?.name ?? a.cardId}, fase K${RED_CARDS[a.cardId]?.phase ?? '?'})${mitreTag(a.cardId, 'Red')}`;
     case 'RED_TERMINA_TURNO':
       return 'Termina turno Red';
     case 'BLUE_GIOCA_CARTA': {
       const cid = vista.blue.mano?.[a.handIndex] ?? `#${a.handIndex}`;
       const nome = BLUE_CARDS[cid]?.name ?? cid;
       const target = a.targetAreas?.length ? ` su ${a.targetAreas.join(', ')}` : a.targetArea ? ` su ${a.targetArea}` : '';
-      return `${cid} (${nome})${target}`;
+      return `${cid} (${nome})${target}${mitreTag(cid, 'Blue')}`;
     }
     case 'BLUE_RISPOSTA': {
       if (a.handIndex === null) return 'Nessuna risposta (subisci attacco)';
       const cid = vista.blue.mano?.[a.handIndex] ?? `#${a.handIndex}`;
-      return `Risposta ${cid} (${BLUE_CARDS[cid]?.name ?? cid})`;
+      return `Risposta ${cid} (${BLUE_CARDS[cid]?.name ?? cid})${mitreTag(cid, 'Blue')}`;
     }
     case 'BLUE_TERMINA_TURNO':
       return 'Termina turno Blue';
