@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerSide } from '../../engine/types';
+import { MITRE_BLUE, MITRE_RED } from '../../engine/mitre';
 import { TerminalEntry } from '../terminalCommands';
 import { Corpo, Finestra, finestraDi } from './AppScreens';
 import { DIcon, NOME_FINESTRA } from './DesktopIcons';
@@ -55,6 +56,110 @@ interface CyberTerminalProps {
 
 const DEFAULT_LAB_BASE = 'https://breach-lab.taila808af.ts.net';
 
+const BLUE_BAN_IDS = new Set(['BP-04', 'BP-05', 'BR-01', 'BR-02']);
+const BLUE_UNBAN_IDS = new Set(['BR-05', 'BR-06']);
+
+function guidaOutputReale(cardId: string, side: PlayerSide): { cmd: string; comeLeggere: string } {
+  const cid = cardId.toUpperCase();
+  if (side === 'Blue') {
+    if (BLUE_BAN_IDS.has(cid)) {
+      return {
+        cmd: 'ban-red (iptables -I INPUT -s <IP_KALI> -j DROP)',
+        comeLeggere:
+          'Contenimento reale: la regola DROP su iptables scarta subito ogni pacchetto dall’IP di Kali. Se Red prova nmap o ping ora andrà in timeout (100% packet loss).',
+      };
+    }
+    if (BLUE_UNBAN_IDS.has(cid)) {
+      return {
+        cmd: 'unban-red (iptables -F INPUT)',
+        comeLeggere:
+          'Ripristino del firewall: rimuove le regole di blocco su INPUT così il traffico di laboratorio verso il bersaglio torna consentito.',
+      };
+    }
+    return {
+      cmd: 'soc-status (IP Red + iptables + ss -tn)',
+      comeLeggere:
+        'Dashboard SOC sul bersaglio: leggi l’IP reale di Kali, le regole firewall attive (Chain INPUT) e le connessioni TCP aperte sulla porta 80. Puoi anche scrivere soc-http o soc-net per vedere gli attacchi in diretta.',
+    };
+  }
+
+  if (cid === 'K1-09') {
+    return {
+      cmd: 'nmap -A -p 80,443,22,445 bersaglio',
+      comeLeggere:
+        'Scansione servizi e versioni (-A). Guarda la tabella PORT / STATE / SERVICE / VERSION: 80/tcp open http Apache httpd conferma il server web esposto e la sua versione esatta.',
+    };
+  }
+  if (cid === 'K1-10') {
+    return {
+      cmd: 'dirb http://bersaglio ... -S -r',
+      comeLeggere:
+        'Scansione dizionario delle directory web: ogni riga con CODE:200 o CODE:302 indica una pagina o cartella reale trovata sul server DVWA.',
+    };
+  }
+  if (cid === 'K1-11') {
+    return {
+      cmd: 'whatweb -v http://bersaglio',
+      comeLeggere:
+        'Fingerprinting web: individua server HTTP, versione Apache/PHP, cookie di sessione e tecnologie usate dal bersaglio.',
+    };
+  }
+  if (cid === 'K1-12') {
+    return {
+      cmd: 'nikto -h http://bersaglio -Tuning 1 -maxtime 12s',
+      comeLeggere:
+        'Vulnerability scanner web: le righe che iniziano con "+" elencano header di sicurezza mancanti, configurazioni deboli e file potenzialmente sensibili.',
+    };
+  }
+  if (cid.startsWith('K1-')) {
+    return {
+      cmd: 'nmap -sn <subnet>/24',
+      comeLeggere:
+        'Scansione di rete (Host Discovery, come Slide 19): ogni riga "Nmap scan report" + "Host is up" mostra una macchina attiva nella rete isolata, incluso bersaglio (DVWA).',
+    };
+  }
+  if (cid.startsWith('K2-')) {
+    return {
+      cmd: "msfconsole -q -x 'search name:http_version; exit'",
+      comeLeggere:
+        'Ricerca moduli in Metasploit Framework: elenca i moduli disponibili con nome, data e affidabilità (Rank) per preparare l’attacco.',
+    };
+  }
+  if (cid.startsWith('K3-')) {
+    return {
+      cmd: 'curl -sI http://bersaglio/login.php',
+      comeLeggere:
+        'Intestazioni HTTP di risposta: HTTP/1.1 200 OK conferma il punto d’ingresso web attivo; Server e Set-Cookie rivelano dettagli su Apache e sessioni PHP.',
+    };
+  }
+  if (cid.startsWith('K4-')) {
+    return {
+      cmd: "msfconsole -q -x 'use auxiliary/scanner/http/http_version; set RHOSTS bersaglio; run; exit'",
+      comeLeggere:
+        'Esecuzione reale di un modulo Metasploit contro RHOSTS=bersaglio (come Slide 24–25): le righe "[+]" riportano il banner HTTP rilevato sul target.',
+    };
+  }
+  if (cid.startsWith('K5-')) {
+    return {
+      cmd: 'nmap --script http-headers,http-title -p 80 bersaglio',
+      comeLeggere:
+        'Script NSE di Nmap: legge intestazioni HTTP e titolo della pagina per verificare lo stato e la configurazione del bersaglio.',
+    };
+  }
+  if (cid.startsWith('K6-')) {
+    return {
+      cmd: 'ping -c 3 bersaglio',
+      comeLeggere:
+        'Controllo raggiungibilità del canale: 0% packet loss = bersaglio raggiungibile; 100% packet loss = Blue Team ha bloccato il tuo IP con ban-red!',
+    };
+  }
+  return {
+    cmd: 'curl -s -o /dev/null -w "HTTP %{http_code}..." http://bersaglio/',
+    comeLeggere:
+      'Verifica finale del servizio web: HTTP 200/302 indica servizio raggiungibile; un errore/timeout indica che il contenimento Blue Team sta bloccando il traffico.',
+  };
+}
+
 const bmBtnStyle: React.CSSProperties = {
   background: 'none',
   border: 0,
@@ -76,6 +181,11 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   const isRed = viewerSide === 'Red';
   const [liveSide, setLiveSide] = useState<PlayerSide>(viewerSide);
   const [liveStatus, setLiveStatus] = useState<string>('Connesso (pwd: breach)');
+  const [lastTriggered, setLastTriggered] = useState<{
+    cardId: string;
+    side: PlayerSide;
+    spiega?: string;
+  } | null>(null);
   const [maximized, setMaximized] = useState(false);
 
   // Spiegazioni didattiche nelle app (mail, browser, SIEM...)
@@ -189,6 +299,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   useEffect(() => {
     if (entries.length === 0 && lastBridgedIdRef.current > 0) {
       lastBridgedIdRef.current = 0;
+      setLastTriggered(null);
       triggerClear('all');
       return;
     }
@@ -204,6 +315,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
       const isBlueCard = e.side === 'Blue' && /^(BP|BD|BR)-/.test(e.cardId);
       if (!isRedCard && !isBlueCard) continue;
 
+      setLastTriggered({ cardId: e.cardId, side: e.side, spiega: e.spiega });
       const endpoint = isRedCard ? redApiUrl : blueApiUrl;
       setLiveStatus(`Invio ${e.cardId}...`);
       fetch(endpoint, {
@@ -695,41 +807,95 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
               </div>
             }
           >
-            <div style={{ flex: 1, position: 'relative', minHeight: 0, background: '#0b0e13', overflow: 'hidden' }}>
-              {(playMode !== 'online' || isRed) && (
-                <iframe
-                  title="BREACH Red Team Kali Live"
-                  src={redIframeUrl}
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    width: '100%',
-                    height: '100%',
-                    border: 0,
-                    background: '#0b0e13',
-                    visibility: activeWin === 'terminale' && liveSide === 'Red' ? 'visible' : 'hidden',
-                    pointerEvents: activeWin === 'terminale' && liveSide === 'Red' ? 'auto' : 'none',
-                    zIndex: liveSide === 'Red' ? 2 : 1,
-                  }}
-                />
-              )}
-              {(playMode !== 'online' || !isRed) && (
-                <iframe
-                  title="BREACH Blue Team SOC Live"
-                  src={blueIframeUrl}
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    width: '100%',
-                    height: '100%',
-                    border: 0,
-                    background: '#07101c',
-                    visibility: activeWin === 'terminale' && liveSide === 'Blue' ? 'visible' : 'hidden',
-                    pointerEvents: activeWin === 'terminale' && liveSide === 'Blue' ? 'auto' : 'none',
-                    zIndex: liveSide === 'Blue' ? 2 : 1,
-                  }}
-                />
-              )}
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, background: '#0b0e13', overflow: 'hidden' }}>
+              <div style={{ flex: 1, position: 'relative', minHeight: 0, background: '#0b0e13', overflow: 'hidden' }}>
+                {(playMode !== 'online' || isRed) && (
+                  <iframe
+                    title="BREACH Red Team Kali Live"
+                    src={redIframeUrl}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      border: 0,
+                      background: '#0b0e13',
+                      visibility: activeWin === 'terminale' && liveSide === 'Red' ? 'visible' : 'hidden',
+                      pointerEvents: activeWin === 'terminale' && liveSide === 'Red' ? 'auto' : 'none',
+                      zIndex: liveSide === 'Red' ? 2 : 1,
+                    }}
+                  />
+                )}
+                {(playMode !== 'online' || !isRed) && (
+                  <iframe
+                    title="BREACH Blue Team SOC Live"
+                    src={blueIframeUrl}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      border: 0,
+                      background: '#07101c',
+                      visibility: activeWin === 'terminale' && liveSide === 'Blue' ? 'visible' : 'hidden',
+                      pointerEvents: activeWin === 'terminale' && liveSide === 'Blue' ? 'auto' : 'none',
+                      zIndex: liveSide === 'Blue' ? 2 : 1,
+                    }}
+                  />
+                )}
+              </div>
+
+              {/* Box didattico che spiega l'output reale del terminale (attivabile/nascondibile con NOTE) */}
+              {noteOn && (() => {
+                const info = lastTriggered ? guidaOutputReale(lastTriggered.cardId, lastTriggered.side) : null;
+                const mitreLabel = lastTriggered
+                  ? (MITRE_RED[lastTriggered.cardId]?.tecniche ?? []).map((t) => `${t.id} ${t.nome}`).join(' · ') ||
+                    (MITRE_BLUE[lastTriggered.cardId]?.mitigazioni ?? []).map((m) => `${m.id} ${m.nome}`).join(' · ')
+                  : '';
+                const isRedBox = (lastTriggered?.side ?? liveSide) === 'Red';
+                return (
+                  <div
+                    style={{
+                      flexShrink: 0,
+                      maxHeight: 135,
+                      overflowY: 'auto',
+                      padding: '7px 10px',
+                      background: isRedBox ? '#161114' : '#0f1622',
+                      borderTop: `2px solid ${isRedBox ? '#b93832' : '#2f6ea5'}`,
+                      color: '#d1d7e0',
+                      fontFamily: 'system-ui, -apple-system, sans-serif',
+                      fontSize: '0.7rem',
+                      lineHeight: 1.4,
+                    }}
+                  >
+                    {info && lastTriggered ? (
+                      <>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 3 }}>
+                          <strong style={{ color: isRedBox ? '#ff7b72' : '#79c0ff', fontSize: '0.68rem', letterSpacing: '0.03em' }}>
+                            {isRedBox ? `COME LEGGERE L'OUTPUT · ${lastTriggered.cardId}` : `COSA FA QUESTA DIFESA · ${lastTriggered.cardId}`}
+                          </strong>
+                          <code style={{ fontFamily: 'var(--font-mono)', fontSize: '0.64rem', color: '#9aa4af' }}>
+                            $ {info.cmd}
+                          </code>
+                        </div>
+                        <div>{info.comeLeggere}</div>
+                        {mitreLabel && (
+                          <div style={{ marginTop: 3, fontSize: '0.64rem', color: '#8b949e', fontFamily: 'var(--font-mono)' }}>
+                            MITRE ATT&amp;CK: {mitreLabel}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div>
+                        <strong style={{ color: isRedBox ? '#ff7b72' : '#79c0ff', fontSize: '0.68rem' }}>
+                          GUIDA OUTPUT TERMINALE REALE:
+                        </strong>{' '}
+                        Inserisci la password <code>breach</code> qui sopra, poi gioca una carta (o scrivi un comando a mano). Qui comparirà la spiegazione passo-passo dell&apos;output reale e la tecnica MITRE ATT&amp;CK.
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </WinFrame>
 
