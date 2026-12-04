@@ -100,10 +100,12 @@ export function forzaAttacco(state: GameState, cardId: string): { forza: number;
     (state.condizioni ?? []).map((x) => x.id),
     cardId
   );
-  return { forza: Math.max(0, (c.score ?? 0) + (xforce ? 1 : 0) + modProfilo), xforce, modProfilo };
+  const labWebBonus =
+    c.categoria === 'WEB' && (state.labChallengesCompleted ?? []).includes('RED_DVWA_SQLI') ? 1 : 0;
+  return { forza: Math.max(0, (c.score ?? 0) + (xforce ? 1 : 0) + modProfilo + labWebBonus), xforce, modProfilo };
 }
 
-/** Bonus delle carte di supporto e del piano di risposta su una categoria. */
+/** Bonus delle carte di supporto, del piano di risposta e del firewall reale su una categoria. */
 export function bonusDifesa(state: GameState, cat: Categoria): number {
   let bonus = 0;
   for (const s of state.blue.slot) {
@@ -111,6 +113,9 @@ export function bonusDifesa(state: GameState, cat: Categoria): number {
     if (b.ruolo === 'supporto' && (b.categoria === null || b.categoria === cat)) bonus += 1;
   }
   if (state.blue.irPlanAttivo) bonus += 2;
+  if ((cat === 'RETE' || cat === 'WEB') && (state.labChallengesCompleted ?? []).includes('BLUE_FIREWALL_ACTIVE')) {
+    bonus += 1;
+  }
   return bonus;
 }
 

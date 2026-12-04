@@ -249,5 +249,10 @@ export function spiegaMossa(v: GameVista, a: GameAction): SpiegazioneMossa {
         mondoReale: id ? realeCarta('Blue', id) : undefined,
       };
     }
+    case 'LAB_CHALLENGE_VERIFIED':
+      return {
+        titolo: 'Sfida reale del laboratorio verificata',
+        perche: ['Evidenza pratica confermata sul cyber range Docker isolato (closed-loop).'],
+      };
   }
 }

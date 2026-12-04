@@ -112,6 +112,10 @@ export interface MatchTelemetryExport {
     conditionIds: string[];
     discoveredByRedIds: string[];
   };
+  closedLoopLab: {
+    challengesCompleted: string[];
+    challengesCount: number;
+  };
   actions: GameAction[];
 }
 
@@ -239,6 +243,10 @@ export function buildMatchTelemetry(params: {
     clinicProfile: {
       conditionIds: (finalState.condizioni ?? []).map((c) => c.id),
       discoveredByRedIds: (finalState.condizioni ?? []).filter((c) => c.scopertaDalRed).map((c) => c.id),
+    },
+    closedLoopLab: {
+      challengesCompleted: [...(finalState.labChallengesCompleted ?? [])],
+      challengesCount: (finalState.labChallengesCompleted ?? []).length,
     },
     actions,
   };

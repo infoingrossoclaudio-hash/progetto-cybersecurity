@@ -218,6 +218,7 @@ export function creaStato(options: SetupOptions = {}): GameState {
     vincitore: null,
     causaVittoria: null,
     condizioni: (options.condizioni ?? estraiProfilo(numericSeed)).map((id) => ({ id, scopertaDalRed: false })),
+    labChallengesCompleted: [],
   };
 
   const cfg = THREAT_AGENTS_CONFIG[agent];
@@ -722,6 +723,48 @@ export function applica(prevState: GameState, action: GameAction): GameState {
     case 'RED_TERMINA_TURNO': {
       if (state.fase !== 'TURNO_RED') throw new Error('Non è il turno del Red');
       fineRound(state);
+      return state;
+    }
+
+    case 'LAB_CHALLENGE_VERIFIED': {
+      if (!state.labChallengesCompleted) state.labChallengesCompleted = [];
+      if (state.labChallengesCompleted.includes(action.challengeId)) return state;
+      state.labChallengesCompleted.push(action.challengeId);
+      const nota = action.detail ? ` (${action.detail})` : '';
+
+      if (action.challengeId === 'BLUE_FIREWALL_ACTIVE') {
+        state.blue.budget += 1;
+        state.superficie.RETE.vistaDalBlue = true;
+        addLog(
+          state,
+          'Blue',
+          '[LAB REALE] Contenimento iptables verificato',
+          `Regola DROP reale confermata sul bersaglio${nota}: +1 Budget, area RETE ispezionata e +1 Difesa permanente su RETE e WEB.`,
+          'Closed-loop SOC: il contenimento eseguito davvero con iptables rafforza la postura difensiva della clinica.'
+        );
+      } else if (action.challengeId === 'RED_RECON_VERIFIED') {
+        state.red.risorse += 1;
+        state.superficie.WEB.vistaDalRed = true;
+        addLog(
+          state,
+          'Red',
+          '[LAB REALE] Ricognizione bersaglio verificata',
+          `Fingerprinting reale confermato su bersaglio${nota}: +1 Risorsa e falla WEB rivelata (${state.superficie.WEB.vulnId === 'SAFE' ? 'sicura' : VULNS_BY_SIM_ID[state.superficie.WEB.vulnId]?.name}).`,
+          'Closed-loop Red Team: le informazioni raccolte davvero con Nmap/HTTP guidano la Kill Chain.',
+          'Red'
+        );
+      } else if (action.challengeId === 'RED_DVWA_SQLI') {
+        state.red.risorse += 2;
+        state.superficie.WEB.vistaDalRed = true;
+        addLog(
+          state,
+          'Red',
+          '[LAB REALE] Challenge SQL Injection DVWA completata',
+          `Estrazione reale dal database DVWA confermata${nota}: +2 Risorse, area WEB rivelata e +1 Forza permanente agli attacchi WEB.`,
+          'Closed-loop Exploitation: la verifica pratica su DVWA isolato dimostra la vulnerabilità applicativa (CWE-89 / T1190).',
+          'Red'
+        );
+      }
       return state;
     }
   }

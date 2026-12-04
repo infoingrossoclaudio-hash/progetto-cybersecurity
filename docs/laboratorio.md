@@ -7,7 +7,8 @@ File: `cyber-range/docker-compose.yml`, `docker-compose.hexstrike.yml`, `Dockerf
 | Servizio | Immagine | Rete | Porte interne | Funzione |
 |---|---|---|---|---|
 | `kali` | build `Dockerfile.kali` (kali-rolling) | `lab` | 7681 ttyd, 7683 bridge | Red Team: nmap, hydra, sqlmap, nikto, dirb, whatweb, metasploit-framework, wordlists |
-| `target` | `ghcr.io/digininja/dvwa:latest` | `lab` (alias `bersaglio`) | 80 | Applicazione web vulnerabile |
+| `db` | `mariadb:11` | `lab` | 3306 | Database MariaDB isolato per DVWA (abilita le challenge SQLi reali) |
+| `target` | `ghcr.io/digininja/dvwa:latest` | `lab` (alias `bersaglio`) | 80 | Applicazione web vulnerabile collegata a `db` |
 | `blue` | build `Dockerfile.blue` (kali-rolling) | `network_mode: service:target` | 7682 ttyd, 7684 bridge | SOC: tshark, tcpdump, iptables; script `soc-http`, `soc-net`, `soc-status`, `ban-red`, `unban-red` |
 | `proxy` | `alpine/socat` | `lab` + `host_bridge` | 7681, 7683 | Inoltro verso `kali` |
 | `proxy-blue` | `alpine/socat` | `lab` + `host_bridge` | 7682, 7684 | Inoltro verso `bersaglio` (namespace condiviso con `blue`) |
@@ -69,6 +70,17 @@ Server HTTP (stdlib) avviato in ogni container accanto a ttyd. Riceve l'id della
 | `POST /` | `{token, cardId}` | Esegue il comando della carta | `{ok, team, cardId, cmd}` |
 | `POST /` | `{token, action: "clear"}` | `Ctrl-C`, pulizia schermo e storico; per Blue anche `iptables -F INPUT` | `{ok, team, action}` |
 | `POST /` | `{token, action: "capture"}` | `tmux capture-pane -S -400` | `{ok, team, action, output}` |
+| `POST /` (Blue) | `{token, action: "verify_firewall"}` | Verifica regole reali `iptables -S INPUT` (`DROP` su `kali`/`hexstrike`) | `{ok, verified, blockedIps, detail}` |
+| `POST /` (Red) | `{token, action: "verify_recon", answer}` | Confronta `answer` col banner HTTP reale di `http://bersaglio/` | `{ok, verified, detail}` |
+| `POST /` (Red) | `{token, action: "verify_sqli", answer}` | Valida `answer` contro gli utenti non-admin reali estratti da DVWA SQLi | `{ok, verified, detail}` |
+
+### Architettura Closed-Loop (`lab ↔ gioco`)
+
+Nel pannello **SFIDE** del terminale (`CyberTerminal.tsx`), le verifiche reali sul cyber range producono effetti deterministici diretti nel motore di partita (`LAB_CHALLENGE_VERIFIED`, una volta per sfida a partita, riproducibili nel replay, nel PDF e nel JSON di telemetria):
+
+1. **Blue — Contenimento Firewall (`BLUE_FIREWALL_ACTIVE`):** verificando una regola `iptables DROP` reale (`ban-red`) → **+1 Budget**, area `RETE` rivelata e **+1 Difesa permanente** su `RETE` e `WEB`.
+2. **Red — Ricognizione reale (`RED_RECON_VERIFIED`):** validando la versione reale di Apache su `bersaglio` → **+1 Risorsa** e falla `WEB` rivelata.
+3. **Red — Challenge SQL Injection DVWA (`RED_DVWA_SQLI`):** estraendo un utente non-admin reale dalla tabella `users` di DVWA (`security=low`) → **+2 Risorse**, falla `WEB` rivelata e **+1 Forza permanente** agli attacchi `WEB`.
 
 Corpo ≤ 4 KiB, `cardId` troncato a 16 caratteri, token = `TTYD_PASS`. L'id della carta non viene mai interpolato in un comando: seleziona solo una voce di una mappa fissa.
 

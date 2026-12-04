@@ -172,7 +172,10 @@ export const App: React.FC = () => {
     }
 
     // Sound & visual FX feedback
-    if (action.type === 'BLUE_GIOCA_CARTA') {
+    if (action.type === 'LAB_CHALLENGE_VERIFIED') {
+      soundEngine.playVictory();
+      triggerFx('deploy', 'SFIDA LAB REALE VERIFICATA · BONUS ATTIVO');
+    } else if (action.type === 'BLUE_GIOCA_CARTA') {
       soundEngine.playDeploy();
       triggerFx('deploy', 'CONTROLLO DIFENSIVO ATTIVATO');
     } else if (next.fase === 'RISPOSTA_BLUE' && next.attaccoInCorso) {

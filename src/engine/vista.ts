@@ -75,5 +75,6 @@ export function vista(state: GameState, player: PlayerSide): GameVista {
     causaVittoria: state.causaVittoria,
     condizioni: state.condizioni.filter((c) => isBlue || c.scopertaDalRed).map((c) => c.id),
     condizioniNascoste: isRed ? state.condizioni.filter((c) => !c.scopertaDalRed).length : 0,
+    labChallengesCompleted: [...(state.labChallengesCompleted ?? [])],
   };
 }

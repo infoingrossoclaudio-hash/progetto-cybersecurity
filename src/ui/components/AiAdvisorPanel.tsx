@@ -102,6 +102,8 @@ function formatActionLabel(a: GameAction, vista: GameVista): string {
     }
     case 'BLUE_TERMINA_TURNO':
       return 'Termina turno Blue';
+    case 'LAB_CHALLENGE_VERIFIED':
+      return `Sfida lab verificata (${a.challengeId})`;
   }
 }
 

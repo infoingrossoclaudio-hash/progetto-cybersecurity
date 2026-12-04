@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PlayerSide } from '../../engine/types';
+import { LabChallengeId, PlayerSide } from '../../engine/types';
 import { MITRE_BLUE, MITRE_RED } from '../../engine/mitre';
 import { TerminalEntry } from '../terminalCommands';
 import type { HexStrikeProbeEvent } from '../telemetryExport';
@@ -56,6 +56,8 @@ interface CyberTerminalProps {
   /** False quando un altro tab destro (AI Coach, Pazienti, Log...) è attivo: nasconde gli iframe senza smontarli. */
   isTabActive?: boolean;
   onHexStrikeProbeEvent?: (ev: HexStrikeProbeEvent) => void;
+  labChallengesCompleted?: LabChallengeId[];
+  onLabChallengeVerified?: (challengeId: LabChallengeId, detail?: string) => void;
 }
 
 const DEFAULT_LAB_BASE = 'https://breach-lab.taila808af.ts.net';
@@ -183,6 +185,8 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   onToggleWide,
   isTabActive = true,
   onHexStrikeProbeEvent,
+  labChallengesCompleted = [],
+  onLabChallengeVerified,
 }) => {
   const isRed = viewerSide === 'Red';
   const [liveSide, setLiveSide] = useState<PlayerSide>(viewerSide);
@@ -202,6 +206,12 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     elapsedSec?: number;
   } | null>(null);
   const [showHexOut, setShowHexOut] = useState(false);
+  const [showChallenges, setShowChallenges] = useState(false);
+  const [reconAnswer, setReconAnswer] = useState('');
+  const [sqliAnswer, setSqliAnswer] = useState('');
+  const [showSqliHint, setShowSqliHint] = useState(false);
+  const [challengeBusy, setChallengeBusy] = useState<string | null>(null);
+  const [challengeFeedback, setChallengeFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [maximized, setMaximized] = useState(false);
 
   // Spiegazioni didattiche nelle app (mail, browser, SIEM...)
@@ -266,6 +276,46 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   const aiApiUrl = labBase.includes('localhost:7681')
     ? labBase.replace(':7681', ':7685')
     : `${labBase}/api/ai`;
+
+  const hasFwDone = labChallengesCompleted.includes('BLUE_FIREWALL_ACTIVE');
+  const hasReconDone = labChallengesCompleted.includes('RED_RECON_VERIFIED');
+  const hasSqliDone = labChallengesCompleted.includes('RED_DVWA_SQLI');
+  const sideChallengesDone = isRed ? Number(hasReconDone) + Number(hasSqliDone) : Number(hasFwDone);
+  const sideChallengesTotal = isRed ? 2 : 1;
+
+  const verifyLabChallenge = async (challengeId: LabChallengeId) => {
+    setChallengeBusy(challengeId);
+    setChallengeFeedback(null);
+    try {
+      const url = challengeId === 'BLUE_FIREWALL_ACTIVE' ? blueApiUrl : redApiUrl;
+      const body =
+        challengeId === 'BLUE_FIREWALL_ACTIVE'
+          ? { action: 'verify_firewall', token: 'breach' }
+          : challengeId === 'RED_RECON_VERIFIED'
+            ? { action: 'verify_recon', answer: reconAnswer, token: 'breach' }
+            : { action: 'verify_sqli', answer: sqliAnswer, token: 'breach' };
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const j = (await r.json().catch(() => ({}))) as { ok?: boolean; verified?: boolean; detail?: string; error?: string };
+      if (!r.ok || !j.ok) {
+        setChallengeFeedback({ ok: false, msg: j.error || `Errore lab HTTP ${r.status}` });
+        return;
+      }
+      if (j.verified) {
+        setChallengeFeedback({ ok: true, msg: j.detail || 'Sfida verificata! Bonus applicato in partita.' });
+        onLabChallengeVerified?.(challengeId, j.detail);
+      } else {
+        setChallengeFeedback({ ok: false, msg: j.detail || 'Verifica non ancora soddisfatta sul lab reale.' });
+      }
+    } catch {
+      setChallengeFeedback({ ok: false, msg: 'Lab non raggiungibile: verifica la connessione al cyber range.' });
+    } finally {
+      setChallengeBusy(null);
+    }
+  };
 
   useEffect(() => {
     setLiveSide(viewerSide);
@@ -853,6 +903,18 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
           )}
           <button
             type="button"
+            className={`dk-pill ${showChallenges ? 'on' : ''}`}
+            onClick={() => setShowChallenges((v) => !v)}
+            title="Sfide reali closed-loop sul cyber range (danno bonus veri nella partita!)"
+            style={{
+              borderColor: sideChallengesDone > 0 ? '#2ea043' : showChallenges ? '#e3b341' : undefined,
+              color: sideChallengesDone > 0 ? '#3fb950' : '#e3b341',
+            }}
+          >
+            SFIDE {sideChallengesDone}/{sideChallengesTotal}
+          </button>
+          <button
+            type="button"
             className={`dk-pill ${noteOn ? 'on' : ''}`}
             onClick={toggleNote}
             title={noteOn ? 'Nascondi le spiegazioni nelle app' : 'Mostra le spiegazioni nelle app'}
@@ -990,6 +1052,192 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                   />
                 )}
               </div>
+
+              {/* Pannello Sfide Closed-Loop (lab reale -> bonus in partita) */}
+              {showChallenges && (
+                <div
+                  style={{
+                    flexShrink: 0,
+                    maxHeight: 220,
+                    overflowY: 'auto',
+                    padding: '8px 10px',
+                    background: '#11161f',
+                    borderTop: '2px solid #d29922',
+                    color: '#e6edf3',
+                    fontSize: '0.68rem',
+                    lineHeight: 1.4,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <strong style={{ color: '#e3b341', letterSpacing: '0.03em' }}>
+                      SFIDE LAB REALE (CLOSED-LOOP: LAB → GIOCO)
+                    </strong>
+                    <button
+                      type="button"
+                      onClick={() => setShowChallenges(false)}
+                      style={{
+                        background: 'none',
+                        border: '1px solid #444c56',
+                        borderRadius: 3,
+                        color: '#9aa4af',
+                        fontSize: '0.6rem',
+                        padding: '1px 6px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Chiudi
+                    </button>
+                  </div>
+
+                  {!isRed ? (
+                    <div style={{ padding: '6px 8px', background: '#0c1320', border: '1px solid #2f6ea5', borderRadius: 4 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                        <strong style={{ color: '#79c0ff' }}>1. Contenimento Firewall reale (`iptables`)</strong>
+                        {hasFwDone ? (
+                          <span style={{ color: '#3fb950', fontWeight: 700 }}>COMPLETATA ✓</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn-pixel btn-blue"
+                            disabled={challengeBusy !== null}
+                            onClick={() => void verifyLabChallenge('BLUE_FIREWALL_ACTIVE')}
+                            style={{ padding: '2px 8px', fontSize: '0.62rem' }}
+                          >
+                            {challengeBusy === 'BLUE_FIREWALL_ACTIVE' ? 'VERIFICO...' : 'VERIFICA FIREWALL'}
+                          </button>
+                        )}
+                      </div>
+                      <div style={{ color: '#9aa4af', marginTop: 3 }}>
+                        Esegui <code>ban-red</code> (o <code>iptables -I INPUT -s &lt;IP&gt; -j DROP</code>) nel terminale Blue per bloccare davvero Kali/HexStrike. Premio: <strong>+1 Budget</strong>, rivela <strong>RETE</strong> e <strong>+1 Difesa permanente</strong> su RETE e WEB.
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div style={{ padding: '6px 8px', background: '#1a1114', border: '1px solid #b93832', borderRadius: 4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <strong style={{ color: '#ff7b72' }}>1. Ricognizione reale su `bersaglio`</strong>
+                          {hasReconDone && <span style={{ color: '#3fb950', fontWeight: 700 }}>COMPLETATA ✓</span>}
+                        </div>
+                        <div style={{ color: '#9aa4af', marginTop: 2 }}>
+                          Trova la versione esatta di Apache con <code>nmap -sV -p 80 bersaglio</code> o <code>curl -sI http://bersaglio</code>. Premio: <strong>+1 Risorsa</strong> e falla <strong>WEB</strong> rivelata.
+                        </div>
+                        {!hasReconDone && (
+                          <form
+                            onSubmit={(ev) => {
+                              ev.preventDefault();
+                              void verifyLabChallenge('RED_RECON_VERIFIED');
+                            }}
+                            style={{ display: 'flex', gap: 5, marginTop: 5 }}
+                          >
+                            <input
+                              className="pp-input"
+                              value={reconAnswer}
+                              onChange={(ev) => setReconAnswer(ev.target.value)}
+                              placeholder="Es. Apache 2.4.xx"
+                              style={{ flex: 1, fontSize: '0.68rem', padding: '3px 6px' }}
+                            />
+                            <button
+                              type="submit"
+                              className="btn-pixel btn-red"
+                              disabled={challengeBusy !== null || !reconAnswer.trim()}
+                              style={{ padding: '2px 8px', fontSize: '0.62rem' }}
+                            >
+                              {challengeBusy === 'RED_RECON_VERIFIED' ? '...' : 'VERIFICA'}
+                            </button>
+                          </form>
+                        )}
+                      </div>
+
+                      <div style={{ padding: '6px 8px', background: '#1a1114', border: '1px solid #b93832', borderRadius: 4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                          <strong style={{ color: '#ff7b72' }}>2. SQL Injection reale su DVWA (`bersaglio`)</strong>
+                          {hasSqliDone ? (
+                            <span style={{ color: '#3fb950', fontWeight: 700 }}>COMPLETATA ✓</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setShowSqliHint((v) => !v)}
+                              style={{
+                                background: 'none',
+                                border: '1px solid #444c56',
+                                borderRadius: 3,
+                                color: '#e3b341',
+                                fontSize: '0.58rem',
+                                padding: '1px 5px',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {showSqliHint ? 'Nascondi guida' : 'Guida SQLi'}
+                            </button>
+                          )}
+                        </div>
+                        <div style={{ color: '#9aa4af', marginTop: 2 }}>
+                          Estrai un utente (diverso da <code>admin</code>) dalla tabella <code>users</code> di DVWA (<code>/vulnerabilities/sqli/</code>, <code>security=low</code>). Premio: <strong>+2 Risorse</strong> e <strong>+1 Forza permanente</strong> sugli attacchi WEB.
+                        </div>
+                        {showSqliHint && !hasSqliDone && (
+                          <pre
+                            style={{
+                              margin: '4px 0 0',
+                              padding: '4px 6px',
+                              background: '#090d12',
+                              border: '1px solid #30363d',
+                              borderRadius: 3,
+                              fontFamily: 'var(--font-mono)',
+                              fontSize: '0.58rem',
+                              color: '#b1bac4',
+                              whiteSpace: 'pre-wrap',
+                            }}
+                          >
+                            {`# 1) Login DVWA (admin/password) nel terminale Kali:\nTOK=$(curl -s -c /tmp/c http://bersaglio/login.php | grep -oE "user_token' value='[^']+" | cut -d"'" -f3)\ncurl -s -b /tmp/c -c /tmp/c -d "username=admin&password=password&Login=Login&user_token=$TOK" http://bersaglio/login.php >/dev/null\n# 2) SQLi didattica (security=low):\ncurl -s -b /tmp/c -b "security=low" "http://bersaglio/vulnerabilities/sqli/?id=1%27+OR+%271%27%3D%271&Submit=Submit" | grep -oE "First name:[^<]+<br />Surname:[^<]+"`}
+                          </pre>
+                        )}
+                        {!hasSqliDone && (
+                          <form
+                            onSubmit={(ev) => {
+                              ev.preventDefault();
+                              void verifyLabChallenge('RED_DVWA_SQLI');
+                            }}
+                            style={{ display: 'flex', gap: 5, marginTop: 5 }}
+                          >
+                            <input
+                              className="pp-input"
+                              value={sqliAnswer}
+                              onChange={(ev) => setSqliAnswer(ev.target.value)}
+                              placeholder="Nome/cognome estratto da DVWA (es. Gordon Brown)"
+                              style={{ flex: 1, fontSize: '0.68rem', padding: '3px 6px' }}
+                            />
+                            <button
+                              type="submit"
+                              className="btn-pixel btn-red"
+                              disabled={challengeBusy !== null || !sqliAnswer.trim()}
+                              style={{ padding: '2px 8px', fontSize: '0.62rem' }}
+                            >
+                              {challengeBusy === 'RED_DVWA_SQLI' ? '...' : 'VERIFICA SQLi'}
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    </>
+                  )}
+
+                  {challengeFeedback && (
+                    <div
+                      style={{
+                        padding: '5px 7px',
+                        borderRadius: 4,
+                        background: challengeFeedback.ok ? 'rgba(46, 160, 67, 0.16)' : 'rgba(218, 54, 51, 0.16)',
+                        border: `1px solid ${challengeFeedback.ok ? '#2ea043' : '#da3633'}`,
+                        color: challengeFeedback.ok ? '#3fb950' : '#ff7b72',
+                      }}
+                    >
+                      {challengeFeedback.msg}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Banner attacco reale HexStrike AI quando giochi Blue vs AI */}
               {hexAttack && playMode === 'vs_ai' && viewerSide === 'Blue' && (

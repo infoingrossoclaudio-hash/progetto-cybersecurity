@@ -4,6 +4,14 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ## 2026-12-04
 
+### Architettura Closed-Loop (`lab ↔ gioco`) + MariaDB reale per DVWA
+- **Database MariaDB reale (`breach-db`):** aggiunto `mariadb:11` in `cyber-range/docker-compose.yml` sulla rete isolata `lab` collegato a `breach-target` (`DB_SERVER=db`), rendendo pienamente operative login e challenge SQL Injection reali su DVWA.
+- **3 sfide reali closed-loop nel motore (`LAB_CHALLENGE_VERIFIED`) e in `CyberTerminal.tsx` (pulsante `SFIDE`):**
+  1. **Blue (`verify_firewall`):** verifica reale di `iptables -S INPUT` (`DROP` su `kali`/`hexstrike`) → `+1 Budget`, area `RETE` rivelata e `+1 Difesa` permanente su `RETE` e `WEB`.
+  2. **Red (`verify_recon`):** verifica reale della versione server HTTP viva su `http://bersaglio/` → `+1 Risorsa` e falla `WEB` rivelata.
+  3. **Red (`verify_sqli`):** verifica reale di un utente non-admin estratto via SQLi da DVWA (`security=low`) → `+2 Risorse` e `+1 Forza` permanente agli attacchi `WEB`.
+- Tracciamento delle sfide verificate incluso in `src/ui/telemetryExport.ts` (`closedLoopLab`), nel report PDF (`src/ui/report.ts`), nei test (`tests/telemetry.test.ts`) e in [laboratorio.md](laboratorio.md).
+
 ### Suite sperimentale per articolo scientifico (Telemetria JSON, IA Avversaria LLM, Riproducibilità & User Study)
 - **Export telemetria anonima (JSON):** aggiunti `src/ui/telemetryExport.ts`, test `tests/telemetry.test.ts` e pulsante **ESPORTA DATI (JSON)** nella schermata finale (`VictoryOverlay`) con metriche su durata, aderenza ai consigli Qwen (`adherenceRate`), sonde HexStrike bloccate da Blue (`blockRate`), turni IA LLM e copertura MITRE ATT&CK.
 - **Modalità sperimentale IA avversaria (`Qwen + HexStrike LLM` vs `Euristica`):** nuovo selettore in `MainMenu` (*Opzioni avanzate*) e nuova azione `choose_move` in `cyber-range/ai_advisor.py` con fallback automatico all'euristica e indicatore `IA LLM...` in HUD.

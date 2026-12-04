@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
 """
 Bridge HTTP minimale per il laboratorio didattico BREACH.
-Riceve l'ID della carta giocata in BREACH (o 'clear'/'capture') e invia
-nella sessione tmux locale comandi didattici reali nella rete isolata internal:true.
+- Invia comandi didattici reali nella sessione tmux locale (rete isolata internal:true).
+- Supporta verifiche closed-loop (lab -> gioco):
+  * Blue (:7684): verify_firewall (verifica regole reali iptables DROP su kali/hexstrike)
+  * Red  (:7683): verify_recon (verifica versione server HTTP reale su bersaglio)
+  * Red  (:7683): verify_sqli (verifica estrazione reale di un utente non-admin da DVWA SQLi)
 """
+import http.cookiejar
 import json
 import os
+import re
 import socket
 import subprocess
+import urllib.error
+import urllib.parse
+import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 TEAM = os.environ.get("BREACH_TEAM", "RED").upper()
@@ -74,6 +82,155 @@ def capture_tmux() -> str:
     return "\n".join(lines[-250:])
 
 
+def verify_firewall() -> dict:
+    """Verifica reale su breach-blue: controlla se iptables INPUT droppa kali o hexstrike."""
+    attacker_ips = []
+    for host in ("kali", "hexstrike"):
+        try:
+            ip = socket.gethostbyname(host)
+            if ip not in attacker_ips:
+                attacker_ips.append(ip)
+        except Exception:
+            pass
+
+    res = subprocess.run(["iptables", "-S", "INPUT"], capture_output=True, text=True, check=False)
+    rules = [ln.strip() for ln in (res.stdout or "").splitlines() if "-j DROP" in ln]
+    blocked = []
+    for ln in rules:
+        for ip in attacker_ips:
+            if ip in ln and ip not in blocked:
+                blocked.append(ip)
+        if not blocked and re.search(r"-s\s+172\.\d+\.\d+\.\d+", ln):
+            m = re.search(r"-s\s+(172\.\d+\.\d+\.\d+)", ln)
+            if m:
+                blocked.append(m.group(1))
+
+    verified = len(blocked) > 0
+    return {
+        "ok": True,
+        "verified": verified,
+        "blockedIps": blocked,
+        "rulesCount": len(rules),
+        "detail": f"DROP attivo su {', '.join(blocked)}" if verified else "Nessuna regola DROP attiva per Kali/HexStrike (esegui ban-red).",
+    }
+
+
+def _fetch_live_server_banner() -> str:
+    req = urllib.request.Request("http://bersaglio/", method="HEAD")
+    try:
+        with urllib.request.urlopen(req, timeout=4.0) as resp:
+            return str(resp.headers.get("Server", ""))
+    except urllib.error.HTTPError as err:
+        return str(err.headers.get("Server", "")) if err.headers else ""
+    except Exception:
+        return ""
+
+
+def verify_recon(answer: str) -> dict:
+    """Verifica reale su breach-kali: confronta la risposta con il banner HTTP vivo di bersaglio."""
+    ans = (answer or "").strip().lower()
+    banner = _fetch_live_server_banner()
+    if not banner:
+        return {
+            "ok": True,
+            "verified": False,
+            "detail": "Bersaglio non raggiungibile (controlla se Blue Team ha attivato ban-red!).",
+        }
+    ver_match = re.search(r"(\d+\.\d+\.\d+)", banner)
+    ver = ver_match.group(1).lower() if ver_match else ""
+    verified = bool(ans) and (
+        (ver and ver in ans) or (banner.lower() in ans) or (len(ans) >= 5 and ans in banner.lower() and any(ch.isdigit() for ch in ans))
+    )
+    return {
+        "ok": True,
+        "verified": verified,
+        "detail": f"Banner reale verificato: {banner}" if verified else "Versione non trovata. Esegui 'nmap -sV -p 80 bersaglio' o 'curl -sI http://bersaglio' e inserisci la versione esatta di Apache (es. 2.4.x).",
+    }
+
+
+def _dvwa_opener_and_sqli() -> tuple[bool, list[str]]:
+    """Accede a DVWA interno (inizializzando il DB se serve) ed estrae i nomi reali della tabella users."""
+    cj = http.cookiejar.CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+
+    def _login() -> bool:
+        try:
+            html = op.open("http://bersaglio/login.php", timeout=5).read().decode("utf-8", "ignore")
+        except Exception:
+            return False
+        m = re.search(r"name=['\"]user_token['\"][^>]*value=['\"]([^'\"]+)['\"]", html)
+        if not m:
+            return False
+        data = urllib.parse.urlencode(
+            {"username": "admin", "password": "password", "Login": "Login", "user_token": m.group(1)}
+        ).encode()
+        body = op.open("http://bersaglio/login.php", data=data, timeout=6).read().decode("utf-8", "ignore")
+        return "logout" in body.lower() or "welcome to damn vulnerable" in body.lower()
+
+    if not _login():
+        # Inizializza DB DVWA una sola volta via setup.php
+        try:
+            sh = op.open("http://bersaglio/setup.php", timeout=5).read().decode("utf-8", "ignore")
+            ms = re.search(r"name=['\"]user_token['\"][^>]*value=['\"]([^'\"]+)['\"]", sh)
+            if ms:
+                sdata = urllib.parse.urlencode(
+                    {"create_db": "Create / Reset Database", "user_token": ms.group(1)}
+                ).encode()
+                op.open("http://bersaglio/setup.php", data=sdata, timeout=10).read()
+        except Exception:
+            return False, []
+        if not _login():
+            return False, []
+
+    for c in cj:
+        if c.name == "security":
+            c.value = "low"
+
+    try:
+        sqli = op.open(
+            "http://bersaglio/vulnerabilities/sqli/?id=1%27+OR+%271%27%3D%271&Submit=Submit",
+            timeout=6,
+        ).read().decode("utf-8", "ignore")
+    except Exception:
+        return False, []
+
+    matches = re.findall(r"First name:\s*([^<]+)<br\s*/?>\s*Surname:\s*([^<]+)", sqli, re.I)
+    tokens: list[str] = []
+    for fn, sn in matches:
+        full = f"{fn.strip()} {sn.strip()}".strip()
+        if full.lower() == "admin admin":
+            continue
+        tokens.extend([full.lower(), fn.strip().lower(), sn.strip().lower()])
+    # Aggiunge anche gli username noti della tabella DVWA se l'estrazione live è riuscita
+    if matches:
+        tokens.extend(["gordonb", "1337", "pablo", "smithy"])
+    return bool(matches), [t for t in set(tokens) if len(t) >= 4]
+
+
+def verify_sqli(answer: str) -> dict:
+    """Verifica reale su breach-kali: valida che la stringa estratta appartenga a un utente non-admin di DVWA."""
+    ans = re.sub(r"\s+", " ", (answer or "").strip().lower())
+    ok_db, valid_tokens = _dvwa_opener_and_sqli()
+    if not ok_db:
+        return {
+            "ok": True,
+            "verified": False,
+            "detail": "Database DVWA non raggiungibile (verifica che breach-db sia attivo e non bloccato da ban-red).",
+        }
+    if ans in ("admin", "admin admin", "password"):
+        return {
+            "ok": True,
+            "verified": False,
+            "detail": "Serve un utente estratto via SQL Injection DIVERSO da admin (es. nome/cognome o username dalla tabella users).",
+        }
+    verified = bool(ans) and any(tok == ans or (len(ans) >= 5 and tok in ans) for tok in valid_tokens)
+    return {
+        "ok": True,
+        "verified": verified,
+        "detail": f"Utente DVWA '{answer.strip()}' verificato sul database reale!" if verified else "Valore non trovato nella tabella users di DVWA. Esegui la SQLi su http://bersaglio/vulnerabilities/sqli/ (security=low) e inserisci un nome/cognome estratto.",
+    }
+
+
 def resolve_command(card_id: str) -> str:
     cid = (card_id or "").strip().upper()
     if TEAM == "BLUE":
@@ -118,19 +275,22 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
+    def _send_json(self, code: int, obj: dict) -> None:
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self._cors()
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_OPTIONS(self) -> None:
         self.send_response(204)
         self._cors()
         self.end_headers()
 
     def do_GET(self) -> None:
-        body = json.dumps({"ok": True, "team": TEAM, "session": SESSION}).encode()
-        self.send_response(200)
-        self._cors()
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        self._send_json(200, {"ok": True, "team": TEAM, "session": SESSION})
 
     def do_POST(self) -> None:
         length = int(self.headers.get("Content-Length", "0"))
@@ -149,39 +309,47 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
 
-        if data.get("action") == "clear":
+        action = data.get("action")
+        if action == "clear":
             clear_tmux()
-            body = json.dumps({"ok": True, "team": TEAM, "action": "clear"}).encode()
-            self.send_response(200)
-            self._cors()
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            self._send_json(200, {"ok": True, "team": TEAM, "action": "clear"})
             return
 
-        if data.get("action") == "capture":
+        if action == "capture":
             output = capture_tmux()
-            body = json.dumps({"ok": True, "team": TEAM, "action": "capture", "output": output}).encode()
-            self.send_response(200)
-            self._cors()
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            self._send_json(200, {"ok": True, "team": TEAM, "action": "capture", "output": output})
+            return
+
+        if action == "verify_firewall":
+            if TEAM != "BLUE":
+                self._send_json(400, {"ok": False, "error": "Disponibile solo sul bridge BLUE"})
+                return
+            self._send_json(200, verify_firewall())
+            return
+
+        if action == "verify_recon":
+            if TEAM != "RED":
+                self._send_json(400, {"ok": False, "error": "Disponibile solo sul bridge RED"})
+                return
+            self._send_json(200, verify_recon(str(data.get("answer", ""))[:120]))
+            return
+
+        if action == "verify_sqli":
+            if TEAM != "RED":
+                self._send_json(400, {"ok": False, "error": "Disponibile solo sul bridge RED"})
+                return
+            self._send_json(200, verify_sqli(str(data.get("answer", ""))[:120]))
+            return
+
+        if action == "init_dvwa":
+            ok_db, _ = _dvwa_opener_and_sqli()
+            self._send_json(200, {"ok": ok_db})
             return
 
         card_id = str(data.get("cardId", ""))[:16]
         cmd = resolve_command(card_id)
         send_to_tmux(cmd)
-
-        body = json.dumps({"ok": True, "team": TEAM, "cardId": card_id, "cmd": cmd}).encode()
-        self.send_response(200)
-        self._cors()
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        self._send_json(200, {"ok": True, "team": TEAM, "cardId": card_id, "cmd": cmd})
 
     def log_message(self, fmt: str, *args) -> None:
         pass

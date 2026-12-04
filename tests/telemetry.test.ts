@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applica, azioniLegali, creaStato } from '../src/engine';
+import { applica, azioniLegali, bonusDifesa, creaStato, forzaAttacco } from '../src/engine';
 import { buildMatchTelemetry, createTelemetryAccumulator } from '../src/ui/telemetryExport';
 import type { GameAction } from '../src/engine/types';
 
@@ -60,5 +60,47 @@ describe('Telemetria sperimentale JSON (paper export)', () => {
     expect(out.llmOpponent.turnsTotal).toBe(1);
     expect(out.llmOpponent.fallbackTurns).toBe(0);
     expect(out.actions.length).toBe(3);
+  });
+
+  it('applica in closed-loop le 3 sfide reali del lab (idempotenti, bonus attacco WEB e difesa RETE/WEB)', () => {
+    let state = creaStato({ seed: 42, threatAgent: 'APT', condizioni: [], indiziIniziali: false });
+    const baseBudget = state.blue.budget;
+    const baseRes = state.red.risorse;
+    const baseWebAtk = forzaAttacco(state, 'K3-03').forza;
+    const baseReteDef = bonusDifesa(state, 'RETE');
+
+    // 1) Blue firewall verificato (+1 Budget, RETE vista, +1 difesa RETE/WEB)
+    state = applica(state, { type: 'LAB_CHALLENGE_VERIFIED', side: 'Blue', challengeId: 'BLUE_FIREWALL_ACTIVE', detail: 'DROP 172.19.0.6' });
+    expect(state.blue.budget).toBe(baseBudget + 1);
+    expect(state.superficie.RETE.vistaDalBlue).toBe(true);
+    expect(bonusDifesa(state, 'RETE')).toBe(baseReteDef + 1);
+    expect(bonusDifesa(state, 'WEB')).toBe(1);
+
+    // Idempotente: richiamarla non aggiunge budget una seconda volta
+    state = applica(state, { type: 'LAB_CHALLENGE_VERIFIED', side: 'Blue', challengeId: 'BLUE_FIREWALL_ACTIVE' });
+    expect(state.blue.budget).toBe(baseBudget + 1);
+
+    // 2) Red recon verificata (+1 Risorsa, WEB vista)
+    state = applica(state, { type: 'LAB_CHALLENGE_VERIFIED', side: 'Red', challengeId: 'RED_RECON_VERIFIED', detail: 'Apache/2.4.69' });
+    expect(state.red.risorse).toBe(baseRes + 1);
+    expect(state.superficie.WEB.vistaDalRed).toBe(true);
+
+    // 3) Red SQLi DVWA completata (+2 Risorse, +1 Forza permanente sugli attacchi WEB)
+    state = applica(state, { type: 'LAB_CHALLENGE_VERIFIED', side: 'Red', challengeId: 'RED_DVWA_SQLI', detail: 'Gordon Brown' });
+    expect(state.red.risorse).toBe(baseRes + 3);
+    expect(forzaAttacco(state, 'K3-03').forza).toBe(baseWebAtk + 1);
+
+    const out = buildMatchTelemetry({
+      finalState: state,
+      actions: [],
+      config: { playMode: 'vs_ai', humanSide: 'Red', aiDifficulty: 'normal', simplifiedMode: true },
+      acc: createTelemetryAccumulator(),
+    });
+    expect(out.closedLoopLab.challengesCount).toBe(3);
+    expect(out.closedLoopLab.challengesCompleted).toEqual([
+      'BLUE_FIREWALL_ACTIVE',
+      'RED_RECON_VERIFIED',
+      'RED_DVWA_SQLI',
+    ]);
   });
 });

@@ -178,6 +178,11 @@ export interface LogEntry {
   blueDetail?: string;
 }
 
+export type LabChallengeId =
+  | 'BLUE_FIREWALL_ACTIVE'
+  | 'RED_RECON_VERIFIED'
+  | 'RED_DVWA_SQLI';
+
 export interface GameState {
   seed: number;
   rngState: number;
@@ -220,6 +225,8 @@ export interface GameState {
   causaVittoria: string | null;
   /** Profilo della clinica per questa partita (punti forti e deboli). */
   condizioni: Array<{ id: CondizioneId; scopertaDalRed: boolean }>;
+  /** Sfide reali del cyber range verificate in closed-loop durante la partita. */
+  labChallengesCompleted: LabChallengeId[];
 }
 
 export interface SetupOptions {
@@ -244,7 +251,8 @@ export type GameAction =
   | { type: 'RED_USA_K1'; cardId: string; targetAreas?: AreaId[] }
   | { type: 'RED_COMPRA'; cardId: string }
   | { type: 'RED_TERMINA_TURNO' }
-  | { type: 'BLUE_RISPOSTA'; handIndex: number | null };
+  | { type: 'BLUE_RISPOSTA'; handIndex: number | null }
+  | { type: 'LAB_CHALLENGE_VERIFIED'; side: PlayerSide; challengeId: LabChallengeId; detail?: string };
 
 /* ------------------------------------------------------------------ */
 /*  Vista per giocatore (informazione nascosta)                         */
@@ -313,4 +321,6 @@ export interface GameVista {
   condizioni: CondizioneId[];
   /** Quante condizioni il Red non ha ancora scoperto (0 per il Blue). */
   condizioniNascoste: number;
+  /** Sfide reali del cyber range già verificate in questa partita. */
+  labChallengesCompleted: LabChallengeId[];
 }

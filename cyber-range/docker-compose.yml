@@ -40,11 +40,32 @@ services:
       bash /usr/local/bin/breach-login.sh'
     restart: unless-stopped
 
+  # --- Database MariaDB per DVWA (isolato sulla rete lab, abilita challenge SQLi reali) ---
+  db:
+    image: mariadb:11
+    container_name: breach-db
+    hostname: db
+    networks:
+      - lab
+    environment:
+      MARIADB_ROOT_PASSWORD: "dvwaroot"
+      MARIADB_DATABASE: "dvwa"
+      MARIADB_USER: "dvwa"
+      MARIADB_PASSWORD: "p@ssw0rd"
+    restart: unless-stopped
+
   # --- Macchina bersaglio: DVWA, un'app web volutamente vulnerabile ---
   target:
     image: ghcr.io/digininja/dvwa:latest
     container_name: breach-target
     hostname: bersaglio
+    environment:
+      DB_SERVER: "db"
+      DB_DATABASE: "dvwa"
+      DB_USER: "dvwa"
+      DB_PASSWORD: "p@ssw0rd"
+    depends_on:
+      - db
     networks:
       lab:
         aliases:

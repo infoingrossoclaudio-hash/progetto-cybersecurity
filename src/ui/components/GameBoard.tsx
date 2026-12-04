@@ -1021,6 +1021,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 onToggleWide={toggleWideTerminal}
                 isTabActive={rightTab === 'kali'}
                 onHexStrikeProbeEvent={onHexStrikeProbeEvent}
+                labChallengesCompleted={vista.labChallengesCompleted}
+                onLabChallengeVerified={(challengeId, detail) => {
+                  soundEngine.playDeploy();
+                  onDispatch({ type: 'LAB_CHALLENGE_VERIFIED', side: viewerSide, challengeId, detail });
+                }}
               />
             </div>
 

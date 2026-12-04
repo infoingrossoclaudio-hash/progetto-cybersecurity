@@ -109,6 +109,15 @@ export function costruisciDiario(dati: DatiPartita): Diario {
         esito: c.active ? 'Attiva (lascia tracce)' : 'Passiva (invisibile)',
         tono: 'neutro',
       });
+    } else if (a.type === 'LAB_CHALLENGE_VERIFIED') {
+      righe.push({
+        round,
+        squadra: a.side,
+        mossa: `Sfida Lab Reale: ${a.challengeId}`,
+        dettagli: a.detail ?? 'Verifica closed-loop sul cyber range Docker.',
+        esito: 'Verificata sul lab reale',
+        tono: 'ok',
+      });
     } else if (a.type === 'RED_COMPRA') {
       const c = RED_CARDS[a.cardId];
       if (c.phase === 2) {
