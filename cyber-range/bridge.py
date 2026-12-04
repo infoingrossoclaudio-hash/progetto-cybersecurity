@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
 Bridge HTTP minimale per il laboratorio didattico BREACH.
-Riceve l'ID della carta giocata in BREACH (o 'clear' a inizio partita) e invia
+Riceve l'ID della carta giocata in BREACH (o 'clear'/'capture') e invia
 nella sessione tmux locale comandi didattici reali nella rete isolata internal:true.
 """
 import json
 import os
+import socket
 import subprocess
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -14,33 +15,26 @@ SESSION = "blue" if TEAM == "BLUE" else "lab"
 PORT = int(os.environ.get("BRIDGE_PORT", "7684" if TEAM == "BLUE" else "7683"))
 TOKEN = os.environ.get("TTYD_PASS", "breach")
 
-# Comandi reali Red Team allineati alle fasi Cyber Kill Chain / MITRE ATT&CK
-# (discovery rete nmap -sn, enumerazione servizi/OS nmap -A, scansione web, Metasploit)
-SUBNET_CMD = "nmap -sn $(hostname -I | awk '{split($1,a,\".\"); printf \"%s.%s.%s.0/24\", a[1], a[2], a[3]}')"
-
-RED_MAP = {
-    "K1-01": SUBNET_CMD,
-    "K1-02": SUBNET_CMD,
-    "K1-03": SUBNET_CMD,
-    "K1-04": SUBNET_CMD,
-    "K1-08": f"dig bersaglio +short && {SUBNET_CMD}",
-    "K1-09": "nmap -A -p 80,443,22,445 bersaglio",
-    "K1-10": "dirb http://bersaglio -r -w | head -n 35",
-    "K1-12": "nikto -h http://bersaglio -Tuning 1 -maxtime 12s",
-}
-
-RED_PHASE_DEFAULT = {
-    "K1": f"{SUBNET_CMD} && whatweb http://bersaglio",
-    "K2": "msfconsole -q -x 'search type:auxiliary http; exit' | head -n 25",
-    "K3": "curl -sI http://bersaglio/login.php | head -n 12",
-    "K4": "msfconsole -q -x 'use auxiliary/scanner/http/http_version; set RHOSTS bersaglio; run; exit'",
-    "K5": "nmap --script http-headers,http-title -p 80 bersaglio",
-    "K6": "ping -c 3 bersaglio",
-    "K7": "curl -s -o /dev/null -w 'HTTP %{http_code} da bersaglio (%{time_total}s)\\n' http://bersaglio/",
-}
-
 BLUE_BAN_CARDS = {"BP-04", "BP-05", "BR-01", "BR-02"}
 BLUE_UNBAN_CARDS = {"BR-05", "BR-06"}
+
+
+def target_subnet() -> str:
+    try:
+        ip = socket.gethostbyname("bersaglio")
+        parts = ip.split(".")
+        if len(parts) == 4:
+            return f"{parts[0]}.{parts[1]}.{parts[2]}.0/24"
+    except Exception:
+        pass
+    return "172.18.0.0/24"
+
+
+def dirb_cmd() -> str:
+    for wl in ("/usr/share/dirb/wordlists/small.txt", "/usr/share/wordlists/dirb/small.txt"):
+        if os.path.exists(wl):
+            return f"timeout 8 dirb http://bersaglio {wl} -S -r"
+    return "whatweb -v http://bersaglio"
 
 
 def ensure_session() -> None:
@@ -89,10 +83,32 @@ def resolve_command(card_id: str) -> str:
             return f"echo '=== [BREACH BLUE] Carta {cid}: ripristino servizi ===' && unban-red"
         return f"echo '=== [BREACH BLUE] Carta {cid}: monitoraggio SOC ===' && soc-status"
 
-    base = RED_MAP.get(cid)
+    subnet = target_subnet()
+    red_map = {
+        "K1-01": f"nmap -sn {subnet}",
+        "K1-02": f"nmap -sn {subnet}",
+        "K1-03": f"nmap -sn {subnet}",
+        "K1-04": f"nmap -sn {subnet}",
+        "K1-08": f"dig +short bersaglio && nmap -sn {subnet}",
+        "K1-09": "nmap -A -p 80,443,22,445 bersaglio",
+        "K1-10": dirb_cmd(),
+        "K1-11": "whatweb -v http://bersaglio",
+        "K1-12": "nikto -h http://bersaglio -Tuning 1 -maxtime 12s",
+    }
+    red_phase_default = {
+        "K1": f"nmap -sn {subnet} && whatweb http://bersaglio",
+        "K2": "msfconsole -q -x 'search name:http_version; exit'",
+        "K3": "curl -sI http://bersaglio/login.php | head -n 12",
+        "K4": "msfconsole -q -x 'use auxiliary/scanner/http/http_version; set RHOSTS bersaglio; run; exit'",
+        "K5": "nmap --script http-headers,http-title -p 80 bersaglio",
+        "K6": "ping -c 3 bersaglio",
+        "K7": "curl -s -o /dev/null -w 'HTTP %{http_code} da bersaglio (%{time_total}s)\\n' http://bersaglio/",
+    }
+
+    base = red_map.get(cid)
     if not base:
         prefix = cid.split("-")[0]
-        base = RED_PHASE_DEFAULT.get(prefix, "nmap -A -p 80 bersaglio")
+        base = red_phase_default.get(prefix, "nmap -A -p 80 bersaglio")
     return f"echo '=== [BREACH RED] Carta {cid} ===' && {base}"
 
 
