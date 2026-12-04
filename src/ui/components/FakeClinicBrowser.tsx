@@ -18,22 +18,60 @@ type RouteKey =
   | 'doc_org'
   | 'doc_turni'
   | 'mitre'
-  | 'notfound';
+  | 'notfound_404'
+  | 'unreachable';
 
-function parseRoute(rawUrl: string): RouteKey {
-  const u = rawUrl.trim().toLowerCase();
-  if (u.includes('mitre')) return 'mitre';
-  if (u.includes('santavenera-portal.org') || u.includes('santavenera-')) return 'phish';
-  if (u.includes('robots.txt')) return 'robots';
-  if (u.includes('organigramma')) return 'doc_org';
-  if (u.includes('turni')) return 'doc_turni';
-  if (u.includes('/backup') || u.includes('/docs/')) return 'backup';
-  if (u.includes('/admin') || u.includes('/login') || u.includes('vpn.')) return 'admin';
-  if (u.includes('/referti') || u.includes('referti.')) return 'referti';
-  if (u.includes('/contatti') || u.includes('/staff')) return 'contatti';
-  if (u.includes('/reparti') || u.includes('prenotazioni.')) return 'reparti';
-  if (u.includes('santavenera') || u === '' || u === 'about:blank') return 'home';
-  return 'notfound';
+function parseRoute(rawUrl: string): { key: RouteKey; host: string; path: string } {
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'about:blank') {
+    return { key: 'home', host: 'www.santavenera.lab', path: '/' };
+  }
+  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let host = '';
+  let path = '/';
+  try {
+    const parsed = new URL(withProto);
+    host = parsed.hostname.toLowerCase();
+    path = (parsed.pathname || '/').replace(/\/+$/, '') || '/';
+  } catch {
+    return { key: 'unreachable', host: trimmed, path: '/' };
+  }
+
+  const lp = path.toLowerCase();
+
+  if (host === 'attack.mitre.org' || host === 'mitre.org') {
+    return { key: 'mitre', host, path };
+  }
+  if (host === 'login.santavenera-portal.org' || host === 'santavenera-portal.org') {
+    return { key: 'phish', host, path };
+  }
+  if (host === 'www.santavenera.lab' || host === 'santavenera.lab') {
+    if (lp === '/' || lp === '/index.html' || lp === '/index.php') return { key: 'home', host, path };
+    if (lp === '/reparti') return { key: 'reparti', host, path };
+    if (lp === '/referti') return { key: 'referti', host, path };
+    if (lp === '/contatti' || lp === '/staff') return { key: 'contatti', host, path };
+    if (lp === '/admin' || lp === '/login' || lp === '/login.php') return { key: 'admin', host, path };
+    if (lp === '/robots.txt') return { key: 'robots', host, path };
+    if (lp === '/backup' || lp === '/docs') return { key: 'backup', host, path };
+    if (lp === '/docs/organigramma_2026.pdf' || lp === '/organigramma_2026.pdf') return { key: 'doc_org', host, path };
+    if (lp === '/docs/turni_reparto_nov.pdf' || lp === '/turni_reparto_nov.pdf') return { key: 'doc_turni', host, path };
+    return { key: 'notfound_404', host, path };
+  }
+  if (host === 'prenotazioni.santavenera.lab') {
+    return lp === '/' ? { key: 'reparti', host, path } : { key: 'notfound_404', host, path };
+  }
+  if (host === 'referti.santavenera.lab') {
+    return lp === '/' || lp === '/view' || lp === '/referti'
+      ? { key: 'referti', host, path }
+      : { key: 'notfound_404', host, path };
+  }
+  if (host === 'vpn.santavenera.lab' || host === 'portal.santavenera.lab') {
+    return lp === '/' || lp === '/login' || lp === '/admin'
+      ? { key: 'admin', host, path }
+      : { key: 'notfound_404', host, path };
+  }
+
+  return { key: 'unreachable', host, path };
 }
 
 const REFERTI_DB = [
@@ -51,7 +89,7 @@ const SITE_NAV: { label: string; url: string; key: RouteKey }[] = [
 ];
 
 export const FakeClinicBrowser: React.FC<FakeBrowserProps> = ({ url, onNavigate, noteOn }) => {
-  const route = parseRoute(url);
+  const { key: route, host, path } = parseRoute(url);
 
   // Stato interattivo Area Referti
   const [refertoQuery, setRefertoQuery] = useState('101');
@@ -303,16 +341,43 @@ $ADMIN_DEFAULT = "admin / admin"; // TODO: cambiare in produzione!`}
     );
   }
 
-  if (route === 'notfound') {
+  if (route === 'notfound_404') {
     return (
-      <div style={{ padding: 18, fontFamily: 'system-ui, sans-serif', color: '#1f2328', background: '#fff', minHeight: '100%' }}>
-        <h3 style={{ margin: '0 0 6px' }}>404 — Pagina non trovata nella rete isolata</h3>
-        <p style={{ fontSize: '0.76rem', color: '#57606a', margin: '0 0 10px' }}>
-          L'indirizzo <code>{url}</code> non risponde nella intranet didattica. Prova il portale della clinica:
+      <div style={{ padding: 18, fontFamily: 'serif', color: '#1f2328', background: '#fff', minHeight: '100%' }}>
+        <h2 style={{ margin: '0 0 8px', fontSize: '1.25rem' }}>Not Found</h2>
+        <p style={{ fontSize: '0.82rem', margin: '0 0 10px' }}>
+          The requested URL <code>{path}</code> was not found on this server.
         </p>
+        <hr style={{ border: 0, borderTop: '1px solid #d0d7de', margin: '10px 0' }} />
+        <div style={{ fontStyle: 'italic', fontSize: '0.72rem', color: '#57606a', marginBottom: 14 }}>
+          Apache/2.4.69 (Debian) Server at {host} Port 443
+        </div>
         <button type="button" onClick={() => onNavigate('https://www.santavenera.lab/')} style={primaryBtnStyle}>
-          Apri Clinica Santa Venera
+          ← Torna alla home di Clinica Santa Venera
         </button>
+      </div>
+    );
+  }
+
+  if (route === 'unreachable') {
+    return (
+      <div style={{ padding: 20, fontFamily: 'system-ui, sans-serif', color: '#1f2328', background: '#f6f8fa', minHeight: '100%' }}>
+        <div style={{ fontSize: '1.6rem', marginBottom: 6 }}>⚠</div>
+        <h3 style={{ margin: '0 0 6px', fontSize: '0.96rem' }}>Impossibile raggiungere il sito</h3>
+        <p style={{ fontSize: '0.76rem', color: '#57606a', margin: '0 0 8px' }}>
+          Impossibile trovare l&apos;indirizzo IP del server di <strong>{host}</strong>.
+        </p>
+        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: '#8c959f', marginBottom: 12 }}>
+          DNS_PROBE_FINISHED_NXDOMAIN · Rete laboratorio isolata (internal: true)
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => onNavigate('https://www.santavenera.lab/')} style={primaryBtnStyle}>
+            Apri Clinica Santa Venera
+          </button>
+          <button type="button" onClick={() => onNavigate('https://www.santavenera.lab/robots.txt')} style={secondaryBtnStyle}>
+            Apri robots.txt
+          </button>
+        </div>
       </div>
     );
   }
