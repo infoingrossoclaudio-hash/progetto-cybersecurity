@@ -328,7 +328,7 @@ export const App: React.FC = () => {
 
     let cancelled = false;
     const ctrl = new AbortController();
-    const timeoutId = window.setTimeout(() => ctrl.abort(), 12000);
+    const timeoutId = window.setTimeout(() => ctrl.abort(), 20000);
     setAiOpponentThinking(true);
 
     const nonEnd = aiLegal.filter((a) => a.type !== 'RED_TERMINA_TURNO' && a.type !== 'BLUE_TERMINA_TURNO');
