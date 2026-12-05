@@ -154,16 +154,16 @@ Ordine delle estrazioni in `creaStato` sul flusso principale: livello (se non fi
 
 In partita il seed vale `Date.now()` salvo seed esplicito nelle opzioni avanzate.
 
-## Informazione nascosta (`vista`)
+## Informazione nascosta (`vista` — black box)
 
 | Dato | Red vede | Blue vede |
 |---|---|---|
-| `superficie[a].vulnId` | solo se `vistaDalRed` | solo se `vistaDalBlue` |
-| Slot del Blue | id solo se `rivelata` | tutti |
-| Mano del Blue | solo il numero di carte | tutta |
+| `superficie[a].vulnId` e `chiusa` | solo se `vistaDalRed` (altrimenti `null` / `false`) | solo se `vistaDalBlue` |
+| Slot del Blue | `id` solo se `rivelata` (dopo un attacco fermato) | tutti |
+| Mano, mazzo, budget, `irPlanAttivo`, `vedeOpzioniRed` del Blue | nascosti (`null` / `0` / `false`) | tutti |
 | Catena del Red | sì | sì (pubblica) |
 | Carte acquistabili dal Red | sì | solo con Threat Intelligence attiva (`vedeOpzioniRed`) |
 | Profilo della clinica (`condizioni`) | solo quelle scoperte + conteggio delle nascoste | tutte |
-| Registro | voci `public` e `Red` (con `redDetail`) | voci `public` e `Blue` (con `blueDetail`) |
+| Registro | voci `public` e `Red` (patch `BP-01`/`BP-02`, `BR-01` e costi delle difese coperte sono solo `Blue`) | voci `public` e `Blue` (con `blueDetail`) |
 
 IA, pianificatore e LLM ricevono solo la vista del proprio lato: nessun componente decisionale accede allo stato completo.

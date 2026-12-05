@@ -471,11 +471,11 @@ export function applica(prevState: GameState, action: GameAction): GameState {
           state,
           'Blue',
           'Difesa schierata',
-          `Il Blue schiera una difesa coperta (${b.cost} Budget).`,
+          'Il Blue schiera una difesa coperta.',
           'Le difese restano coperte: l\'attaccante scopre cosa c\'è solo quando lo ferma.',
           'public',
           undefined,
-          `Schierata: ${b.name}${b.categoria ? ` (${CAT_LABEL[b.categoria]}${b.score ? ` ${b.score}` : ' +1'})` : ''}.${chiuse.length ? ` Falla chiusa in ${chiuse.join(', ')}.` : ''}`
+          `Schierata: ${b.name}${b.categoria ? ` (${CAT_LABEL[b.categoria]}${b.score ? ` ${b.score}` : ' +1'})` : ''} (${b.cost} Budget).${chiuse.length ? ` Falla chiusa in ${chiuse.join(', ')}.` : ''}`
         );
         return state;
       }
@@ -550,7 +550,8 @@ export function applica(prevState: GameState, action: GameAction): GameState {
           break;
         }
       }
-      addLog(state, 'Blue', b.name, dettaglio, b.effettoV4, cid === 'BD-09' || cid === 'BD-11' || cid === 'BD-12' || cid === 'BD-10' ? 'Blue' : 'public');
+      const soloBlue = cid === 'BP-01' || cid === 'BP-02' || cid === 'BD-09' || cid === 'BD-10' || cid === 'BD-11' || cid === 'BD-12' || cid === 'BR-01';
+      addLog(state, 'Blue', b.name, dettaglio, b.effettoV4, soloBlue ? 'Blue' : 'public');
       return state;
     }
 

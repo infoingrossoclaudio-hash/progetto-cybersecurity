@@ -104,10 +104,11 @@ function rischioFalla(p: number): number {
   return 2 + (1 - p) * 10;
 }
 
-function difesaNota(v: GameVista, cat: Categoria): { forza: number; nome: string | null } {
+/** Difese note a chi interroga il pianificatore: per il Red è una black box (solo slot già rivelati in combattimento). */
+function difesaNota(v: GameVista, cat: Categoria, perBlue: boolean): { forza: number; nome: string | null } {
   let best = { forza: 0, nome: null as string | null };
   for (const s of v.blue.slot) {
-    if (!s.id) continue;
+    if (!s.id || (!perBlue && !s.rivelata)) continue;
     const b = BLUE_CARDS[s.id];
     if (b.ruolo === 'difesa' && b.categoria === cat && (b.score ?? 0) > best.forza) best = { forza: b.score ?? 0, nome: b.name };
   }
@@ -159,7 +160,7 @@ function valuta(v: GameVista, cardId: string, cond: readonly CondizioneId[], per
   if (mod > 0) note.push(`punto debole della clinica: forza +${mod}`);
   if (forza <= 0) return { ok: false, forza, rischio: 0, note: [...note, 'non ha effetto su questa clinica'] };
 
-  const dif = difesaNota(v, c.categoria!);
+  const dif = difesaNota(v, c.categoria!, perBlue);
   let copertoDa: string | null = null;
   if (perBlue) {
     // Il Blue vede tutte le sue difese: segna il passo come coperto, ma non lo esclude

@@ -4,6 +4,10 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ## 2026-12-05
 
+### Isolamento Black Box rigoroso per il Red (`vista.ts`, `planner.ts`, `reducer.ts`)
+- **Zero fuga di informazioni Blue verso Red (`src/engine/vista.ts`, `reducer.ts`, `planner.ts`):** all'inizio partita (e prima della ricognizione/scontro) il lato difensivo è ora una **black box totale** per `planner.ts` e per la `GameVista` del Red: nascosti `superficie[a].chiusa` sulle aree non ancora scansionate dal Red, `blue.budget`, `manoCount`, `mazzoCount`, `irPlanAttivo`, `vedeOpzioniRed`, i costi delle difese coperte e i log di `BP-01`/`BP-02`/`BR-01`.
+- **Guardia esplicita nel pianificatore & test di invarianza (`src/engine/planner.ts`, `tests/rules.test.ts`):** `difesaNota()` ignora esplicitamente qualsiasi slot non rivelato quando pianifica per il Red (considera una difesa Blue solo dopo che un attacco vi si è realmente scontrato e l'ha scoperta); aggiunto test unitario che verifica che `pianificaPercorsi(vista(state, 'Red'))` dia lo stesso identico risultato sia con 0 difese Blue sia con 5 difese coperte, mano diversa e patch su aree non scansionate. Aggiornato [motore.md](motore.md).
+
 ### Regola 1 fase Kill Chain per turno Red + Ribilanciamento Monte Carlo (4500 partite)
 - **Massimo 1 fase della Kill Chain a turno per il Red (`src/engine/types.ts`, `rules.ts`, `reducer.ts`, `vista.ts`, `planner.ts`):** aggiunto `red.faseGiocataQuestoRound` (resettato ad ogni `inizioRound`). Giocare una carta di Ricognizione (K1) fissa il turno sulla fase 1 — quindi le carte K2 si sbloccano ma diventano giocabili dal turno successivo (e analogamente per qualsiasi transizione K2→K3, K3→K4, …, K6→K7). È comunque consentito giocare più carte della **stessa fase** nel medesimo turno entro i limiti di risorse e `maxAttacks`.
 - **Feedback UI & stima turni (`GameBoard.tsx`, `killChainGuide.ts`, `planner.ts`):** etichetta `1 fase/turno` sulle carte bloccate di fase diversa, messaggi guida chiari sia nel tab Ricognizione sia nel tab Kill Chain e stima `roundStimati` aggiornata al numero di fasi distinte residue.

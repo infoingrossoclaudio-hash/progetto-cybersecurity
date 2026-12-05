@@ -11,6 +11,7 @@ import {
   validateLoadedData,
   vista,
 } from '../src/engine';
+import { pianificaPercorsi } from '../src/engine/planner';
 import type { GameState } from '../src/engine/types';
 
 // Profilo della clinica vuoto: questi test controllano le regole base, senza punti forti/deboli
@@ -150,10 +151,37 @@ describe('BREACH v4 — regole', () => {
   it('informazione nascosta: il Red non vede le difese coperte né la mano del Blue', () => {
     const s = base();
     s.blue.slot.push({ uid: 'S9', id: 'BP-05', rivelata: false });
+    s.superficie.WEB.chiusa = true; // area non scansionata dal Red: resta black box
+    s.blue.irPlanAttivo = true;
     const v = vista(s, 'Red');
     expect(v.blue.slot[0].id).toBeNull();
     expect(v.blue.mano).toBeNull();
+    expect(v.blue.budget).toBe(0);
+    expect(v.blue.irPlanAttivo).toBe(false);
+    expect(v.superficie.WEB.chiusa).toBe(false);
     expect(vista(s, 'Blue').red.disponibili).toBeNull();
+  });
+
+  it('black box iniziale: il pianificatore Red (planner.ts) è completamente cieco sulle carte coperte del Blue', () => {
+    const s1 = base();
+    const s2 = base();
+    // In s2 il Blue schiera 5 difese coperte diverse, cambia mano, attiva IR Plan e chiude aree non scansionate dal Red
+    s2.blue.slot.push(
+      { uid: 'S10', id: 'BP-03', rivelata: false },
+      { uid: 'S11', id: 'BP-04', rivelata: false },
+      { uid: 'S12', id: 'BP-05', rivelata: false },
+      { uid: 'S13', id: 'BP-06', rivelata: false },
+      { uid: 'S14', id: 'BP-07', rivelata: false }
+    );
+    s2.blue.mano = ['BR-02', 'BR-08', 'BR-09', 'BP-01', 'BP-02'];
+    s2.blue.budget = 0;
+    s2.blue.irPlanAttivo = true;
+    s2.superficie.WEB.chiusa = true;
+    s2.superficie.RETE.chiusa = true;
+
+    const p1 = pianificaPercorsi(vista(s1, 'Red'));
+    const p2 = pianificaPercorsi(vista(s2, 'Red'));
+    expect(p1).toEqual(p2);
   });
 
   it('il Blue vince dopo 10 round', () => {
