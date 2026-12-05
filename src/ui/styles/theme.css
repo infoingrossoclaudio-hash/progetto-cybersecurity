@@ -4458,8 +4458,11 @@ body,
 
 .pause-threat-val {
   font-family: var(--font-display) !important;
-  font-size: 0.86rem !important;
-  letter-spacing: 0.05em;
+  font-size: 0.82rem !important;
+  letter-spacing: 0.04em;
+  text-align: right;
+  white-space: normal;
+  line-height: 1.2;
 }
 
 .scratch-dock {

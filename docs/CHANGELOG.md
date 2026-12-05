@@ -8,6 +8,7 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 - **HexStrike integrato nel pianificatore Kill Chain (`src/engine/planner.ts`, `PercorsiCoach.tsx`, `AiAdvisorPanel.tsx`):** i tool reali restituiti da HexStrike AI (`nmap`, `httpx`, `katana`, `nikto`, `sqlmap`, `hydra`) vengono ora pre-caricati all'apertura del pannello e passati a `pianificaPercorsi(vista, hexStrikeTools)`, che alza la priorità dei percorsi legali allineati al target reale `bersaglio` mostrando il badge `HEXSTRIKE: ...` sui percorsi, mentre `planner.ts` garantisce zero mosse illegali.
 - **Fix percentuali probabilità HexStrike (`AiAdvisorPanel.tsx`):** corretto doppio `* 100` sulle probabilità già espresse in 0–100 (es. `5600%` → `56%`) sia nella lista carte consigliate sia nel box *Adattamento dinamico*.
 - **Verifica bilanciamento Monte Carlo (4500 partite):** confermata scala equilibrata (`Script kiddie` 32,4%, `Criminalità organizzata` 48,8% ~50/50, `APT` 57,0%) e aggiunto test unitario per il ranking HexStrike in `tests/telemetry.test.ts`.
+- **Rifinitura GUI da audit live (`GameBoard.tsx`, `theme.css`):** aggiunto `flexWrap` sul banner di sblocco terminale (evita clipping su viewport 1280px) e allineamento pulito di `.pause-threat-val` nel menu di pausa.
 - Aggiornato [ai-coach.md](ai-coach.md).
 
 ### Refactoring UI/UX schermata principale, Menu iniziale & Blocco Login Terminale

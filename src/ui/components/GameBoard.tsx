@@ -862,16 +862,17 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  gap: 10,
+                  flexWrap: 'wrap',
+                  gap: 8,
                   padding: '6px 10px',
                   borderRadius: 4,
                   background: 'rgba(120, 53, 15, 0.35)',
                   border: '1px solid #f59e0b',
                   color: '#fde68a',
-                  fontSize: '0.74rem',
+                  fontSize: '0.73rem',
                 }}
               >
-                <span>
+                <span style={{ minWidth: 0, flex: '1 1 260px' }}>
                   🔒 <strong>Carte bloccate:</strong> inserisci prima la password <code>breach</code> nel terminale a destra ({viewerSide === 'Red' ? 'Kali' : 'SOC'}) per attivare il laboratorio.
                 </span>
                 <button
