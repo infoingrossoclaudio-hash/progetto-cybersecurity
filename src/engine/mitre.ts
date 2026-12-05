@@ -117,11 +117,16 @@ export const MITRE_RED: Record<string, MappaRed> = {
   'K5-03': { tecniche: [T('T1548.003', 'Abuse Elevation Control Mechanism: Sudo and Sudo Caching', 'TA0004')] },
   'K5-04': { tecniche: [T('T1550.002', 'Use Alternate Authentication Material: Pass the Hash', 'TA0008')] },
   'K5-05': { tecniche: [T('T1047', 'Windows Management Instrumentation', 'TA0002'), T('T1059.001', 'Command and Scripting Interpreter: PowerShell', 'TA0002')] },
+  'K5-06': { tecniche: [T('T1550.004', 'Use Alternate Authentication Material: Web Session Cookie', 'TA0008')] },
+  'K5-07': { tecniche: [T('T1074.001', 'Data Staged: Local Data Staging', 'TA0009')] },
+  'K5-08': { tecniche: [T('T1621', 'Multi-Factor Authentication Request Generation', 'TA0006')] },
 
   // Fase 6 — Comando
   'K6-01': { tecniche: [T('T1071.001', 'Application Layer Protocol: Web Protocols', 'TA0011')] },
   'K6-02': { tecniche: [T('T1071.004', 'Application Layer Protocol: DNS', 'TA0011'), T('T1572', 'Protocol Tunneling', 'TA0011')] },
   'K6-03': { tecniche: [T('T1584.005', 'Compromise Infrastructure: Botnet', 'TA0042')] },
+  'K6-04': { tecniche: [T('T1102.002', 'Web Service: Bidirectional Communication', 'TA0011')] },
+  'K6-05': { tecniche: [T('T1102', 'Web Service', 'TA0011'), T('T1041', 'Exfiltration Over C2 Channel', 'TA0010')] },
 
   // Fase 7 — Obiettivo
   'K7-01': { tecniche: [T('T1213', 'Data from Information Repositories', 'TA0009')] },

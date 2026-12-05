@@ -31,9 +31,13 @@ const KALI_CLI_RED_CARDS = new Set([
   'K5-03', // Escalation privilegi
   'K5-04', // Movimento laterale
   'K5-05', // Living off the land
+  'K5-06', // Abuso di token OAuth / Session Hijacking (curl)
+  'K5-07', // Staging e Shadow Copy locale (tar/openssl)
   'K6-01', // Beacon HTTPS
   'K6-02', // DNS tunneling
   'K6-03', // Botnet IoT
+  'K6-04', // Canale C2 su Cloud / Webhook API (curl)
+  'K6-05', // C2 via Bot di Messaggistica (curl/API)
   'K7-01', // Consultazione cartelle (SSH/DB)
   'K7-02', // Esfiltrazione
   'K7-03', // Download dump
@@ -180,11 +184,32 @@ function guidaOutputReale(cardId: string, side: PlayerSide): { cmd: string; come
         'Esecuzione reale di un modulo Metasploit contro RHOSTS=bersaglio (come Slide 24–25): le righe "[+]" riportano il banner HTTP rilevato sul target.',
     };
   }
+  if (cid === 'K5-06') {
+    return {
+      cmd: 'curl -sI http://bersaglio/login.php | grep -i set-cookie',
+      comeLeggere:
+        'Session Hijacking / OAuth: mostra i cookie di sessione (PHPSESSID) e i relativi flag di sicurezza (HttpOnly/Secure) esposti dal server applicativo.',
+    };
+  }
+  if (cid === 'K5-07') {
+    return {
+      cmd: 'curl -s http://bersaglio/ | head -c 256 | sha256sum',
+      comeLeggere:
+        'Staging locale: verifica la raccolta e l’integrità (hash SHA-256) dei contenuti scaricati dal bersaglio prima dell’esfiltrazione.',
+    };
+  }
   if (cid.startsWith('K5-')) {
     return {
       cmd: 'nmap --script http-headers,http-title -p 80 bersaglio',
       comeLeggere:
         'Script NSE di Nmap: legge intestazioni HTTP e titolo della pagina per verificare lo stato e la configurazione del bersaglio.',
+    };
+  }
+  if (cid === 'K6-04' || cid === 'K6-05') {
+    return {
+      cmd: 'curl -s -o /dev/null -w "C2 HTTP %{http_code} (%{time_total}s)\\n" http://bersaglio/',
+      comeLeggere:
+        'Verifica canale C2 su HTTPS/API: HTTP 200/302 indica che il canale verso il bersaglio è aperto; errore o timeout significa che il firewall del Blue Team (ban-red) ha bloccato il traffico.',
     };
   }
   if (cid.startsWith('K6-')) {

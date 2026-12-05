@@ -37,7 +37,7 @@ L'unico input è la vista: il pianificatore del Red non conosce difese coperte, 
 
 ### Grafo
 
-Nodi: le 55 carte Red. Archi: `c → u` per ogni `u ∈ c.unlocks`. Il grafo contiene cicli (es. `K5-04 → K5-03`), gestiti escludendo i nodi già presenti nel percorso.
+Nodi: le 60 carte Red. Archi: `c → u` per ogni `u ∈ c.unlocks`. Il grafo contiene cicli (es. `K5-04 → K5-03`), gestiti escludendo i nodi già presenti nel percorso.
 
 ### Enumerazione
 

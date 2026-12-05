@@ -70,8 +70,8 @@ fase ← TURNO_BLUE
 | Livello | `resources` | `winPts` | `maxAttacks` |
 |---|---|---|---|
 | Script kiddie | 4 | 4 | 2 |
-| Criminalità organizzata | 5 | 5 | 2 |
-| APT | 7 | 6 | 2 |
+| Criminalità organizzata | 5 | 6 | 2 |
+| APT | 7 | 7 | 2 |
 
 ## Regole del Red
 

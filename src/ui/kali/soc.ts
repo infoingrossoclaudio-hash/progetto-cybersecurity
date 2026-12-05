@@ -231,6 +231,27 @@ const SOC: Record<string, SocView> = {
     spiega: 'PowerShell con comando codificato (-enc) lanciato via WMI da remoto: strumenti legittimi usati in modo illegittimo.',
     righe: (ctx) => [L(`${ctx.clock()}  4104  Script block: powershell -enc JABjAD0ATgBlAHcA... (parent: WmiPrvSE.exe)`, 'err', 300)],
   },
+  'K5-06': {
+    cmd: 'wazuh-alerts --rule 92810 --last 2',
+    spiega: 'Lo stesso cookie di sessione / token OAuth usato da due IP e User-Agent diversi a pochi secondi di distanza: classico segnale di session hijacking.',
+    righe: (ctx) => [
+      L(`${ctx.clock()}  Rule 92810: OAuth token reuse from anomalous IP ${RED_IP} (user=dr.bianchi)`, 'err', 250),
+    ],
+  },
+  'K5-07': {
+    cmd: 'auditctl -l && tail -n 2 /var/log/audit/audit.log',
+    spiega: 'Archiviazione e cifratura massiva di referti in /tmp: segnale tipico di staging locale prima di un\'esfiltrazione.',
+    righe: (ctx) => [
+      L(`${ctx.clock()}  EXECVE tar -czf /tmp/.sv_stage.tar.gz /var/ehr/referti -> openssl enc`, 'err', 250),
+    ],
+  },
+  'K5-08': {
+    cmd: 'idp-audit --event mfa_push_denied --last 20',
+    spiega: 'Una raffica di richieste MFA rifiutate seguita da un\'approvazione improvvisa segnala un attacco di MFA Fatigue.',
+    righe: (ctx) => [
+      L(`${ctx.clock()}  IdP ALERT: 18 denied MFA push requests for m.rossi in 3m -> #19 APPROVED from ${RED_IP}`, 'err', 250),
+    ],
+  },
 
   /* ---- K6 comando e controllo ---- */
   'K6-01': {
@@ -256,6 +277,20 @@ const SOC: Record<string, SocView> = {
     spiega: 'Le telecamere che fanno scansioni telnet e parlano con un server esterno: sono state reclutate in una botnet.',
     righe: (ctx) => [
       L(`11/30-${ctx.clock()}  [**] ET TROJAN Mirai Variant User-Agent [**] {TCP} 10.10.60.21 -> ${RED_IP}:23`, 'err', 300),
+    ],
+  },
+  'K6-04': {
+    cmd: 'zeek-cut ts id.orig_h host uri < http.log | grep webhook | tail -n 2',
+    spiega: 'Un server EHR che invia POST periodici a un webhook cloud esterno non autorizzato indica un canale C2 mascherato da SaaS.',
+    righe: (ctx) => [
+      L(`${ctx.clock()}  10.10.20.14  hooks.cloud-relay.example  POST /v1/sync (every 60s)`, 'err', 250),
+    ],
+  },
+  'K6-05': {
+    cmd: 'zeek-cut ts id.orig_h server_name < ssl.log | grep telegram | tail -n 2',
+    spiega: 'Richieste periodiche alle API di un bot Telegram provenienti da un server clinico interno segnalano un canale C2 via messaggistica.',
+    righe: (ctx) => [
+      L(`${ctx.clock()}  10.10.20.14  api.telegram.org  HTTPS polling (bot getUpdates)`, 'err', 250),
     ],
   },
 

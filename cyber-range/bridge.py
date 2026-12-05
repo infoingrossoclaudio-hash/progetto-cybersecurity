@@ -251,6 +251,10 @@ def resolve_command(card_id: str) -> str:
         "K1-10": dirb_cmd(),
         "K1-11": "whatweb -v http://bersaglio",
         "K1-12": "nikto -h http://bersaglio -Tuning 1 -maxtime 12s",
+        "K5-06": "curl -sI http://bersaglio/login.php | grep -iE 'HTTP/|Set-Cookie|Server'",
+        "K5-07": "curl -s http://bersaglio/ | head -c 256 | sha256sum",
+        "K6-04": "curl -s -o /dev/null -w 'C2-Webhook HTTP %{http_code} (%{time_total}s)\\n' http://bersaglio/",
+        "K6-05": "curl -s -o /dev/null -w 'C2-BotAPI HTTP %{http_code} (%{time_total}s)\\n' http://bersaglio/",
     }
     red_phase_default = {
         "K1": f"nmap -sn {subnet} && whatweb http://bersaglio",

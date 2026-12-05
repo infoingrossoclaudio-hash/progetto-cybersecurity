@@ -232,7 +232,7 @@ export const THREAT_AGENTS_CONFIG: Record<ThreatAgentId, ThreatAgentConfig> = {
     id: 'Criminalità organizzata',
     livello: 'Normale',
     resources: 5,
-    winPts: 5,
+    winPts: 6,
     maxAttacks: 2,
     descrizione: 'Gang ransomware: vuole soldi, punta a cartelle e riscatti.',
   },
@@ -240,7 +240,7 @@ export const THREAT_AGENTS_CONFIG: Record<ThreatAgentId, ThreatAgentConfig> = {
     id: 'APT',
     livello: 'Difficile',
     resources: 7,
-    winPts: 6,
+    winPts: 7,
     maxAttacks: 2,
     descrizione: 'Gruppo sponsorizzato da uno Stato: molte risorse, obiettivo ambizioso.',
   },
@@ -263,7 +263,7 @@ export const DANNI_K7: Record<RedEffectCode, { punti: number; descrizione: strin
 };
 
 export function validateLoadedData(): void {
-  if (RED_CARDS_LIST.length !== 55) throw new Error(`Attese 55 carte Red, trovate ${RED_CARDS_LIST.length}`);
+  if (RED_CARDS_LIST.length !== 60) throw new Error(`Attese 60 carte Red, trovate ${RED_CARDS_LIST.length}`);
   if (BLUE_CARDS_LIST.length !== 36) throw new Error(`Attese 36 carte Blue, trovate ${BLUE_CARDS_LIST.length}`);
   for (const c of RED_CARDS_LIST) {
     if (c.phase >= 3 && !c.categoria) throw new Error(`Carta ${c.id} senza categoria`);

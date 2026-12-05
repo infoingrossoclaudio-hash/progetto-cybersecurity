@@ -185,25 +185,28 @@ Il Blue è leggermente favorito al livello Normale: è voluto, perché un giocat
 ### Fase 4 — Accesso
 | Carta | Categoria | Forza | Costo | Serve la falla | Sblocca |
 |---|---|---|---|---|---|
-| L'utente apre l'allegato | PC | 3 | 3 | — | Backdoor persistente, Living off the land |
-| Exploit della VPN | Rete | 5 | 3 | RETE-1 | Backdoor persistente, Escalation dei privilegi, Movimento laterale |
-| Exploit del plugin WordPress | Web | 4 | 3 | WEB-1 | Web shell |
-| SQL injection sul portale | Web | 4 | 3 | WEB-3 | Web shell, Consultazione delle cartelle |
-| Credential stuffing | Accessi | 2 | 2 | — | Escalation dei privilegi, Movimento laterale |
-| Credenziali di default | Accessi | 4 | 3 | IOT-1 o IOT-2 | Movimento laterale, Botnet IoT (stile Mirai) |
+| L'utente apre l'allegato | PC | 3 | 3 | — | Backdoor persistente, Living off the land, MFA Fatigue & Impersonificazione interna |
+| Exploit della VPN | Rete | 5 | 3 | RETE-1 | Backdoor persistente, Escalation dei privilegi, Movimento laterale, Abuso di token OAuth / Session Hijacking |
+| Exploit del plugin WordPress | Web | 4 | 3 | WEB-1 | Web shell, Abuso di token OAuth / Session Hijacking |
+| SQL injection sul portale | Web | 4 | 3 | WEB-3 | Web shell, Consultazione delle cartelle, Staging e Shadow Copy locale |
+| Credential stuffing | Accessi | 2 | 2 | — | Escalation dei privilegi, Movimento laterale, Abuso di token OAuth / Session Hijacking |
+| Credenziali di default | Accessi | 4 | 3 | IOT-1 o IOT-2 | Movimento laterale, Botnet IoT (stile Mirai), MFA Fatigue & Impersonificazione interna |
 | RDP con password debole | Accessi | 4 | 3 | RETE-2 | Escalation dei privilegi, Movimento laterale |
-| Accesso remoto del fornitore | Rete | 4 | 2 | FORN-1 o FORN-2 | Movimento laterale, Living off the land |
-| PC di reparto sbloccato | Persone | 2 | 2 | FIS-1 | Backdoor persistente, Consultazione delle cartelle |
-| Esecuzione automatica da USB | PC | 3 | 3 | FIS-2 | Backdoor persistente |
+| Accesso remoto del fornitore | Rete | 4 | 2 | FORN-1 o FORN-2 | Movimento laterale, Living off the land, Staging e Shadow Copy locale |
+| PC di reparto sbloccato | Persone | 2 | 2 | FIS-1 | Backdoor persistente, Consultazione delle cartelle, Staging e Shadow Copy locale |
+| Esecuzione automatica da USB | PC | 3 | 3 | FIS-2 | Backdoor persistente, MFA Fatigue & Impersonificazione interna |
 
 ### Fase 5 — Controllo
 | Carta | Categoria | Forza | Costo | Serve la falla | Sblocca |
 |---|---|---|---|---|---|
-| Web shell | Web | 3 | 2 | — | Beacon HTTPS, Consultazione delle cartelle |
-| Backdoor persistente | PC | 3 | 3 | — | Beacon HTTPS, DNS tunneling |
+| Web shell | Web | 3 | 2 | — | Beacon HTTPS, Consultazione delle cartelle, Canale C2 su Cloud / Webhook API |
+| Backdoor persistente | PC | 3 | 3 | — | Beacon HTTPS, DNS tunneling, C2 via Bot di Messaggistica (Telegram / API) |
 | Escalation dei privilegi | Accessi | 4 | 4 | — | Beacon HTTPS, DNS tunneling, Alterazione delle cartelle, Ransomware sull'EHR |
 | Movimento laterale | Rete | 3 | 2 | — | Escalation dei privilegi, Beacon HTTPS |
-| Living off the land | PC | 4 | 3 | — | Escalation dei privilegi, DNS tunneling |
+| Living off the land | PC | 4 | 3 | — | Escalation dei privilegi, DNS tunneling, C2 via Bot di Messaggistica (Telegram / API) |
+| Abuso di token OAuth / Session Hijacking | Accessi | 3 | 2 | — | Canale C2 su Cloud / Webhook API, Consultazione delle cartelle |
+| Staging e Shadow Copy locale | Dati | 4 | 3 | — | Canale C2 su Cloud / Webhook API, Esfiltrazione dell'archivio, Download del dump esposto |
+| MFA Fatigue & Impersonificazione interna | Persone | 3 | 3 | — | C2 via Bot di Messaggistica (Telegram / API), Alterazione delle cartelle |
 
 ### Fase 6 — Comando
 | Carta | Categoria | Forza | Costo | Serve la falla | Sblocca |
@@ -211,6 +214,8 @@ Il Blue è leggermente favorito al livello Normale: è voluto, perché un giocat
 | Beacon HTTPS | Rete | 3 | 3 | — | Consultazione delle cartelle, Esfiltrazione dell'archivio, Ransomware sull'EHR |
 | DNS tunneling | Rete | 4 | 3 | — | Esfiltrazione dell'archivio, Alterazione delle cartelle |
 | Botnet IoT (stile Mirai) | Rete | 3 | 3 | — | DDoS sul portale prenotazioni |
+| Canale C2 su Cloud / Webhook API | Web | 4 | 3 | — | Consultazione delle cartelle, Esfiltrazione dell'archivio, Download del dump esposto |
+| C2 via Bot di Messaggistica (Telegram / API) | Dati | 3 | 3 | — | Alterazione delle cartelle, Ransomware sull'EHR |
 
 ### Fase 7 — Obiettivo
 | Carta | Categoria | Forza | Costo | Serve la falla | Sblocca |
@@ -348,9 +353,14 @@ Ogni carta Red corrisponde a una o più tecniche del framework MITRE ATT&CK (Ent
 | Escalation dei privilegi | Privilege Escalation | T1548.003 Abuse Elevation Control Mechanism: Sudo and Sudo Caching |
 | Movimento laterale | Lateral Movement | T1550.002 Use Alternate Authentication Material: Pass the Hash |
 | Living off the land | Execution | T1047 Windows Management Instrumentation; T1059.001 Command and Scripting Interpreter: PowerShell |
+| Abuso di token OAuth / Session Hijacking | Lateral Movement | T1550.004 Use Alternate Authentication Material: Web Session Cookie |
+| Staging e Shadow Copy locale | Collection | T1074.001 Data Staged: Local Data Staging |
+| MFA Fatigue & Impersonificazione interna | Credential Access | T1621 Multi-Factor Authentication Request Generation |
 | Beacon HTTPS | Command and Control | T1071.001 Application Layer Protocol: Web Protocols |
 | DNS tunneling | Command and Control | T1071.004 Application Layer Protocol: DNS; T1572 Protocol Tunneling |
 | Botnet IoT (stile Mirai) | Resource Development | T1584.005 Compromise Infrastructure: Botnet |
+| Canale C2 su Cloud / Webhook API | Command and Control | T1102.002 Web Service: Bidirectional Communication |
+| C2 via Bot di Messaggistica (Telegram / API) | Command and Control, Exfiltration | T1102 Web Service; T1041 Exfiltration Over C2 Channel |
 | Consultazione delle cartelle | Collection | T1213 Data from Information Repositories |
 | Esfiltrazione dell'archivio | Exfiltration | T1048 Exfiltration Over Alternative Protocol |
 | Download del dump esposto | Collection | T1213 Data from Information Repositories |

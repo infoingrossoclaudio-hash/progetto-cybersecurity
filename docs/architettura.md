@@ -106,7 +106,7 @@ Il workflow `pages.yml` esegue build e pubblicazione su GitHub Pages a ogni push
 
 | File | Contenuto | Cardinalità |
 |---|---|---|
-| `data/red_cards.json` | Carte Red: fase, costo, forza, tracce, sblocchi, falle richieste, aree esplorate | 55 (verificato da `validateLoadedData`) |
+| `data/red_cards.json` | Carte Red: fase, costo, forza, tracce, sblocchi, falle richieste, aree esplorate | 60 (verificato da `validateLoadedData`) |
 | `data/blue_cards.json` | Carte Blue: famiglia, ruolo, costo, forza, categoria, falle chiuse | 36 (+6 copie extra nel mazzo) |
 | `data/vulnerabilities.json` | Falle per area con severità | 13 con `sim_id` + `SAFE` |
 | `data/patients.json` | Pazienti: valore, fiducia, reazione | 8 estratti per partita |

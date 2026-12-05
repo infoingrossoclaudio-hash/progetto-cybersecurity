@@ -4,6 +4,12 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ## 2026-12-05
 
+### +5 nuove carte Red Team (Fase 5 & Fase 6 — totale 60 carte Red)
+- **Nuove carte in `data/red_cards.json` (+3 Fase 5, +2 Fase 6):** aggiunte `K5-06` (*Abuso di token OAuth / Session Hijacking*), `K5-07` (*Staging e Shadow Copy locale*), `K5-08` (*MFA Fatigue & Impersonificazione interna*), `K6-04` (*Canale C2 su Cloud / Webhook API*) e `K6-05` (*C2 via Bot di Messaggistica (Telegram / API)*), con collegamenti in ingresso da `K4-01..K4-10`, `K5-01`, `K5-02`, `K5-05` per ampliare la varietà delle Kill Chain avanzate senza appesantire l'avvio partita né alterare il mazzo Blue.
+- **Integrazione completa nel progetto:** aggiornati `validateLoadedData()` (`60` carte in `src/engine/data.ts`), mappature MITRE ATT&CK (`T1550.004`, `T1074.001`, `T1621`, `T1102.002`, `T1102`/`T1041` in `src/engine/mitre.ts`), iconografia (`CardArtwork.tsx`), comandi Kali/SOC/schermi simulati (`terminalCommands.ts`, `didattica.ts`, `kali/red.ts`, `kali/soc.ts`, `kali/schermi.ts`), `KALI_CLI_RED_CARDS` + `guidaOutputReale` (`CyberTerminal.tsx`, escludendo `K5-08` social/MFA) e `cyber-range/bridge.py`.
+- **Verifica bilanciamento Monte Carlo (4.500 partite):** tarati i `winPts` dei Threat Agent (`Script kiddie` 4 pt → **35,0%**, `Criminalità organizzata` 6 pt → **46,3%**, `APT` 7 pt → **53,7%**, tutti entro ±6 punti dai target `30% / 43% / 56%`) per compensare i nuovi percorsi K5/K6 senza alterare il mazzo Blue.
+- Aggiornati [architettura.md](architettura.md), [ai-coach.md](ai-coach.md), [motore.md](motore.md), [test.md](test.md) e [regolamento.md](../regolamento.md).
+
 ### Suggerimenti HexStrike dinamici per fase Kill Chain (`planner.ts`, `AiAdvisorPanel.tsx`)
 - **Adattamento alla fase corrente (`suggerimentiHexStrike` in `src/engine/planner.ts`, `AiAdvisorPanel.tsx`):** risolto il problema per cui il pannello `HEXSTRIKE` e il riquadro *Adattamento dinamico* continuavano a proporre carte di fase 1 (`K1-02`, `K1-10`, `K1-09`) anche dopo la Ricognizione. Ora HexStrike propone le carte `K1` solo a catena vuota e, appena completata la fase 1, avanza dinamicamente alle carte `K2–K7` coerenti con i percorsi pianificati e la frontiera sbloccata, con badge `GIOCABILE ORA` / `PROSSIMO TURNO (1 fase/turno)` e pulsante rapido `EVIDENZIA`. Aggiunto test unitario in `tests/telemetry.test.ts` e aggiornato [ai-coach.md](ai-coach.md).
 

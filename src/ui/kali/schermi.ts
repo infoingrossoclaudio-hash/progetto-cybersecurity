@@ -685,6 +685,13 @@ export const SCHERMI_SOC: Record<string, Gen> = {
   'K5-04': (ctx) => siem(ctx, 'Movimento laterale: stesso admin su 6 server in 40 secondi (NTLM)', 13),
   'K5-01': (ctx) => siem(ctx, 'Web shell: file .php nascosto in /uploads eseguito da IP esterno', 13),
   'K5-03': (ctx) => siem(ctx, 'Escalation: www-data ha eseguito sudo find -exec /bin/sh', 13),
+  'K5-06': (ctx) => siem(ctx, 'Session Hijacking: token OAuth di dr.bianchi riutilizzato da IP esterno', 13),
+  'K5-07': () => edr('EHR-DB01', [
+    { livello: 0, processo: 'sh', cmd: '' },
+    { livello: 1, processo: 'tar', cmd: '-czf /tmp/.sv_stage.tar.gz /var/ehr/referti', sospetto: true },
+    { livello: 1, processo: 'openssl', cmd: 'enc -aes-256-cbc -out /tmp/.cache.bin', sospetto: true },
+  ], 'Staging locale: archiviazione e cifratura di referti in /tmp prima dell\'esfiltrazione.'),
+  'K5-08': (ctx) => siem(ctx, 'MFA Fatigue: 18 push rifiutati in 3 minuti seguiti da approvazione anomala', 13),
   'K6-01': (ctx) =>
     pacchetti(
       ctx,
@@ -705,6 +712,8 @@ export const SCHERMI_SOC: Record<string, Gen> = {
       'Nomi lunghissimi e casuali, tutti verso lo stesso dominio: sono dati nascosti dentro le richieste DNS.'
     ),
   'K6-03': (ctx) => siem(ctx, 'IoT: telecamere che fanno scansioni telnet verso Internet (Mirai)', 14),
+  'K6-04': (ctx) => siem(ctx, 'C2 Cloud/Webhook: chiamate HTTPS periodiche da EHR-DB01 a webhook esterno', 14),
+  'K6-05': (ctx) => siem(ctx, 'C2 Bot API: polling cifrato verso api.telegram.org da server clinico interno', 14),
   'K7-01': (ctx) => siem(ctx, 'DLP: account di sola lettura ha letto 50 cartelle in 1 minuto', 12),
   'K7-02': (ctx) => siem(ctx, 'Esfiltrazione: 230 MB in uscita verso IP mai visto', 15),
   'K7-03': (ctx) => siem(ctx, 'Download di ehr_dump_2026.sql.gz (48 MB) da IP esterno', 14),

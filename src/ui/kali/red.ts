@@ -2,7 +2,7 @@ import { evidenzeScoperte } from './evidenze';
 import { emails, hex, internalIp, L, RED_C2, RED_IP, SimCtx, SimLine, CLINIC_PUBLIC } from './sim';
 
 /**
- * Output simulato delle 55 carte Red.
+ * Output simulato delle 60 carte Red.
  * - run: cosa stampa il tool quando la carta viene giocata
  * - ok: cosa vede il Red se l'attacco va a segno
  * - dati: output quando il Red sceglie i pazienti colpiti (solo K7 sui dati)
@@ -579,6 +579,30 @@ const K5: Record<string, RedSim> = {
         'powershell -enc nasconde il comando in Base64: nei log sembra solo una stringa illeggibile.'),
     ],
   },
+  'K5-06': {
+    spiega: 'Session Hijacking e abuso di token OAuth: riutilizzando un cookie o bearer token già emesso, l\'attaccante accede come l\'utente autenticato senza reinserire password né MFA.',
+    run: () => [L('[*] Replaying stolen OAuth Bearer token against https://portal.santavenera.lab/api/me', 'info', 500)],
+    ok: () => [
+      L('HTTP/2 200 OK  {"user":"dr.bianchi","role":"clinico","mfa":"bypassed_by_token"}', 'ok', 400,
+        'Il server accetta il token senza chiedere nuovamente le credenziali: sessione dirottata.'),
+    ],
+  },
+  'K5-07': {
+    spiega: 'Staging locale e Shadow Copy: prima dell\'esfiltrazione l\'attaccante raccoglie e cifra i referti in un archivio temporaneo nascosto per trasferirli in un unico blocco.',
+    run: () => [L('[*] Collecting /var/ehr/referti -> /tmp/.sv_stage.tar.gz (AES-256-CBC)', 'info', 600)],
+    ok: () => [
+      L('[+] Staged 412 clinical records -> /tmp/.cache.bin (46.8 MB encrypted)', 'ok', 400,
+        'L\'archivio cifrato in /tmp riduce i segnali DLP durante il successivo trasferimento.'),
+    ],
+  },
+  'K5-08': {
+    spiega: 'MFA Fatigue (push bombing): inviare decine di notifiche MFA in pochi minuti finché un operatore stanco o ingannato da un finto messaggio IT non preme "Approva".',
+    run: () => [L('[*] Sending MFA push prompts #1..#18 to m.rossi@santavenera.lab ...', 'info', 700)],
+    ok: () => [
+      L('[+] Push #19 APPROVED by user m.rossi (session token issued)', 'ok', 400,
+        'L\'operatore ha approvato per sfinimento: accesso autenticato ottenuto senza violare la crittografia.'),
+    ],
+  },
 };
 
 /* ================================================================== */
@@ -612,6 +636,22 @@ const K6: Record<string, RedSim> = {
       L('[scan] 14 hosts with admin/admin', 'info', 400),
       L('[+] Enrolled 14/14 bots (IPCam firmware 2.1)', 'ok', 400,
         'Le 14 telecamere della clinica ora obbediscono all\'attaccante. Nel 2016 Mirai fece cadere mezzo Internet così.'),
+    ],
+  },
+  'K6-04': {
+    spiega: 'C2 via Cloud / Webhook API: l\'impianto usa chiamate HTTPS verso servizi cloud legittimi per ricevere comandi, rendendo inefficaci le normali blacklist IP.',
+    run: () => [L('[*] Registering webhook relay https://hooks.cloud-relay.example/v1/sync ...', 'info', 600)],
+    ok: (ctx) => [
+      L(`[+] Webhook C2 active (session ${hex(ctx, 8)}, TLS 1.3 outbound 443)`, 'ok', 400,
+        'Il traffico appare come una comune integrazione API cloud verso un dominio con certificato valido.'),
+    ],
+  },
+  'K6-05': {
+    spiega: 'C2 via Bot di Messaggistica (Telegram/API): l\'impianto esegue polling cifrato sulle API del bot per scaricare comandi ed inviare piccoli pacchetti senza aprire porte in ingresso.',
+    run: () => [L('[*] Polling bot API getUpdates (encrypted TLS outbound)...', 'info', 600)],
+    ok: (ctx) => [
+      L(`[+] Bot channel ready (chat_id=${ctx.int(100000, 999999)}, next poll 45s)`, 'ok', 400,
+        'Nessuna porta aperta verso l\'esterno: tutto passa da normali richieste HTTPS verso le API di messaggistica.'),
     ],
   },
 };
