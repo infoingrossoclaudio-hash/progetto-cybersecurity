@@ -3,7 +3,7 @@ import { BLUE_CARDS, RED_CARDS, THREAT_AGENTS_CONFIG } from '../../engine/data';
 import { MITRE_BLUE, MITRE_RED } from '../../engine/mitre';
 import { AREAS, GameAction, GameVista, PlayerSide } from '../../engine/types';
 import { spiegaMossa } from '../didattica';
-import { percorsoInBreve, pianificaPercorsi, suggerimentiHexStrike } from '../../engine/planner';
+import { attaccoGiaBloccato, percorsoInBreve, pianificaPercorsi, riepilogoDifeseNoteRed, suggerimentiHexStrike } from '../../engine/planner';
 import { PercorsiCoach, ProfiloClinica, azionePerPasso } from './PercorsiCoach';
 import type { AiCoachQueryEvent, HexStrikeProbeEvent } from '../telemetryExport';
 
@@ -62,6 +62,7 @@ interface AiAdvisorPanelProps {
   onApplyAction?: (action: GameAction) => void;
   onAiCoachEvent?: (ev: AiCoachQueryEvent) => void;
   onHexStrikeProbeEvent?: (ev: HexStrikeProbeEvent) => void;
+  onHexStrikeToolsChange?: (tools: string[] | undefined) => void;
   /** Mossa che l'AI Coach sta evidenziando ora nella mano (null = consiglio del motore). */
   highlightedAction?: GameAction | null;
 }
@@ -243,12 +244,23 @@ function buildLocalFallback(
   pathAAction?: GameAction | null,
   pathBAction?: GameAction | null
 ): AiAdvice {
-  const nonEnd = legal.filter((a) => a.type !== 'RED_TERMINA_TURNO' && a.type !== 'BLUE_TERMINA_TURNO');
-  const mainAct =
-    (viewerSide === 'Red' ? pathAAction : null) ??
-    (recommendedAction && recommendedAction.type !== 'BLUE_TERMINA_TURNO' && recommendedAction.type !== 'RED_TERMINA_TURNO'
+  const nonEnd = legal.filter((a) => {
+    if (a.type === 'RED_TERMINA_TURNO' || a.type === 'BLUE_TERMINA_TURNO') return false;
+    if (viewerSide === 'Red' && a.type === 'RED_COMPRA' && attaccoGiaBloccato(vista, a.cardId).bloccato) return false;
+    return true;
+  });
+  const safeRec =
+    recommendedAction &&
+    recommendedAction.type !== 'BLUE_TERMINA_TURNO' &&
+    recommendedAction.type !== 'RED_TERMINA_TURNO' &&
+    !(viewerSide === 'Red' && recommendedAction.type === 'RED_COMPRA' && attaccoGiaBloccato(vista, recommendedAction.cardId).bloccato)
       ? recommendedAction
-      : nonEnd[0] ?? null);
+      : null;
+  const mainAct =
+    (viewerSide === 'Red' ? pathAAction ?? pathBAction : null) ??
+    safeRec ??
+    nonEnd[0] ??
+    null;
   const altAct =
     (viewerSide === 'Red' && pathBAction && pathBAction !== mainAct ? pathBAction : null) ??
     nonEnd.find((a) => a !== mainAct) ??
@@ -340,6 +352,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
   onApplyAction,
   onAiCoachEvent,
   onHexStrikeProbeEvent,
+  onHexStrikeToolsChange,
   highlightedAction = null,
 }) => {
   const isRed = viewerSide === 'Red';
@@ -409,7 +422,13 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
     };
   }, [aiUrl]);
 
-  const hexStrikeTools = useMemo(() => (hexIntel?.ok ? hexIntel.steps.map((s) => s.tool) : undefined), [hexIntel]);
+  const hexStrikeTools = useMemo(
+    () => (hexIntel?.ok && !hexProbe?.blocked ? hexIntel.steps.map((s) => s.tool) : undefined),
+    [hexIntel, hexProbe]
+  );
+  useEffect(() => {
+    onHexStrikeToolsChange?.(hexStrikeTools);
+  }, [hexStrikeTools, onHexStrikeToolsChange]);
   const percorsi = useMemo(() => pianificaPercorsi(vista, hexStrikeTools), [vista, hexStrikeTools]);
   const hexPhaseSuggestions = useMemo(
     () => (isRed ? suggerimentiHexStrike(vista, legal, hexIntel?.ok ? hexIntel.steps : [], percorsi) : []),
@@ -474,23 +493,33 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       return `${id}: ${stato}`;
     }).join(' | ');
 
-    // Metti sempre la mossa consigliata del motore come prima opzione seguita da carte distinte
+    // Filtra via gli attacchi Red che il giocatore SA GIÀ che verranno bloccati da difese rivelate/osservate
+    const safeLegal = isRed
+      ? legal.filter((a) => !(a.type === 'RED_COMPRA' && attaccoGiaBloccato(vista, a.cardId).bloccato))
+      : legal;
+    const isBlockedRed = (a: GameAction | null) =>
+      Boolean(isRed && a && a.type === 'RED_COMPRA' && attaccoGiaBloccato(vista, a.cardId).bloccato);
+
+    // Metti sempre il prossimo passo del Percorso A e del Percorso B come prime opzioni (mai carte già bloccate)
     const orderedLegal: GameAction[] = [];
     const seenCids = new Set<string>();
     const pushIfNew = (a: GameAction | null) => {
-      if (!a) return;
+      if (!a || isBlockedRed(a)) return;
       if (a.type === 'RED_TERMINA_TURNO' || a.type === 'BLUE_TERMINA_TURNO') return;
       const cid = cardIdOfAction(a, vista) ?? a.type;
       if (seenCids.has(cid)) return;
       seenCids.add(cid);
       orderedLegal.push(a);
     };
-    const pathAAction = isRed ? azionePerPasso(percorsi.principale, legal) : null;
-    const pathBAction = isRed ? azionePerPasso(percorsi.alternativo, legal) : null;
-    pushIfNew(pathAAction ?? recommendedAction);
+    const pathAAction = isRed ? azionePerPasso(percorsi.principale, safeLegal) : null;
+    const pathBAction = isRed ? azionePerPasso(percorsi.alternativo, safeLegal) : null;
+    const safeRec = !isBlockedRed(recommendedAction) ? recommendedAction : null;
+    pushIfNew(pathAAction ?? pathBAction ?? safeRec);
     pushIfNew(pathBAction);
-    for (const a of legal) pushIfNew(a);
-    if (!orderedLegal.length && legal.length) orderedLegal.push(legal[0]);
+    for (const a of safeLegal) pushIfNew(a);
+    if (!orderedLegal.length && safeLegal.length) orderedLegal.push(safeLegal[0]);
+
+    const difeseNoteRed = isRed ? riepilogoDifeseNoteRed(vista) : [];
 
     const payloadState = {
       round: vista.round,
@@ -504,11 +533,15 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       attacchiFatti: vista.red.attacchiFattiQuestoRound,
       catena: vista.red.catena.map((id) => `${id} ${RED_CARDS[id]?.name ?? ''}`),
       budget: vista.blue.budget,
-      difeseAttive: vista.blue.slot.filter((s) => s.id).map((s) => `${s.id} ${BLUE_CARDS[s.id!]?.name ?? ''}`),
+      difeseAttive: vista.blue.slot.filter((s) => s.id).map((s) => {
+        const b = BLUE_CARDS[s.id!];
+        return `${s.id} ${b?.name ?? ''}${b?.categoria ? ` (${b.categoria}${b.score ? ` ${b.score}` : ' +1'})` : ''}`;
+      }),
+      difeseNoteRed,
       mano: (vista.blue.mano ?? []).map((id) => `${id} ${BLUE_CARDS[id]?.name ?? ''}`),
       aree,
       mosseLegali: orderedLegal.map((a) => formatActionLabel(a, vista)),
-      mossaEuristica: recommendedAction ? formatActionLabel(recommendedAction, vista) : '',
+      mossaEuristica: (pathAAction ?? pathBAction ?? safeRec) ? formatActionLabel((pathAAction ?? pathBAction ?? safeRec)!, vista) : '',
       percorsoA: percorsoInBreve(percorsi.principale),
       percorsoB: percorsoInBreve(percorsi.alternativo),
     };
@@ -541,16 +574,29 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       }
       setOnlineModel(json.model ?? 'qwen2.5:3b');
       if (json.hexstrike?.ok) setHexIntel(json.hexstrike);
-      // Allinea le mosse consigliate dall'LLM ai passi effettivi del Percorso A e del Percorso B (Red)
+      // Allinea le mosse consigliate dall'LLM ai passi effettivi del Percorso A/B e blocca qualunque attacco già fermato
+      const rawMainMatch = matchAdviceToLegal(json.advice.strategia_principale?.mossa, legal, vista);
+      const rawAltMatch = matchAdviceToLegal(json.advice.strategia_alternativa?.mossa, legal, vista);
+      const safeFallbackMain = pathAAction ?? pathBAction ?? orderedLegal[0] ?? null;
+      const safeFallbackAlt =
+        pathBAction ?? orderedLegal.find((a) => !sameAction(a, safeFallbackMain)) ?? null;
       const alignedAdvice: AiAdvice = isRed
         ? {
             ...json.advice,
-            strategia_principale: pathAAction
-              ? { ...json.advice.strategia_principale, mossa: formatActionLabel(pathAAction, vista) }
-              : json.advice.strategia_principale,
-            strategia_alternativa: pathBAction
-              ? { ...json.advice.strategia_alternativa, mossa: formatActionLabel(pathBAction, vista) }
-              : json.advice.strategia_alternativa,
+            strategia_principale:
+              pathAAction || isBlockedRed(rawMainMatch)
+                ? {
+                    ...json.advice.strategia_principale,
+                    mossa: safeFallbackMain ? formatActionLabel(safeFallbackMain, vista) : 'Termina turno (attendi il prossimo round)',
+                  }
+                : json.advice.strategia_principale,
+            strategia_alternativa:
+              pathBAction || isBlockedRed(rawAltMatch)
+                ? {
+                    ...json.advice.strategia_alternativa,
+                    mossa: safeFallbackAlt ? formatActionLabel(safeFallbackAlt, vista) : 'Termina turno e conserva risorse',
+                  }
+                : json.advice.strategia_alternativa,
           }
         : json.advice;
       setAdvice(alignedAdvice);

@@ -12,7 +12,7 @@ import { AREAS, Categoria, CATEGORIE, GameAction, GameVista } from '../engine/ty
 /*  Red                                                                 */
 /* ------------------------------------------------------------------ */
 
-/** Difesa nota al Red su una categoria (solo difese e supporti permanenti rivelati in campo). */
+/** Difesa nota al Red su una categoria (slot rivelati + supporti rivelati + forza osservata nei log di combattimento). */
 function difesaNotaRed(v: GameVista, cat: Categoria): number {
   let f = 0;
   let bonus = 0;
@@ -22,7 +22,24 @@ function difesaNotaRed(v: GameVista, cat: Categoria): number {
     if (b.ruolo === 'difesa' && b.categoria === cat) f = Math.max(f, b.score ?? 0);
     else if (b.ruolo === 'supporto' && (b.categoria === null || b.categoria === cat)) bonus += 1;
   }
-  return f > 0 ? f + bonus : 0;
+  let best = f > 0 ? f + bonus : 0;
+  if (best > 0 && v.registro?.length) {
+    const maxSupportiCoperti = Math.min(2, v.blue.slot.filter((s) => !s.id).length);
+    if (maxSupportiCoperti > 0) {
+      const catLower = cat.toLowerCase();
+      for (const entry of v.registro) {
+        if (!entry.title.startsWith('Attacco fermato:')) continue;
+        const d = entry.detail.toLowerCase();
+        if (!d.includes(`difesa ${catLower}`) && !d.includes(`(${catLower} `)) continue;
+        const m = entry.detail.match(/di forza (\d+)/i);
+        if (m) {
+          const logged = Number(m[1]);
+          if (logged > best && logged <= best + maxSupportiCoperti) best = logged;
+        }
+      }
+    }
+  }
+  return best;
 }
 
 function volteFermataNelLog(v: GameVista, cardName: string): number {

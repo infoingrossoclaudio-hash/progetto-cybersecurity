@@ -256,12 +256,11 @@ def _strip_tags(m: str) -> str:
 
 
 def pick_options(state: dict) -> list[str]:
-    """Fino a 4 mosse legali (con tag MITRE), in ordine CASUALE."""
+    """Fino a 4 mosse legali (con tag MITRE), mantenendo in testa le opzioni prioritarie dei Percorsi A/B."""
     tutte = [str(m) for m in (state.get("mosseLegali") or []) if str(m).strip()]
     moves = [m for m in tutte if not m.lower().startswith("termina turno")][:4] or tutte[:1]
     if not moves:
         moves = ["Termina turno"]
-    random.shuffle(moves)
     return moves
 
 
@@ -272,6 +271,9 @@ def build_context(side: str, state: dict) -> str:
         catena = state.get("catena") or []
         parti.append("catena: " + (", ".join(catena[-3:]) if catena else "vuota"))
         parti.append(f"punti {state.get('puntiCartelle', 0)}/{state.get('winPts', '?')}")
+        difese_note = state.get("difeseNoteRed") or state.get("difeseAttive") or []
+        if difese_note:
+            parti.append("difese Blue già scoperte (EVITA attacchi su queste categorie): " + ", ".join(difese_note[:4]))
     else:
         parti.append(f"budget {state.get('budget', 0)}")
         difese = state.get("difeseAttive") or []
@@ -300,10 +302,11 @@ def build_prompt(side: str, state: dict, question: str, options: list[str], hex_
     else:
         system = (
             f"Sei il coach {side} Team del gioco di cybersecurity BREACH (ospedale Clinica Santa Venera). "
-            "Ragiona sulla Cyber Kill Chain e scegli tra le opzioni date usando SOLO la loro lettera. "
+            "Ragiona sulla Cyber Kill Chain e scegli tra le opzioni date usando SOLO la loro lettera (A è allineata a Kill Chain 1, B a Kill Chain 2). "
+            "NON consigliare MAI attacchi su categorie già blindate dalle difese Blue scoperte: cambia vettore verso categorie scoperte. "
             "Rispondi ESCLUSIVAMENTE in italiano corretto (mai portoghese, spagnolo o inglese) e conciso, con esattamente queste righe, niente altro:\n"
-            "PRINCIPALE: <lettera> - <perché tattico, max 22 parole>\n"
-            "ALTERNATIVA: <altra lettera> - <perché, max 22 parole>\n"
+            "PRINCIPALE: <lettera> - <perché tattico coerente con Kill Chain 1, max 22 parole>\n"
+            "ALTERNATIVA: <altra lettera> - <perché coerente con Kill Chain 2 o altro vettore, max 22 parole>\n"
             f"CONTROMOSSA: <cosa farà {avversario}, max 22 parole>"
         )
     pa = str(state.get("percorsoA") or "").strip()

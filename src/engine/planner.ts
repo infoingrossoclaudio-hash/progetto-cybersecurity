@@ -1,7 +1,7 @@
 import { CondizioneId, modificatoreCondizioni } from './condizioni';
 import { AREA_VULN_POOLS, BLUE_CARDS, DANNI_K7, RED_CARDS, RED_CARDS_LIST, THREAT_AGENTS_CONFIG, VULNS_BY_SIM_ID } from './data';
 import { getUnlockedSet } from './rules';
-import { AREAS, AreaId, Categoria, GameAction, GameVista } from './types';
+import { AREAS, AreaId, Categoria, CATEGORIE, GameAction, GameVista } from './types';
 
 /**
  * Pianificatore della Kill Chain usato dall'AI Coach.
@@ -105,7 +105,7 @@ function rischioFalla(p: number): number {
 }
 
 /** Difese note a chi interroga il pianificatore: include supporti rivelati e forze osservate nei log di combattimento. */
-function difesaNota(v: GameVista, cat: Categoria, perBlue: boolean): { forza: number; nome: string | null } {
+export function difesaNota(v: GameVista, cat: Categoria, perBlue = v.viewer === 'Blue'): { forza: number; nome: string | null } {
   let best = { forza: 0, nome: null as string | null };
   let bonus = 0;
   for (const s of v.blue.slot) {
@@ -119,21 +119,66 @@ function difesaNota(v: GameVista, cat: Categoria, perBlue: boolean): { forza: nu
   }
   if (best.forza > 0) best.forza += bonus;
 
-  // Per il Red: ricorda anche la forza difensiva osservata nei log ("Attacco fermato: ... di forza X")
-  if (!perBlue && v.registro?.length) {
-    const catLower = cat.toLowerCase();
-    for (const entry of v.registro) {
-      if (!entry.title.startsWith('Attacco fermato:')) continue;
-      const d = entry.detail.toLowerCase();
-      if (!d.includes(`difesa ${catLower}`) && !d.includes(`(${catLower} `)) continue;
-      const m = entry.detail.match(/di forza (\d+)/i);
-      if (m) {
-        const f = Number(m[1]);
-        if (f > best.forza) best = { forza: f, nome: best.nome ?? 'difesa già osservata' };
+  // Per il Red: se c'è già una difesa permanente rivelata su questa categoria, inferisce dal log
+  // eventuali supporti coperti permanenti (es. Firewall 4 + SIEM coperto = 5), senza scambiare
+  // per permanenti i picchi una tantum delle carte Risposta (BR-02/08/09, che vengono scartate).
+  if (!perBlue && best.forza > 0 && v.registro?.length) {
+    const maxSupportiCoperti = Math.min(2, v.blue.slot.filter((s) => !s.id).length);
+    if (maxSupportiCoperti > 0) {
+      const catLower = cat.toLowerCase();
+      for (const entry of v.registro) {
+        if (!entry.title.startsWith('Attacco fermato:')) continue;
+        const d = entry.detail.toLowerCase();
+        if (!d.includes(`difesa ${catLower}`) && !d.includes(`(${catLower} `)) continue;
+        const m = entry.detail.match(/di forza (\d+)/i);
+        if (m) {
+          const f = Number(m[1]);
+          if (f > best.forza && f <= best.forza + maxSupportiCoperti) {
+            best = { forza: f, nome: `${best.nome ?? 'difesa'} + supporto` };
+          }
+        }
       }
     }
   }
   return best;
+}
+
+/** Verifica (usando SOLO informazioni visibili al Red) se un attacco di fase >= 3 verrà sicuramente fermato. */
+export function attaccoGiaBloccato(
+  v: GameVista,
+  cardId: string
+): { bloccato: boolean; forzaAttacco: number; difesaNotaForza: number; motivo?: string } {
+  const c = RED_CARDS[cardId];
+  if (!c || c.phase < 3 || !c.categoria) return { bloccato: false, forzaAttacco: 0, difesaNotaForza: 0 };
+  if (v.red.bruciateQuestoRound.includes(cardId)) {
+    return { bloccato: true, forzaAttacco: 0, difesaNotaForza: 0, motivo: 'già respinta in questo round' };
+  }
+  const mod = modificatoreCondizioni(v.condizioni ?? [], cardId);
+  const xforce = v.red.xforceAttivo && c.requires_vuln ? 1 : 0;
+  const forzaAttacco = Math.max(0, (c.score ?? 0) + xforce + mod);
+  const dif = difesaNota(v, c.categoria, false);
+  if (forzaAttacco <= 0) {
+    return { bloccato: true, forzaAttacco, difesaNotaForza: dif.forza, motivo: 'forza azzerata dal profilo della clinica' };
+  }
+  if (dif.forza >= forzaAttacco) {
+    return {
+      bloccato: true,
+      forzaAttacco,
+      difesaNotaForza: dif.forza,
+      motivo: `${dif.nome ?? `difesa ${c.categoria}`} (forza ${dif.forza}) ferma questo attacco (forza ${forzaAttacco})`,
+    };
+  }
+  return { bloccato: false, forzaAttacco, difesaNotaForza: dif.forza };
+}
+
+/** Elenco compatto delle difese Blue già note al Red (slot rivelati + log di combattimento) per il contesto LLM. */
+export function riepilogoDifeseNoteRed(v: GameVista): string[] {
+  const out: string[] = [];
+  for (const cat of CATEGORIE) {
+    const d = difesaNota(v, cat, false);
+    if (d.forza > 0) out.push(`${cat} >= ${d.forza} (${d.nome ?? 'difesa osservata'})`);
+  }
+  return out;
 }
 
 function attacchiFermatiNelLog(v: GameVista): Map<string, number> {
@@ -332,15 +377,35 @@ export function pianificaPercorsi(
 ): { principale: Percorso | null; alternativo: Percorso | null } {
   const perBlue = v.viewer === 'Blue';
   const catenaSet = new Set(v.red.catena);
+  // Categorie su cui il Red sa già che il Blue ha difese forti (evita di insistere su un vettore blindato)
+  const categorieBlindate = new Set<Categoria>();
+  if (!perBlue) {
+    for (const cat of CATEGORIE) {
+      if (difesaNota(v, cat, false).forza >= 3) categorieBlindate.add(cat);
+    }
+  }
   const normTools = (hexStrikeTools ?? [])
     .map((t) => t.trim().toLowerCase().split(/[\s(:-]/)[0])
-    .filter((t) => Boolean(HEXSTRIKE_TOOL_HINTS[t]));
+    .filter((t) => {
+      const hint = HEXSTRIKE_TOOL_HINTS[t];
+      if (!hint) return false;
+      // Se tutte le categorie del tool sono già blindate dal Blue, non spingere più quel vettore
+      if (!perBlue && hint.categorie.length > 0 && hint.categorie.every((c) => categorieBlindate.has(c))) return false;
+      return true;
+    });
 
   const tutti = enumeraPercorsi(v, v.condizioni ?? [], perBlue)
     .map((p) => {
       // Bonus dinamico se il percorso continua carte già giocate nella catena o sfrutta falle già note
       const fatti = p.passi.filter((x) => x.fatto || catenaSet.has(x.cardId)).length;
       const bonusDinamico = fatti * 2.5 + (v.red.catena.length === 0 ? hashSeedVista(v, p) * 2.2 : 0);
+
+      // Penalizza i percorsi i cui passi residui toccano categorie già blindate da difese note del Blue
+      let penalitaBlindate = 0;
+      if (!perBlue && categorieBlindate.size > 0) {
+        const passiResiduiBlindati = p.passi.filter((x) => !x.fatto && x.categoria && categorieBlindate.has(x.categoria)).length;
+        penalitaBlindate = passiResiduiBlindati * 4.5;
+      }
 
       // Integrazione HexStrike AI: se il server reale consiglia tool compatibili con questo percorso,
       // il planner deterministico ne alza la priorità garantendo sempre il 100% di legalità delle regole.
@@ -353,7 +418,7 @@ export function pianificaPercorsi(
           const hint = HEXSTRIKE_TOOL_HINTS[t];
           if (!hint) continue;
           const cardHit = hint.cardIds.some((id) => pathIds.has(id));
-          const catHit = hint.categorie.some((cat) => pathCats.has(cat));
+          const catHit = hint.categorie.some((cat) => pathCats.has(cat) && !categorieBlindate.has(cat));
           if (cardHit || catHit) {
             hexBonus += cardHit ? 1.6 : 0.9;
             if (!matchedTools.includes(t)) matchedTools.push(t);
@@ -364,7 +429,7 @@ export function pianificaPercorsi(
 
       return {
         ...p,
-        punteggio: Math.round((p.punteggio + bonusDinamico + hexBonus) * 100) / 100,
+        punteggio: Math.round((p.punteggio + bonusDinamico + hexBonus - penalitaBlindate) * 100) / 100,
         guidatoDaHexStrike: matchedTools.length > 0 ? matchedTools : undefined,
       };
     })
@@ -571,6 +636,7 @@ export function suggerimentiHexStrike(
     const c = RED_CARDS[cid];
     if (!c || c.phase < 2) return;
     if (v.red.catena.includes(cid) && c.phase < 7) return;
+    if (attaccoGiaBloccato(v, cid).bloccato) return;
     if (!candidates.includes(cid)) candidates.push(cid);
   };
 

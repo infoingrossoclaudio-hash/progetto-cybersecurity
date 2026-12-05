@@ -7,7 +7,7 @@ import {
   THREAT_AGENTS_CONFIG,
   VULNS_BY_SIM_ID,
 } from '../../engine/data';
-import { pianificaPercorsi } from '../../engine/planner';
+import { attaccoGiaBloccato, pianificaPercorsi } from '../../engine/planner';
 import { getUnlockedSet } from '../../engine/rules';
 import { AreaId, Categoria, GameAction, GameVista, PlayerSide, TraceId } from '../../engine/types';
 import { CardBackView, CardView } from './CardView';
@@ -203,9 +203,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     setLlmRecAction(null);
   }, [vista.round, vista.fase, activeActor, legal.length]);
 
+  const [hexStrikeTools, setHexStrikeTools] = useState<string[] | undefined>(undefined);
+
   const percorsiRed = useMemo(
-    () => (viewerSide === 'Red' ? pianificaPercorsi(vista) : { principale: null, alternativo: null }),
-    [viewerSide, vista]
+    () => (viewerSide === 'Red' ? pianificaPercorsi(vista, hexStrikeTools) : { principale: null, alternativo: null }),
+    [viewerSide, vista, hexStrikeTools]
   );
   const path1CardIds = useMemo(
     () => new Set(percorsiRed.principale?.passi.filter((p) => !p.fatto).map((p) => p.cardId) ?? []),
@@ -215,17 +217,29 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     () => new Set(percorsiRed.alternativo?.passi.filter((p) => !p.fatto).map((p) => p.cardId) ?? []),
     [percorsiRed]
   );
-  const path1AlignedRec = useMemo(() => {
+  const pathAlignedRec = useMemo(() => {
     if (viewerSide !== 'Red') return null;
-    const nextCard = percorsiRed.principale?.passi.find((p) => !p.fatto)?.cardId;
-    if (!nextCard) return null;
-    return (
-      legal.find((a) => (a.type === 'RED_USA_K1' || a.type === 'RED_COMPRA') && a.cardId === nextCard) ??
-      null
-    );
-  }, [viewerSide, percorsiRed, legal]);
+    const isBlocked = (a: GameAction) => a.type === 'RED_COMPRA' && attaccoGiaBloccato(vista, a.cardId).bloccato;
+    const findNextForPath = (p: typeof percorsiRed.principale) => {
+      if (!p) return null;
+      const nextCard = p.passi.find((s) => !s.fatto)?.cardId;
+      if (!nextCard) return null;
+      const hit = legal.find((a) => (a.type === 'RED_USA_K1' || a.type === 'RED_COMPRA') && a.cardId === nextCard);
+      return hit && !isBlocked(hit) ? hit : null;
+    };
+    const fromA = findNextForPath(percorsiRed.principale);
+    if (fromA) return fromA;
+    const fromB = findNextForPath(percorsiRed.alternativo);
+    if (fromB) return fromB;
+    // Se il Red ha già giocato la fase di questo turno e né A né B hanno passi giocabili ora,
+    // consiglia di terminare il turno invece di deviare su carte fuori percorso
+    const endTurn = legal.find((a) => a.type === 'RED_TERMINA_TURNO') ?? null;
+    if (vista.red.faseGiocataQuestoRound !== null && endTurn) return endTurn;
+    if (recommendedAction && !isBlocked(recommendedAction)) return recommendedAction;
+    return endTurn;
+  }, [viewerSide, percorsiRed, legal, vista, recommendedAction]);
 
-  const effectiveRec = llmRecAction ?? path1AlignedRec ?? recommendedAction;
+  const effectiveRec = llmRecAction ?? (viewerSide === 'Red' ? pathAlignedRec : recommendedAction);
   // Se l'AI Coach ha scelto una carta, la evidenziamo anche fuori dalla modalità guidata
   const recFromAi = llmRecAction !== null;
   const showRec = simplifiedMode || recFromAi;
@@ -1312,6 +1326,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 highlightedAction={llmRecAction}
                 onAiCoachEvent={onAiCoachEvent}
                 onHexStrikeProbeEvent={onHexStrikeProbeEvent}
+                onHexStrikeToolsChange={setHexStrikeTools}
                 onApplyAction={(act) => {
                   soundEngine.playClick();
                   onDispatch(act);

@@ -31,7 +31,7 @@ interface Percorso {
 }
 ```
 
-Quando HexStrike AI è online, i tool reali restituiti da `/api/intelligence/create-attack-chain` su `bersaglio` vengono pre-caricati e passati sia a `pianificaPercorsi` (per prioritizzare i percorsi legali allineati al target reale) sia a `suggerimentiHexStrike` (che adatta dinamicamente le carte consigliate alla fase reale della Kill Chain: K1 prima della ricognizione, poi K2–K7 coerenti con la frontiera sbloccata e col vincolo di 1 fase/turno, senza riproporre carte K1 già superate).
+Quando HexStrike AI è online, i tool reali restituiti da `/api/intelligence/create-attack-chain` su `bersaglio` vengono pre-caricati, condivisi con `GameBoard` (così la carta evidenziata nella mano coincide sempre con Percorso A/B) e passati sia a `pianificaPercorsi` sia a `suggerimentiHexStrike` (che adatta le carte consigliate alla fase K1–K7). Su categorie già blindate da difese Blue rivelate o osservate nei log di combattimento (`attaccoGiaBloccato`), il bonus HexStrike viene disattivato, il pianificatore cambia vettore e gli attacchi già destinati al blocco vengono esclusi dalle opzioni inviate a Qwen (`mosseLegali`), che riceve esplicitamente `difeseNoteRed` nel contesto.
 
 L'unico input è la vista: il pianificatore del Red non conosce difese coperte, falle non esplorate né condizioni non scoperte.
 

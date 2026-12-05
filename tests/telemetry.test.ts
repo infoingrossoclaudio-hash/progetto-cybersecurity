@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applica, azioniLegali, bonusDifesa, creaStato, forzaAttacco, vista } from '../src/engine';
-import { pianificaPercorsi, suggerimentiHexStrike } from '../src/engine/planner';
+import { scegliAzioneRedNormale } from '../src/ai';
+import { attaccoGiaBloccato, pianificaPercorsi, riepilogoDifeseNoteRed, suggerimentiHexStrike } from '../src/engine/planner';
 import { buildMatchTelemetry, createTelemetryAccumulator } from '../src/ui/telemetryExport';
 import type { GameAction } from '../src/engine/types';
 
@@ -153,5 +154,44 @@ describe('Telemetria sperimentale JSON (paper export)', () => {
     expect(sugg.length).toBeGreaterThan(0);
     expect(sugg[0].fase).toBe(2);
     expect(sugg[0].giocabileOra).toBe(true);
+  });
+
+  it('rete blindata: planner, HexStrike e IA Red scartano attacchi già bloccati e cambiano vettore', () => {
+    let st = creaStato({ seed: 42, threatAgent: 'Criminalità organizzata', condizioni: [], indiziIniziali: false });
+    // Blue schiera Firewall (RETE 4) + SIEM (+1) -> RETE totale 5
+    st.blue.slot.push(
+      { uid: 'S90', id: 'BP-05', rivelata: false },
+      { uid: 'S91', id: 'BD-01', rivelata: false }
+    );
+    st.superficie.RETE.vulnId = 'RETE-1';
+    st.superficie.RETE.vistaDalRed = true;
+    st.red.catena.push('K1-09', 'K2-04');
+    st = applica(st, { type: 'BLUE_TERMINA_TURNO' });
+    st.red.risorse = 10;
+
+    // Red prova Exploit VPN (RETE 5) -> viene fermato da Firewall + SIEM (forza 5 nel log, Firewall rivelato)
+    st = applica(st, { type: 'RED_COMPRA', cardId: 'K4-02' });
+    expect(st.ultimoEsito?.riuscito).toBe(false);
+
+    // Al turno dopo Red ha di nuovo K4-02 tecnicamente legale ma SA GIÀ che RETE >= 5
+    st = applica(st, { type: 'RED_TERMINA_TURNO' });
+    st = applica(st, { type: 'BLUE_TERMINA_TURNO' });
+    st.red.risorse = 10;
+    const vRed = vista(st, 'Red');
+    const legali = azioniLegali(st, 'Red');
+
+    expect(attaccoGiaBloccato(vRed, 'K4-02').bloccato).toBe(true);
+    expect(attaccoGiaBloccato(vRed, 'K6-01').bloccato).toBe(true);
+    expect(riepilogoDifeseNoteRed(vRed).some((x) => x.startsWith('RETE >= 5'))).toBe(true);
+
+    // Il pianificatore anche con nmap tra i tool HexStrike deve cambiare vettore (niente RETE in Percorso A)
+    const perc = pianificaPercorsi(vRed, ['nmap', 'httpx']);
+    expect(perc.principale).not.toBeNull();
+    expect(perc.principale?.passi.some((p) => !p.fatto && p.cardId === 'K4-02')).toBe(false);
+    expect(perc.principale?.guidatoDaHexStrike?.includes('nmap') ?? false).toBe(false);
+
+    // Neanche l'euristica Red sceglie K4-02 già osservato come bloccato
+    const sceltaAi = scegliAzioneRedNormale(vRed, legali);
+    expect(sceltaAi.type === 'RED_COMPRA' && sceltaAi.cardId === 'K4-02').toBe(false);
   });
 });
