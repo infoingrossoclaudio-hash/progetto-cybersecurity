@@ -104,15 +104,46 @@ function rischioFalla(p: number): number {
   return 2 + (1 - p) * 10;
 }
 
-/** Difese note a chi interroga il pianificatore: per il Red è una black box (solo slot già rivelati in combattimento). */
+/** Difese note a chi interroga il pianificatore: include supporti rivelati e forze osservate nei log di combattimento. */
 function difesaNota(v: GameVista, cat: Categoria, perBlue: boolean): { forza: number; nome: string | null } {
   let best = { forza: 0, nome: null as string | null };
+  let bonus = 0;
   for (const s of v.blue.slot) {
     if (!s.id || (!perBlue && !s.rivelata)) continue;
     const b = BLUE_CARDS[s.id];
-    if (b.ruolo === 'difesa' && b.categoria === cat && (b.score ?? 0) > best.forza) best = { forza: b.score ?? 0, nome: b.name };
+    if (b.ruolo === 'difesa' && b.categoria === cat && (b.score ?? 0) > best.forza) {
+      best = { forza: b.score ?? 0, nome: b.name };
+    } else if (b.ruolo === 'supporto' && (b.categoria === null || b.categoria === cat)) {
+      bonus += 1;
+    }
+  }
+  if (best.forza > 0) best.forza += bonus;
+
+  // Per il Red: ricorda anche la forza difensiva osservata nei log ("Attacco fermato: ... di forza X")
+  if (!perBlue && v.registro?.length) {
+    const catLower = cat.toLowerCase();
+    for (const entry of v.registro) {
+      if (!entry.title.startsWith('Attacco fermato:')) continue;
+      const d = entry.detail.toLowerCase();
+      if (!d.includes(`difesa ${catLower}`) && !d.includes(`(${catLower} `)) continue;
+      const m = entry.detail.match(/di forza (\d+)/i);
+      if (m) {
+        const f = Number(m[1]);
+        if (f > best.forza) best = { forza: f, nome: best.nome ?? 'difesa già osservata' };
+      }
+    }
   }
   return best;
+}
+
+function attacchiFermatiNelLog(v: GameVista): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const entry of v.registro ?? []) {
+    if (!entry.title.startsWith('Attacco fermato:')) continue;
+    const name = entry.title.slice('Attacco fermato:'.length).trim().toLowerCase();
+    if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return counts;
 }
 
 function valuta(v: GameVista, cardId: string, cond: readonly CondizioneId[], perBlue: boolean): Valutazione {
@@ -120,6 +151,10 @@ function valuta(v: GameVista, cardId: string, cond: readonly CondizioneId[], per
   const note: string[] = [];
   let rischio = 0;
   const falle = falleNote(v);
+
+  if (!perBlue && v.red.bruciateQuestoRound.includes(cardId)) {
+    return { ok: false, forza: null, rischio: 0, note: ['già respinta in questo round'] };
+  }
 
   if (Array.isArray(c.requires_vuln) && c.requires_vuln.length) {
     if (c.requires_vuln.some((x) => falle.aperte.has(x))) {
@@ -171,6 +206,14 @@ function valuta(v: GameVista, cardId: string, cond: readonly CondizioneId[], per
   }
   // Più la forza è bassa, più è probabile che una difesa coperta la fermi
   rischio += Math.max(0, 5 - forza) * 0.8;
+  // Se questa carta è già stata fermata in precedenza, penalizza fortemente per spingere a variare strategia
+  if (!perBlue) {
+    const fermate = attacchiFermatiNelLog(v).get(c.name.toLowerCase()) ?? 0;
+    if (fermate > 0) {
+      rischio += fermate * 6;
+      note.push(`già bloccato ${fermate}x in precedenza: valuta un altro vettore`);
+    }
+  }
   return { ok: true, forza, rischio, note, copertoDa };
 }
 
@@ -205,7 +248,10 @@ function costruisciPercorso(v: GameVista, ids: string[], cond: readonly Condizio
   const fasiDaFare = new Set(passi.filter((p) => !p.fatto).map((p) => p.fase)).size;
   const roundStimati = Math.max(1, fasiDaFare, Math.ceil(Math.max(0, costo - v.red.risorse) / risorseRound) + 1);
   const categorie = [...new Set(passi.filter((p) => p.fase >= 3 && p.categoria).map((p) => p.categoria!))];
-  const punteggio = punti * 6 - costo - rischio * 1.5 - passi.filter((p) => !p.fatto).length * 0.5;
+  // Penalizza scorciatoie irrealistiche Fase 1 -> Fase 7 rispetto a Kill Chain multi-stadio
+  const hasMidPhases = passi.some((p) => p.fase >= 2 && p.fase <= 6);
+  const shortcutPenalty = !hasMidPhases && passi.length <= 2 ? 14 : 0;
+  const punteggio = punti * 6 - costo - rischio * 1.5 - passi.filter((p) => !p.fatto).length * 0.5 - shortcutPenalty;
   return {
     passi,
     obiettivo: finale.id,
@@ -223,16 +269,16 @@ function enumeraPercorsi(v: GameVista, cond: readonly CondizioneId[], perBlue: b
   const catena = v.red.catena;
   const sbloccate = getUnlockedSet(catena);
 
-  // Punti di partenza: carte già sbloccate (non ancora fatte) e strumenti K1.
-  // I K1 già usati restano "fatti" ma permettono di ripartire dai loro sblocchi.
+  // Punti di partenza: carte già sbloccate (non ancora fatte, incluse K7 non ancora completate) e strumenti K1.
   const inizi = new Set<string>();
-  for (const id of sbloccate) if (!catena.includes(id) || RED_CARDS[id].phase === 7) inizi.add(id);
+  for (const id of sbloccate) if (!catena.includes(id)) inizi.add(id);
   for (const c of RED_CARDS_LIST) if (c.phase === 1) inizi.add(c.id);
 
   const risultati: Percorso[] = [];
   const visita = (percorso: string[]) => {
     const ultimo = RED_CARDS[percorso[percorso.length - 1]];
     if (ultimo.phase === 7) {
+      if (catena.includes(ultimo.id)) return; // K7 già eseguita: non riproporla
       // Il percorso mostra anche la parte di catena già fatta che porta qui
       const p = costruisciPercorso(v, [...prefissoFatto(catena, percorso[0]), ...percorso], cond, perBlue);
       if (p) risultati.push(p);
@@ -241,7 +287,7 @@ function enumeraPercorsi(v: GameVista, cond: readonly CondizioneId[], perBlue: b
     if (percorso.length >= MAX_PASSI) return;
     for (const u of ultimo.unlocks) {
       if (percorso.includes(u)) continue;
-      if (catena.includes(u) && RED_CARDS[u].phase < 7) continue;
+      if (catena.includes(u)) continue;
       visita([...percorso, u]);
     }
   };

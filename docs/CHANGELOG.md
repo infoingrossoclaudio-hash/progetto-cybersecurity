@@ -24,6 +24,10 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 - **Rifinitura GUI da audit live (`GameBoard.tsx`, `theme.css`):** aggiunto `flexWrap` sul banner di sblocco terminale (evita clipping su viewport 1280px) e allineamento pulito di `.pause-threat-val` nel menu di pausa.
 - Aggiornato [ai-coach.md](ai-coach.md).
 
+### Bilanciamento & realismo Kill Chain (stop K7 ripetute e attacchi già bloccati)
+- **Stop Kill Chain `K7` già completate & scorciatoie `K1 → K7` (`planner.ts`, `ai/index.ts`):** `enumeraPercorsi` esclude ora le carte `K7` già presenti in `catena` (evitando che vengano riproposte dopo l'esecuzione) e penalizza le scorciatoie dirette a 2 passi `Fase 1 → Fase 7` rispetto alle Kill Chain multi-stadio complete.
+- **Memoria difese rivelate, supporti e attacchi bloccati (`planner.ts`, `ai/index.ts`):** `difesaNota` e `difesaNotaRed` includono ora i bonus dei `supporto` rivelati e la forza difensiva osservata nei log di combattimento (`"Attacco fermato: ... di forza X"`). Le carte bruciate nel round o già respinte nei turni precedenti vengono scartate o penalizzate (`rischio += fermate * 6` / `-45` in `valoreAcquisto`) per spingere sia il pianificatore sia l'IA a cambiare strategia.
+
 ### Auto-login Red/Blue unificato & Refactoring visivo UI/UX (WCAG AA, 60-30-10, 2 righe tab)
 - **Auto-login Red & Blue unificato (`CyberTerminal.tsx`):** aggiunto fallback su `capture` oltre a `check_login` (`tmux list-clients`) così lo sblocco automatico delle carte dopo il login `breach` funziona in modo identico per entrambi i team.
 - **Tipografia, Contrasto WCAG AA & Daltoismo (`theme.css`, `TelemetryWidgets.tsx`):** font sans-serif geometrico/umanista ad alta leggibilità (`Inter`/`system-ui`) su carte, nodi e UI (`>= 13–14px`, `line-height: 1.4`), riservando il font condensato a titoli e contatori header; token `--text-muted: #a8b3c2`; aggiunte icone SVG distinte (scudo con spunta, triangolo di allerta, lucchetto) e bordi differenziati (continuo spesso vs tratteggiato) sui nodi della `PlagueClinicMap`.

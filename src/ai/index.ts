@@ -12,15 +12,31 @@ import { AREAS, Categoria, CATEGORIE, GameAction, GameVista } from '../engine/ty
 /*  Red                                                                 */
 /* ------------------------------------------------------------------ */
 
-/** Difesa nota al Red su una categoria (solo difese rivelate). */
+/** Difesa nota al Red su una categoria (include difese rivelate, supporti rivelati e forze osservate nei log). */
 function difesaNotaRed(v: GameVista, cat: Categoria): number {
   let f = 0;
+  let bonus = 0;
   for (const s of v.blue.slot) {
-    if (!s.id) continue;
+    if (!s.id || !s.rivelata) continue;
     const b = BLUE_CARDS[s.id];
     if (b.ruolo === 'difesa' && b.categoria === cat) f = Math.max(f, b.score ?? 0);
+    else if (b.ruolo === 'supporto' && (b.categoria === null || b.categoria === cat)) bonus += 1;
+  }
+  if (f > 0) f += bonus;
+  const catLower = cat.toLowerCase();
+  for (const entry of v.registro ?? []) {
+    if (!entry.title.startsWith('Attacco fermato:')) continue;
+    const d = entry.detail.toLowerCase();
+    if (!d.includes(`difesa ${catLower}`) && !d.includes(`(${catLower} `)) continue;
+    const m = entry.detail.match(/di forza (\d+)/i);
+    if (m) f = Math.max(f, Number(m[1]));
   }
   return f;
+}
+
+function volteFermataNelLog(v: GameVista, cardName: string): number {
+  const target = `Attacco fermato: ${cardName}`.toLowerCase();
+  return (v.registro ?? []).filter((e) => e.title.toLowerCase() === target).length;
 }
 
 function nuoviSblocchi(v: GameVista, cardId: string): number {
@@ -30,14 +46,17 @@ function nuoviSblocchi(v: GameVista, cardId: string): number {
 
 function valoreAcquisto(v: GameVista, cardId: string, difficile: boolean): number {
   const c = RED_CARDS[cardId];
+  if (v.red.bruciateQuestoRound.includes(cardId)) return -1000;
   if (c.phase === 2) return 20 + nuoviSblocchi(v, cardId) * 6 - c.cost * 2;
   // Il Red usa solo i punti forti/deboli della clinica che ha già scoperto
   const forza = Math.max(0, (c.score ?? 0) + (v.red.xforceAttivo && c.requires_vuln ? 1 : 0) + modificatoreCondizioni(v.condizioni ?? [], cardId));
   const nota = difesaNotaRed(v, c.categoria!);
   if (forza <= 0 || nota >= forza) return -1000; // so già che verrà fermato
+  const fermate = volteFermataNelLog(v, c.name);
+  if (c.phase === 7 && v.red.catena.includes(cardId)) return -1000; // K7 già eseguita
   // Difese coperte: più slot nascosti, più rischio (stima grezza)
   const coperte = v.blue.slot.filter((s) => !s.id).length;
-  const rischio = coperte * (difficile ? 2.5 : 1.5) * Math.max(0, 5 - forza);
+  const rischio = coperte * (difficile ? 2.5 : 1.5) * Math.max(0, 5 - forza) + fermate * 45;
   if (c.phase === 7) {
     const punti = c.effect_code ? DANNI_K7[c.effect_code].punti : 1;
     return 80 + punti * 15 + forza * 3 - rischio - c.cost;

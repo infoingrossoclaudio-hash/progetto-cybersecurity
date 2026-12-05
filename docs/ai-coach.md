@@ -69,7 +69,10 @@ per i ∈ inizi: visita([i])
 | `'SEVERE'` senza falle gravi note | come sopra, con `p` = probabilità di almeno una falla Alta/Critica nelle aree ignote |
 | `K7-07` | escluso (richiede pazienti già violati) |
 | Fase ≥ 3: forza prevista = `max(0, score + modProfilo noto)` | se 0, percorso scartato |
-| Red: difesa rivelata della stessa categoria con forza ≥ forza prevista | percorso scartato |
+| Red: difesa rivelata (+ supporti / forza osservata nei log) con forza ≥ forza prevista, oppure carta bruciata nel round | percorso scartato |
+| Red: carta già bloccata nei turni precedenti (`v.registro`) | penalità crescente (`rischio +6` per blocco) per spingere a variare vettore |
+| `K7` già presente in `v.red.catena` | esclusa dai nuovi percorsi (non viene più riproposta dopo l'esecuzione) |
+| Scorciatoia diretta a 2 passi `Fase 1 → Fase 7` | penalità `-14` sul punteggio a favore di Kill Chain multi-stadio realistiche |
 | Blue: difesa propria con forza ≥ forza prevista | passo marcato `copertoDa` (non scartato: il Red non la vede) |
 | Fase ≥ 3, altrimenti | rischio `+ 0.8 · max(0, 5 − forza)` |
 
