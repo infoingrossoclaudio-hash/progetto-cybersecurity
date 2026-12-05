@@ -201,7 +201,8 @@ function costruisciPercorso(v: GameVista, ids: string[], cond: readonly Condizio
   const finale = RED_CARDS[ids[ids.length - 1]];
   const punti = finale.effect_code ? DANNI_K7[finale.effect_code].punti : 1;
   const risorseRound = Math.max(1, THREAT_AGENTS_CONFIG[v.threatAgent].resources);
-  const roundStimati = Math.max(1, Math.ceil(Math.max(0, costo - v.red.risorse) / risorseRound) + 1);
+  const fasiDaFare = new Set(passi.filter((p) => !p.fatto).map((p) => p.fase)).size;
+  const roundStimati = Math.max(1, fasiDaFare, Math.ceil(Math.max(0, costo - v.red.risorse) / risorseRound) + 1);
   const categorie = [...new Set(passi.filter((p) => p.fase >= 3 && p.categoria).map((p) => p.categoria!))];
   const punteggio = punti * 6 - costo - rischio * 1.5 - passi.filter((p) => !p.fatto).length * 0.5;
   return {

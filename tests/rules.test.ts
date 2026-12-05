@@ -73,7 +73,7 @@ describe('BREACH v4 — regole', () => {
     expect(motivoCartaRed(s, 'K4-02').tipo).toBe('bruciata');
   });
 
-  it('attacco riuscito: entra nella catena e sblocca le fasi successive', () => {
+  it('attacco riuscito: entra nella catena e sblocca le fasi successive dal round dopo', () => {
     let s = base();
     s.fase = 'TURNO_RED';
     s.red.risorse = 10;
@@ -82,7 +82,29 @@ describe('BREACH v4 — regole', () => {
     s = applica(s, { type: 'RED_COMPRA', cardId: 'K3-01' });
     expect(s.ultimoEsito?.riuscito).toBe(true);
     expect(s.red.catena).toContain('K3-01');
+    // Nello stesso turno la fase K4 è bloccata dal limite "1 fase a turno"
+    expect(motivoCartaRed(s, 'K4-01').tipo).toBe('fase_usata');
+    // Al round successivo diventa acquistabile
+    s = applica(s, { type: 'RED_TERMINA_TURNO' });
+    s = applica(s, { type: 'BLUE_TERMINA_TURNO' });
+    s.red.risorse = 10;
     expect(motivoCartaRed(s, 'K4-01').tipo).toBe('ok');
+  });
+
+  it('vincolo 1 fase a turno: se Red fa Ricognizione (K1) non può comprare K2 nello stesso turno', () => {
+    let s = base();
+    s.fase = 'TURNO_RED';
+    s.red.risorse = 10;
+    s = applica(s, { type: 'RED_USA_K1', cardId: 'K1-02', targetAreas: ['WEB'] });
+    expect(s.red.faseGiocataQuestoRound).toBe(1);
+    expect(s.red.catena).toContain('K1-02');
+    // K2-01 è sbloccata da K1-02, ma bloccata fino al prossimo turno
+    expect(motivoCartaRed(s, 'K2-01')).toEqual({ tipo: 'fase_usata', fase: 1 });
+    // Dal turno successivo è acquistabile
+    s = applica(s, { type: 'RED_TERMINA_TURNO' });
+    s = applica(s, { type: 'BLUE_TERMINA_TURNO' });
+    expect(s.red.faseGiocataQuestoRound).toBeNull();
+    expect(motivoCartaRed(s, 'K2-01').tipo).toBe('ok');
   });
 
   it('il Blue può aggiungere una Risposta quando serve a fermare l\'attacco', () => {

@@ -48,6 +48,7 @@ export function vista(state: GameState, player: PlayerSide): GameVista {
       catena: [...state.red.catena],
       bruciateQuestoRound: [...state.red.bruciateQuestoRound],
       strumentiUsatiQuestoRound: isRed ? [...state.red.strumentiUsatiQuestoRound] : [],
+      faseGiocataQuestoRound: state.red.faseGiocataQuestoRound,
       xforceAttivo: isRed ? state.red.xforceAttivo : false,
       attacchiFattiQuestoRound: state.red.attacchiFattiQuestoRound,
       disponibili: isRed || state.blue.vedeOpzioniRed ? carteSbloccateRed(state) : null,

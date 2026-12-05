@@ -20,7 +20,7 @@ File principali: `src/engine/types.ts`, `rules.ts`, `reducer.ts`, `vista.ts`, `r
 | `fase` | `Phase` | `TURNO_BLUE` · `TURNO_RED` · `RISPOSTA_BLUE` · `FINE_PARTITA` |
 | `threatAgent` | `ThreatAgentId` | Livello: risorse/round, punti vittoria, attacchi/round |
 | `superficie` | `Record<AreaId, AreaSurfaceState>` | Per area: `vulnId`, `chiusa`, `vistaDalRed`, `vistaDalBlue`, `cubettoRosso` |
-| `red` | oggetto | `risorse`, `catena` (carte acquisite, in ordine), `bruciateQuestoRound`, `strumentiUsatiQuestoRound`, `xforceAttivo`, `attacchiFattiQuestoRound` |
+| `red` | oggetto | `risorse`, `catena` (carte acquisite, in ordine), `bruciateQuestoRound`, `strumentiUsatiQuestoRound`, `xforceAttivo`, `attacchiFattiQuestoRound`, `faseGiocataQuestoRound` |
 | `blue` | oggetto | `budget`, `mano`, `mazzo`, `scarti`, `slot` (max 5, con flag `rivelata`), `irPlanAttivo`, `vedeOpzioniRed` |
 | `pazienti` | `PatientState[]` | 8 pazienti con `value`, `trust`, `violato`, `uscito` |
 | `fatturato`, `puntiCartelle` | `number` | Metriche di vittoria |
@@ -62,7 +62,7 @@ stateDiagram-v2
 ```
 red.risorse   ← min(red.risorse, 2) + agent.resources       // max 2 di riporto
 blue.budget   ← min(blue.budget, 2) + 5
-reset: strumentiUsati, bruciate, attacchiFatti, irPlanAttivo, vedeOpzioniRed
+reset: strumentiUsati, bruciate, attacchiFatti, faseGiocataQuestoRound, irPlanAttivo, vedeOpzioniRed
 blue: mano → scarti, pesca 5 (rimescola gli scarti se il mazzo è vuoto)
 fase ← TURNO_BLUE
 ```
@@ -70,23 +70,24 @@ fase ← TURNO_BLUE
 | Livello | `resources` | `winPts` | `maxAttacks` |
 |---|---|---|---|
 | Script kiddie | 4 | 4 | 2 |
-| Criminalità organizzata | 5 | 4 | 2 |
-| APT | 6 | 13 | 2 |
+| Criminalità organizzata | 5 | 5 | 2 |
+| APT | 7 | 6 | 2 |
 
 ## Regole del Red
 
 ### Albero della Kill Chain
 
-Ogni carta definisce `unlocks: string[]`. L'insieme sbloccato è l'unione degli `unlocks` delle carte in `red.catena` (`getUnlockedSet`). Una carta di fase 2-7 è acquistabile se `motivoCartaRed(state, id).tipo === 'ok'`, cioè nell'ordine:
+Ogni carta definisce `unlocks: string[]`. L'insieme sbloccato è l'unione degli `unlocks` delle carte in `red.catena` (`getUnlockedSet`). **Vincolo di ritmo (1 fase per turno):** in un singolo turno il Red può giocare solo carte appartenenti alla **stessa fase** della Kill Chain (`red.faseGiocataQuestoRound`); ad esempio, se usa una carta di Ricognizione (K1), le carte di fase 2 (Armamento) si sbloccano ma diventano giocabili dal round successivo. Una carta di fase 2-7 è acquistabile se `motivoCartaRed(state, id).tipo === 'ok'`, cioè nell'ordine:
 
 1. è sbloccata e non già in catena (le carte di fase 7 si possono ripetere);
-2. `requires_vuln` soddisfatto: almeno una delle falle richieste è in un'area `vistaDalRed && !chiusa`; per `'SEVERE'` basta una falla nota aperta di severità Alta o Critica;
-3. `K7-07` richiede almeno un paziente violato e non uscito;
-4. non bruciata in questo round (fermata in precedenza);
-5. per fase ≥ 3: `attacchiFattiQuestoRound < maxAttacks`;
-6. `cost ≤ risorse`.
+2. coerenza di fase del round: `faseGiocataQuestoRound === null || faseGiocataQuestoRound === c.phase`;
+3. `requires_vuln` soddisfatto: almeno una delle falle richieste è in un'area `vistaDalRed && !chiusa`; per `'SEVERE'` basta una falla nota aperta di severità Alta o Critica;
+4. `K7-07` richiede almeno un paziente violato e non uscito;
+5. non bruciata in questo round (fermata in precedenza);
+6. per fase ≥ 3: `attacchiFattiQuestoRound < maxAttacks`;
+7. `cost ≤ risorse`.
 
-Le carte K1 (ricognizione) si usano con `RED_USA_K1`: una volta per round ciascuna, rivelano aree (`peek`), vengono aggiunte alla catena alla prima esecuzione e sbloccano le K2. Le K1 "attive" lasciano un marcatore (`cubettoRosso`) e, se il Blue ha una difesa nella categoria corrispondente, rivelano le stesse aree anche al Blue. Gli strumenti web (`K1-10..12`) sono neutralizzati dal WAF (`BP-04`).
+Le carte K1 (ricognizione) si usano con `RED_USA_K1` (solo se `faseGiocataQuestoRound === null || faseGiocataQuestoRound === 1`): una volta per round ciascuna, rivelano aree (`peek`), vengono aggiunte alla catena alla prima esecuzione e sbloccano le K2. Le K1 "attive" lasciano un marcatore (`cubettoRosso`) e, se il Blue ha una difesa nella categoria corrispondente, rivelano le stesse aree anche al Blue. Gli strumenti web (`K1-10..12`) sono neutralizzati dal WAF (`BP-04`).
 
 ### Forza di un attacco
 

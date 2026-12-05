@@ -4,6 +4,11 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ## 2026-12-05
 
+### Regola 1 fase Kill Chain per turno Red + Ribilanciamento Monte Carlo (4500 partite)
+- **Massimo 1 fase della Kill Chain a turno per il Red (`src/engine/types.ts`, `rules.ts`, `reducer.ts`, `vista.ts`, `planner.ts`):** aggiunto `red.faseGiocataQuestoRound` (resettato ad ogni `inizioRound`). Giocare una carta di Ricognizione (K1) fissa il turno sulla fase 1 — quindi le carte K2 si sbloccano ma diventano giocabili dal turno successivo (e analogamente per qualsiasi transizione K2→K3, K3→K4, …, K6→K7). È comunque consentito giocare più carte della **stessa fase** nel medesimo turno entro i limiti di risorse e `maxAttacks`.
+- **Feedback UI & stima turni (`GameBoard.tsx`, `killChainGuide.ts`, `planner.ts`):** etichetta `1 fase/turno` sulle carte bloccate di fase diversa, messaggi guida chiari sia nel tab Ricognizione sia nel tab Kill Chain e stima `roundStimati` aggiornata al numero di fasi distinte residue.
+- **Ribilanciamento Threat Agent (`src/engine/data.ts`, `tests/balance.test.ts`):** tarati i parametri per compensare il nuovo ritmo a fasi (`Script kiddie`: 4 ris./4 pt → **33,6%** Red; `Criminalità organizzata`: 5 ris./5 pt → **46,4%** Red; `APT`: 7 ris./6 pt → **52,9%** Red su 1.500 partite per livello). Aggiunto test dedicato in `tests/rules.test.ts` e aggiornato [motore.md](motore.md).
+
 ### Kill Chain orientata da HexStrike AI + Fix percentuali & pre-caricamento telemetria
 - **HexStrike integrato nel pianificatore Kill Chain (`src/engine/planner.ts`, `PercorsiCoach.tsx`, `AiAdvisorPanel.tsx`):** i tool reali restituiti da HexStrike AI (`nmap`, `httpx`, `katana`, `nikto`, `sqlmap`, `hydra`) vengono ora pre-caricati all'apertura del pannello e passati a `pianificaPercorsi(vista, hexStrikeTools)`, che alza la priorità dei percorsi legali allineati al target reale `bersaglio` mostrando il badge `HEXSTRIKE: ...` sui percorsi, mentre `planner.ts` garantisce zero mosse illegali.
 - **Fix percentuali probabilità HexStrike (`AiAdvisorPanel.tsx`):** corretto doppio `* 100` sulle probabilità già espresse in 0–100 (es. `5600%` → `56%`) sia nella lista carte consigliate sia nel box *Adattamento dinamico*.

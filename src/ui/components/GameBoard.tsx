@@ -65,6 +65,7 @@ function bloccoBreve(v: GameVista, cardId: string): string {
   if (m.startsWith('Prima serve')) return 'Serve fase prima';
   if (m.startsWith('Serve la falla') || m.startsWith('Serve una falla')) return 'Serve falla';
   if (m.startsWith('Costa')) return 'Poche risorse';
+  if (m.startsWith('Hai già giocato la fase')) return '1 fase/turno';
   if (m.startsWith('Hai già fatto')) return 'Max attacchi';
   if (m.startsWith('Fermata')) return 'Fermata';
   if (m.startsWith('È già')) return 'In catena';
@@ -988,7 +989,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   return (
                     <div className="scratch-cards-row" data-tour="recon">
                       <div className="kc-tree-empty" style={{ width: '100%' }}>
-                        Nessuna ricognizione disponibile ora. Passa al tab &quot;2–7 · Kill Chain&quot; o termina il turno.
+                        {vista.red.faseGiocataQuestoRound !== null && vista.red.faseGiocataQuestoRound !== 1
+                          ? `Hai già giocato la fase K${vista.red.faseGiocataQuestoRound} in questo turno (massimo 1 fase della Kill Chain per round). Termina il turno o resta sulla fase K${vista.red.faseGiocataQuestoRound}.`
+                          : 'Nessuna ricognizione disponibile ora. Passa al tab "2–7 · Kill Chain" o termina il turno.'}
                       </div>
                     </div>
                   );
@@ -1010,7 +1013,17 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                         size="compact"
                         playable={canUse}
                         recommended={isRec}
-                        disabledReason={!canUse ? (vista.red.strumentiUsatiQuestoRound.includes(c.id) ? 'Già usato' : c.cost > vista.red.risorse ? 'Risorse' : 'Serve falla') : undefined}
+                        disabledReason={
+                          !canUse
+                            ? vista.red.faseGiocataQuestoRound !== null && vista.red.faseGiocataQuestoRound !== 1
+                              ? '1 fase/turno'
+                              : vista.red.strumentiUsatiQuestoRound.includes(c.id)
+                                ? 'Già usato'
+                                : c.cost > vista.red.risorse
+                                  ? 'Risorse'
+                                  : 'Serve falla'
+                            : undefined
+                        }
                         onClick={() => handleK1Click(c.id)}
                         onInspect={(id) => handleInspect('Red', id)}
                       />
@@ -1083,7 +1096,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               <div className="kc-tree-empty">
                 {Object.keys(alberoRed).length === 0
                   ? 'Nessuna carta sbloccata: usa prima la Ricognizione.'
-                  : 'Nessuna carta acquistabile con le risorse attuali (premi "Mostra tutte" per vederle).'}
+                  : vista.red.faseGiocataQuestoRound !== null
+                    ? `Hai già giocato la fase K${vista.red.faseGiocataQuestoRound} in questo turno (massimo 1 fase della Kill Chain per round). Termina il turno per avanzare alla fase successiva (o premi "Mostra tutte").`
+                    : 'Nessuna carta acquistabile con le risorse attuali (premi "Mostra tutte" per vederle).'}
               </div>
             ) : (() => {
               const chainItems = unlockedChainIds.map((cid) => {

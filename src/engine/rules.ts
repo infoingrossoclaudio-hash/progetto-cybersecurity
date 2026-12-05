@@ -41,7 +41,8 @@ export type MotivoBlocco =
   | { tipo: 'bruciata' }
   | { tipo: 'nessun_violato' }
   | { tipo: 'risorse' }
-  | { tipo: 'max_attacchi' };
+  | { tipo: 'max_attacchi' }
+  | { tipo: 'fase_usata'; fase: number };
 
 /** Perché una carta di fase 2-7 si può (o non si può) comprare adesso. */
 export function motivoCartaRed(state: GameState, cardId: string): MotivoBlocco {
@@ -58,6 +59,9 @@ export function motivoCartaRed(state: GameState, cardId: string): MotivoBlocco {
   }
   if (cardId === 'K7-07' && !state.pazienti.some((p) => p.violato && !p.uscito)) return { tipo: 'nessun_violato' };
   if (state.red.bruciateQuestoRound.includes(cardId)) return { tipo: 'bruciata' };
+  if (state.red.faseGiocataQuestoRound !== null && state.red.faseGiocataQuestoRound !== c.phase) {
+    return { tipo: 'fase_usata', fase: state.red.faseGiocataQuestoRound };
+  }
   if (c.phase >= 3 && state.red.attacchiFattiQuestoRound >= THREAT_AGENTS_CONFIG[state.threatAgent].maxAttacks) {
     return { tipo: 'max_attacchi' };
   }
@@ -65,12 +69,12 @@ export function motivoCartaRed(state: GameState, cardId: string): MotivoBlocco {
   return { tipo: 'ok' };
 }
 
-/** Carte sbloccate e con i requisiti soddisfatti (anche se mancano Risorse o attacchi nel round). */
+/** Carte sbloccate e con i requisiti soddisfatti (anche se mancano Risorse, attacchi o la fase del round è già usata). */
 export function carteSbloccateRed(state: GameState): string[] {
   const unl = getUnlockedSet(state.red.catena);
   return [...unl].filter((id) => {
     const m = motivoCartaRed(state, id);
-    return m.tipo === 'ok' || m.tipo === 'risorse' || m.tipo === 'max_attacchi' || m.tipo === 'bruciata';
+    return m.tipo === 'ok' || m.tipo === 'risorse' || m.tipo === 'max_attacchi' || m.tipo === 'bruciata' || m.tipo === 'fase_usata';
   });
 }
 
@@ -82,6 +86,7 @@ export function carteAcquistabiliRed(state: GameState): string[] {
 export function k1Utilizzabile(state: GameState, cardId: string): boolean {
   const c = RED_CARDS[cardId];
   if (!c || c.phase !== 1) return false;
+  if (state.red.faseGiocataQuestoRound !== null && state.red.faseGiocataQuestoRound !== 1) return false;
   if (state.red.strumentiUsatiQuestoRound.includes(cardId)) return false;
   if (c.cost > state.red.risorse) return false;
   if (c.xforce && (state.red.xforceAttivo || !hasAnyOpenRedVuln(state, false))) return false;

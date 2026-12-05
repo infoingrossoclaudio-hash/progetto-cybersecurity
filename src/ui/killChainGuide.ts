@@ -100,6 +100,9 @@ export function motivoBloccoRed(v: GameVista, cardId: string): string | null {
   }
   if (cardId === 'K7-07' && !v.pazienti.some((p) => p.violato && !p.uscito)) return 'Serve almeno un paziente con la cartella già violata.';
   if (v.red.bruciateQuestoRound.includes(cardId)) return 'Fermata in questo round: riprova dal prossimo.';
+  if (v.red.faseGiocataQuestoRound !== null && v.red.faseGiocataQuestoRound !== c.phase) {
+    return `Hai già giocato la fase K${v.red.faseGiocataQuestoRound} in questo turno: una sola fase della Kill Chain per round.`;
+  }
   if (c.phase >= 3 && v.red.attacchiFattiQuestoRound >= THREAT_AGENTS_CONFIG[v.threatAgent].maxAttacks) return 'Hai già fatto tutti gli attacchi di questo round.';
   if (c.cost > v.red.risorse) return `Costa ${c.cost} risorse, ne hai ${v.red.risorse}.`;
   return null;

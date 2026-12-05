@@ -196,6 +196,8 @@ export interface GameState {
     /** Carte fermate in questo round: non si possono riprovare fino al prossimo. */
     bruciateQuestoRound: string[];
     strumentiUsatiQuestoRound: string[];
+    /** Fase della Kill Chain (1-7) già giocata dal Red in questo round (null = nessuna). */
+    faseGiocataQuestoRound: number | null;
     xforceAttivo: boolean;
     attacchiFattiQuestoRound: number;
   };
@@ -284,6 +286,8 @@ export interface GameVista {
     catena: string[];
     bruciateQuestoRound: string[];
     strumentiUsatiQuestoRound: string[];
+    /** Fase della Kill Chain (1-7) già giocata dal Red in questo round (null = nessuna). */
+    faseGiocataQuestoRound: number | null;
     xforceAttivo: boolean;
     attacchiFattiQuestoRound: number;
     /** Carte acquistabili adesso (null se nascoste a questo giocatore). */

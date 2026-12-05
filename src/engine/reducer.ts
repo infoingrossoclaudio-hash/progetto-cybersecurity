@@ -130,6 +130,7 @@ function inizioRound(state: GameState): void {
   const agent = THREAT_AGENTS_CONFIG[state.threatAgent];
   state.red.risorse = Math.min(state.red.risorse, 2) + agent.resources;
   state.red.strumentiUsatiQuestoRound = [];
+  state.red.faseGiocataQuestoRound = null;
   state.red.bruciateQuestoRound = [];
   state.red.attacchiFattiQuestoRound = 0;
   state.blue.budget = Math.min(state.blue.budget, 2) + 5;
@@ -201,7 +202,7 @@ export function creaStato(options: SetupOptions = {}): GameState {
     fase: 'TURNO_BLUE',
     threatAgent: agent,
     superficie,
-    red: { risorse: 0, catena: [], bruciateQuestoRound: [], strumentiUsatiQuestoRound: [], xforceAttivo: false, attacchiFattiQuestoRound: 0 },
+    red: { risorse: 0, catena: [], bruciateQuestoRound: [], strumentiUsatiQuestoRound: [], faseGiocataQuestoRound: null, xforceAttivo: false, attacchiFattiQuestoRound: 0 },
     blue: { budget: 0, mano: [], mazzo, scarti: [], slot: [], irPlanAttivo: false, vedeOpzioniRed: false },
     pazienti,
     fatturato: 25,
@@ -581,6 +582,7 @@ export function applica(prevState: GameState, action: GameAction): GameState {
       if (!k1Utilizzabile(state, action.cardId)) throw new Error('Strumento non utilizzabile');
       state.red.risorse -= c.cost;
       state.red.strumentiUsatiQuestoRound.push(c.id);
+      state.red.faseGiocataQuestoRound = 1;
       if (c.xforce) state.red.xforceAttivo = true;
 
       const waf = haSlot(state, 'BP-04') && c.webtool;
@@ -666,6 +668,7 @@ export function applica(prevState: GameState, action: GameAction): GameState {
       if (m.tipo !== 'ok') throw new Error(`Carta ${action.cardId} non acquistabile (${m.tipo})`);
       const c = RED_CARDS[action.cardId];
       state.red.risorse -= c.cost;
+      state.red.faseGiocataQuestoRound = c.phase;
 
       if (c.phase === 2) {
         state.red.catena.push(c.id);
