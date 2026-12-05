@@ -77,6 +77,19 @@ function formatVulnRequirement(req: string | string[]): string {
   return VULNS_BY_SIM_ID[req]?.name ?? req;
 }
 
+function inferRedTargetBadge(c: (typeof RED_CARDS)[string]): string | null {
+  if (c.categoria) return CAT_LABEL[c.categoria];
+  if (Array.isArray(c.peek) && c.peek.length > 0) return c.peek.slice(0, 2).join(' · ');
+  if (c.peek === 'dorks') return 'WEB · RETE';
+  if (Array.isArray(c.requires_vuln)) {
+    const areas = [...new Set(c.requires_vuln.map((v) => VULNS_BY_SIM_ID[v]?.area).filter((a): a is Exclude<typeof a, undefined | '(una per area)'> => Boolean(a) && a !== '(una per area)'))];
+    if (areas.length > 0) return areas.slice(0, 2).join(' · ');
+  }
+  const nextCats = [...new Set(c.unlocks.map((u) => RED_CARDS[u]?.categoria).filter((x): x is NonNullable<typeof x> => Boolean(x)))];
+  if (nextCats.length > 0) return CAT_LABEL[nextCats[0]];
+  return null;
+}
+
 export const CardView: React.FC<CardViewProps> = ({
   side,
   cardId,
@@ -124,13 +137,12 @@ export const CardView: React.FC<CardViewProps> = ({
           style={{ backgroundColor: theme.accent }}
         />
 
-        {recommended && <div className="ygo-rec-ribbon">CONSIGLIATA</div>}
-
-        {/* Phase Name & Cost Ticket */}
+        {/* Phase Name, Recommended Pill & Cost Ticket */}
         <div className="dossier-serial-bar">
           <span className="dossier-serial-code" style={{ color: theme.accent }}>
             {theme.label}
           </span>
+          {recommended && <span className="ygo-rec-ribbon">CONSIGLIATA</span>}
           <span
             className={`dossier-cost-ticket ${isDiscounted ? 'cost-discounted' : 'cost-red'}`}
             title={`Costo: ${cost} risorse${isDiscounted ? ` (scontato da ${c.cost})` : ''}`}
@@ -207,13 +219,22 @@ export const CardView: React.FC<CardViewProps> = ({
         {/* Footer: Readable Traces & Rubber-Stamp Attack Score */}
         <div className="ygo-stat-footer">
           <div className="ygo-traces-wrap">
-            {c.categoria ? (
-              <span className="ygo-trace-chip ygo-trace-red" title={catTip(c.categoria)}>
-                {CAT_LABEL[c.categoria]}
-              </span>
-            ) : (
-              !isCompact && <span className="dossier-quiet-tag">{c.phase === 1 && c.active ? 'LASCIA TRACCE' : 'SILENZIOSA'}</span>
-            )}
+            {(() => {
+              const targetBadge = inferRedTargetBadge(c);
+              if (targetBadge) {
+                return (
+                  <span
+                    className="ygo-trace-chip ygo-trace-red"
+                    title={c.categoria ? catTip(c.categoria) : `Area bersaglio: ${targetBadge}`}
+                  >
+                    {targetBadge}
+                  </span>
+                );
+              }
+              return !isCompact ? (
+                <span className="dossier-quiet-tag">{c.phase === 1 && c.active ? 'LASCIA TRACCE' : 'SILENZIOSA'}</span>
+              ) : null;
+            })()}
           </div>
           <span className={`dossier-stat-stamp ${c.score !== null ? 'stamp-atk' : 'stamp-phase'}`}>
             {c.score !== null

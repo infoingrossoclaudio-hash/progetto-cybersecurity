@@ -66,6 +66,70 @@ interface AiAdvisorPanelProps {
   highlightedAction?: GameAction | null;
 }
 
+const HEXSTRIKE_TOOL_MAP: Record<string, { cardId: string; label: string; explain: string }> = {
+  nmap: {
+    cardId: 'K1-09',
+    label: 'K1-09 Nmap (Scansione porte & servizi)',
+    explain: 'Scansiona porte TCP aperte e versioni dei servizi esposti (es. Apache/PHP) per individuare superfici vulnerabili.',
+  },
+  httpx: {
+    cardId: 'K1-02',
+    label: 'K1-02 theHarvester / Ricognizione HTTP',
+    explain: 'Rileva endpoint web attivi, header HTTP e tecnologie server (equivalente alle carte di ricognizione Web).',
+  },
+  katana: {
+    cardId: 'K1-10',
+    label: 'K1-10 Dirb (Crawling & enumerazione directory)',
+    explain: 'Mappa pagine nascoste, directory amministrative (/admin, /backup) e form di login sul portale clinico.',
+  },
+  dirb: {
+    cardId: 'K1-10',
+    label: 'K1-10 Dirb (Enumerazione directory web)',
+    explain: 'Cerca percorsi e file non linkati pubblicamente sul server web bersaglio.',
+  },
+  gobuster: {
+    cardId: 'K1-10',
+    label: 'K1-10 Dirb (Enumerazione directory web)',
+    explain: 'Scopre endpoint nascosti sul web server mediante dizionario.',
+  },
+  ffuf: {
+    cardId: 'K1-10',
+    label: 'K1-10 Dirb (Fuzzing & directory web)',
+    explain: 'Individua risorse web non protette o parametri esposti.',
+  },
+  nikto: {
+    cardId: 'K1-12',
+    label: 'K1-12 Nikto (Analisi vulnerabilità web)',
+    explain: 'Verifica configurazioni errate di Apache, file sensibili esposti e header di sicurezza mancanti.',
+  },
+  wpscan: {
+    cardId: 'K1-11',
+    label: 'K1-11 WPScan (Analisi CMS & plugin)',
+    explain: 'Controlla versioni obsolete o plugin vulnerabili sul portale applicativo.',
+  },
+  sqlmap: {
+    cardId: 'K4-03',
+    label: 'K4-03 SQL Injection (Accesso database)',
+    explain: 'Sfrutta input non sanificati (es. pagina referti) per estrarre dati dal database.',
+  },
+  hydra: {
+    cardId: 'K4-05',
+    label: 'K4-05 Credential stuffing (Brute-force login)',
+    explain: 'Testa combinazioni di credenziali contro il portale di accesso.',
+  },
+};
+
+function mapHexStrikeStep(tool: string): { cardId: string; label: string; explain: string } {
+  const key = tool.trim().toLowerCase().split(/[\s(:-]/)[0];
+  return (
+    HEXSTRIKE_TOOL_MAP[key] ?? {
+      cardId: 'K1-09',
+      label: `K1-09 Nmap (equivalente a ${tool})`,
+      explain: 'Sonda di ricognizione attiva sulla superficie esposta del bersaglio.',
+    }
+  );
+}
+
 function renderHighlightedLog(output: string): React.ReactNode {
   const tokenRe = /(\bopen\b|\bfiltered\b|\bclosed\b|CVE-\d{4}-\d+|\b(?:CRITICAL|HIGH|VULNERABLE)\b|\b(?:apache|httpd|mysql|mariadb|ssh|http|https|php|smb|ftp|telnet)\b)/gi;
   return output.split('\n').map((line, lineIdx) => {
@@ -610,8 +674,15 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
                 <strong style={{ color: '#ff7b72' }}>{hexIntel.riskLevel.toUpperCase()}</strong>
               </div>
               {hexIntel.steps.length > 0 && (
-                <div style={{ marginTop: 3, fontFamily: 'var(--font-mono)', fontSize: '0.64rem', color: '#9aa4af' }}>
-                  Catena HexStrike: {hexIntel.steps.map((s) => `${s.tool} (${s.prob}%)`).join(' → ')}
+                <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <div style={{ fontSize: '0.66rem', fontWeight: 700, color: '#e2e8f0' }}>
+                    Carte consigliate da HexStrike sul bersaglio reale:
+                  </div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.67rem', color: '#cbd5e1', lineHeight: 1.45 }}>
+                    {hexIntel.steps
+                      .map((s) => `${mapHexStrikeStep(s.tool).label} (${Math.round(s.prob * 100)}%)`)
+                      .join(' → ')}
+                  </div>
                 </div>
               )}
             </div>
@@ -623,11 +694,11 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
           {hexProbe && (
             <div
               style={{
-                padding: '6px 8px',
+                padding: '8px 10px',
                 borderRadius: 4,
-                background: hexProbe.blocked ? 'rgba(46, 160, 67, 0.14)' : 'rgba(9, 13, 18, 0.9)',
-                border: `1px solid ${hexProbe.blocked ? '#2ea043' : '#30363d'}`,
-                fontSize: '0.66rem',
+                background: hexProbe.blocked ? 'rgba(46, 160, 67, 0.14)' : 'rgba(9, 13, 18, 0.94)',
+                border: `1px solid ${hexProbe.blocked ? '#2ea043' : '#334155'}`,
+                fontSize: '0.7rem',
               }}
             >
               {hexProbe.ok ? (
@@ -636,18 +707,22 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
                     <span>
                       {hexProbe.cardId} · {hexProbe.tool} {hexProbe.blocked ? '(BLOCCATO DA BLUE)' : ''}
                     </span>
-                    <span style={{ fontFamily: 'var(--font-mono)', color: '#8b949e' }}>{hexProbe.elapsedSec}s</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', color: '#94a3b8' }}>{hexProbe.elapsedSec}s</span>
                   </div>
-                  <div style={{ color: '#e6edf3', marginTop: 2 }}>{hexProbe.summary}</div>
+                  <div style={{ color: '#e2e8f0', marginTop: 3, lineHeight: 1.4 }}>{hexProbe.summary}</div>
                   {hexProbe.output && (
                     <pre
                       style={{
-                        margin: '5px 0 0',
-                        maxHeight: 112,
+                        margin: '6px 0 0',
+                        padding: '7px 9px',
+                        maxHeight: 140,
                         overflow: 'auto',
+                        background: '#060a10',
+                        border: '1px solid #1e293b',
+                        borderRadius: 4,
                         fontFamily: 'var(--font-mono)',
-                        fontSize: '0.68rem',
-                        lineHeight: 1.45,
+                        fontSize: '0.7rem',
+                        lineHeight: 1.5,
                         color: '#cbd5e1',
                         whiteSpace: 'pre-wrap',
                       }}
@@ -655,6 +730,31 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
                       {renderHighlightedLog(hexProbe.output)}
                     </pre>
                   )}
+                  <div
+                    style={{
+                      marginTop: 7,
+                      padding: '6px 8px',
+                      borderRadius: 4,
+                      background: 'rgba(15, 23, 42, 0.85)',
+                      borderLeft: `3px solid ${hexProbe.blocked ? '#3fb950' : '#38bdf8'}`,
+                      fontSize: '0.68rem',
+                      lineHeight: 1.45,
+                      color: '#cbd5e1',
+                    }}
+                  >
+                    <strong style={{ color: hexProbe.blocked ? '#4ade80' : '#7dd3fc', display: 'block', marginBottom: 2 }}>
+                      COSA TI COMUNICA HEXSTRIKE (GUIDA DIDATTICA)
+                    </strong>
+                    {hexProbe.blocked ? (
+                      <span>
+                        Il traffico verso <code>bersaglio</code> è stato <strong>respinto dal firewall iptables del Blue Team</strong>. In uno scenario reale significa che le regole di filtraggio stanno bloccando l&apos;IP sorgente dell&apos;attaccante: devi cambiare vettore (es. phishing o fornitore esterno) anziché insistere sulla stessa scansione di rete.
+                      </span>
+                    ) : (
+                      <span>
+                        {mapHexStrikeStep(hexProbe.tool ?? 'nmap').explain} Le righe evidenziate in <strong style={{ color: '#4ade80' }}>verde</strong> indicano porte o servizi raggiungibili; quelle in <strong style={{ color: '#fbbf24' }}>ambra</strong>/<strong style={{ color: '#f87171' }}>rosso</strong> segnalano tecnologie o vulnerabilità sfruttabili nella fase successiva della Kill Chain.
+                      </span>
+                    )}
+                  </div>
                 </>
               ) : (
                 <div style={{ color: '#f85149' }}>HexStrike non raggiungibile: {hexProbe.error}</div>
@@ -691,10 +791,10 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
               <div style={{ fontSize: '0.66rem', fontWeight: 800, color: '#ff7b72', letterSpacing: '0.04em', marginBottom: 3 }}>
                 ADATTAMENTO DINAMICO QWEN + HEXSTRIKE (CATENA: {vista.red.catena.length ? vista.red.catena.join(' → ') : 'inizio'})
               </div>
-              <div style={{ color: '#c9d1d9' }}>
-                Superficie live: rischio <strong>{hexIntel.riskLevel ?? 'alto'}</strong> ({hexIntel.attackSurfaceScore ?? '?'}/10) · Prossimo vettore consigliato:{' '}
-                <span style={{ color: '#e6edf3' }}>
-                  {hexIntel.steps[0].tool} — {hexIntel.steps[0].outcome} ({Math.round(hexIntel.steps[0].prob * 100)}%)
+              <div style={{ color: '#cbd5e1' }}>
+                Superficie live: rischio <strong>{hexIntel.riskLevel ?? 'alto'}</strong> ({hexIntel.attackSurfaceScore ?? '?'}/10) · Prossima carta consigliata:{' '}
+                <span style={{ color: '#f8fafc', fontWeight: 600 }}>
+                  {mapHexStrikeStep(hexIntel.steps[0].tool).label} ({Math.round(hexIntel.steps[0].prob * 100)}%)
                 </span>
               </div>
             </div>

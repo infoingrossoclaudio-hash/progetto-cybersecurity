@@ -1090,21 +1090,18 @@ body,
 }
 
 .ygo-rec-ribbon {
-  position: absolute;
-  top: 4px;
-  right: 4px;
+  position: static;
   background: #0891b2;
   color: #ecfeff;
   border: 1px solid #67e8f9;
   font-family: var(--font-display);
-  font-size: 0.58rem;
+  font-size: 0.5rem;
   font-weight: 800;
-  padding: 1px 5px;
+  padding: 1px 4px;
   border-radius: 2px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   white-space: nowrap;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-  z-index: 5;
+  flex-shrink: 0;
 }
 
 /* Category Label & Plague Inc. DNA/Cost Bubble */
@@ -3682,12 +3679,13 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 12px;
+  gap: 6px;
+  padding: 4px 10px;
   background: linear-gradient(180deg, #343a42 0%, #21252a 100%);
   border-bottom: 2px solid #101316;
   flex-shrink: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-height: 40px;
 }
 
 .slim-hud-left,
@@ -3696,8 +3694,8 @@ body,
 .slim-hud-turn {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
 }
 
 .slim-pill {
@@ -4412,12 +4410,12 @@ body,
 /*  Uniform Top-Right HUD Buttons & Recommended Card Hover Popover     */
 /* =================================================================== */
 .hud-uniform-btn {
-  min-width: 158px !important;
-  height: 40px !important;
-  padding: 0 14px !important;
-  font-size: 0.82rem !important;
+  min-width: auto !important;
+  height: 32px !important;
+  padding: 0 10px !important;
+  font-size: 0.74rem !important;
   font-weight: 800 !important;
-  letter-spacing: 0.05em !important;
+  letter-spacing: 0.04em !important;
   border-top: 2px solid #737f8c !important;
   border-bottom: 2px solid #737f8c !important;
   border-left: 2px solid #59636e !important;

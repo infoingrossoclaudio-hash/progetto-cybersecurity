@@ -294,11 +294,23 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               areas.add(p);
             }
           }
+        } else if (c.peek === 'dorks') {
+          areas.add('WEB');
+          areas.add('RETE');
         }
         if (Array.isArray(c.requires_vuln)) {
           for (const r of c.requires_vuln) {
             const v = VULNS_BY_SIM_ID[r];
             if (v?.area && v.area !== '(una per area)') areas.add(v.area);
+          }
+        }
+        if (areas.size === 0 && !category) {
+          for (const u of c.unlocks) {
+            const uc = RED_CARDS[u]?.categoria;
+            if (uc) {
+              category = uc;
+              break;
+            }
           }
         }
         if (areas.size === 0 && category) areas.add(catToArea[category]);
@@ -333,13 +345,16 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     list.sort((a, b) => {
       if (a.id === recK1) return -1;
       if (b.id === recK1) return 1;
+      const aPath = path1CardIds.has(a.id) ? 2 : path2CardIds.has(a.id) ? 1 : 0;
+      const bPath = path1CardIds.has(b.id) ? 2 : path2CardIds.has(b.id) ? 1 : 0;
+      if (aPath !== bPath) return bPath - aPath;
       const aOk = Number(playableK1Ids.has(a.id));
       const bOk = Number(playableK1Ids.has(b.id));
       if (aOk !== bOk) return bOk - aOk;
       return a.cost - b.cost;
     });
-    return showLockedRed ? list : list.slice(0, 5);
-  }, [k1Cards, playableK1Ids, effectiveRec, showLockedRed]);
+    return list;
+  }, [k1Cards, playableK1Ids, effectiveRec, showLockedRed, path1CardIds, path2CardIds]);
 
   const handleBlueCardClick = (handIndex: number, cardId: string) => {
     const matching = legal.filter(
@@ -1108,7 +1123,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         {/* RIGHT COLUMN: REAL KALI/SOC TERMINAL + COMPACT TAB SWITCHER */}
         <aside className="scratch-right-col">
           <div className="booth-tabs-wrap">
-            {/* Livello 1: Tab principali del terminale & ispezione */}
+            {/* Livello 1: Terminale, Dettagli Carta, Chiedi all'IA & HexStrike */}
             <div className="booth-tabs booth-tabs-primary">
               <button
                 type="button"
@@ -1119,30 +1134,38 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               </button>
               <button
                 type="button"
+                className={`booth-tab-btn ${rightTab === 'card' ? 'active' : ''}`}
+                onClick={() => setRightTab('card')}
+              >
+                DETTAGLI CARTA
+              </button>
+              <button
+                type="button"
+                className={`booth-tab-btn ${rightTab === 'ai' ? 'active' : ''}`}
+                onClick={() => setRightTab('ai')}
+                title="Stratega AI locale (LLM Ollama) e Percorsi Kill Chain"
+              >
+                CHIEDI ALL&apos;IA
+              </button>
+              <button
+                type="button"
                 className={`booth-tab-btn ${rightTab === 'hexstrike' ? 'active' : ''}`}
                 onClick={() => setRightTab('hexstrike')}
                 title="HexStrike AI · Sonde reali e superficie offensiva"
               >
                 HEXSTRIKE
               </button>
+            </div>
+
+            {/* Livello 2: Consultazione tattica & cronologia */}
+            <div className="booth-tabs booth-tabs-secondary">
               <button
                 type="button"
-                className={`booth-tab-btn ${rightTab === 'log' ? 'active' : ''}`}
+                className={`booth-tab-btn booth-tab-util ${rightTab === 'log' ? 'active' : ''}`}
                 onClick={() => setRightTab('log')}
               >
                 CRONOLOGIA MOSSE
               </button>
-              <button
-                type="button"
-                className={`booth-tab-btn ${rightTab === 'card' ? 'active' : ''}`}
-                onClick={() => setRightTab('card')}
-              >
-                DETTAGLI CARTA
-              </button>
-            </div>
-
-            {/* Livello 2: Consultazione tattica & utility */}
-            <div className="booth-tabs booth-tabs-secondary">
               <button
                 type="button"
                 className={`booth-tab-btn booth-tab-util ${rightTab === 'mitre' ? 'active' : ''}`}
@@ -1150,14 +1173,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 title="Le tecniche MITRE ATT&CK dietro alle carte"
               >
                 MITRE ATT&amp;CK
-              </button>
-              <button
-                type="button"
-                className={`booth-tab-btn booth-tab-util ${rightTab === 'ai' ? 'active' : ''}`}
-                onClick={() => setRightTab('ai')}
-                title="Stratega AI locale (LLM Ollama) e Percorsi Kill Chain"
-              >
-                CHIEDI ALL&apos;IA
               </button>
               <button
                 type="button"
