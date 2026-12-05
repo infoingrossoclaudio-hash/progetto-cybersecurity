@@ -91,6 +91,8 @@ interface CyberTerminalProps {
   onHexStrikeProbeEvent?: (ev: HexStrikeProbeEvent) => void;
   labChallengesCompleted?: LabChallengeId[];
   onLabChallengeVerified?: (challengeId: LabChallengeId, detail?: string) => void;
+  terminalLoggedIn?: boolean;
+  onLoginDetected?: () => void;
 }
 
 const DEFAULT_LAB_BASE = 'https://breach-lab.taila808af.ts.net';
@@ -220,6 +222,8 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   onHexStrikeProbeEvent,
   labChallengesCompleted = [],
   onLabChallengeVerified,
+  terminalLoggedIn = false,
+  onLoginDetected,
 }) => {
   const isRed = viewerSide === 'Red';
   const [liveSide, setLiveSide] = useState<PlayerSide>(viewerSide);
@@ -399,6 +403,31 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   useEffect(() => {
     setLastTriggered(null);
   }, [viewerSide]);
+
+  // Rilevamento automatico login tmux sul terminale (pwd: breach) per sbloccare le carte
+  useEffect(() => {
+    if (terminalLoggedIn || !onLoginDetected) return;
+    const url = viewerSide === 'Blue' ? blueApiUrl : redApiUrl;
+    let cancelled = false;
+    const probe = () => {
+      fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'check_login', token: 'breach' }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j: { loggedIn?: boolean } | null) => {
+          if (!cancelled && j?.loggedIn) onLoginDetected();
+        })
+        .catch(() => {});
+    };
+    probe();
+    const id = window.setInterval(probe, 2500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [terminalLoggedIn, onLoginDetected, viewerSide, redApiUrl, blueApiUrl]);
 
   // Ogni nuova carta giocata invia il comando reale al bridge tmux sulla VM
   const lastBridgedIdRef = useRef<number>(entries.reduce((m, e) => Math.max(m, e.id), 0));

@@ -906,26 +906,27 @@ body,
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 28px 20px;
+  padding: 12px 16px;
   position: relative;
+  box-sizing: border-box;
 }
 
 .pp-menu-frame {
-  width: min(620px, 100%);
+  width: min(600px, 100%);
   background: linear-gradient(180deg, #2a2f36 0%, #1d2126 100%);
   border: 1px solid #4c5560;
   border-top: 4px solid var(--plague-red);
   border-radius: 3px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
-  padding: 28px 30px 24px;
+  padding: 16px 24px 14px;
 }
 
 .pp-emblem-wrap {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: 18px;
-  padding-bottom: 14px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
   border-bottom: 1px solid #3c444d;
 }
 
@@ -933,13 +934,13 @@ body,
   width: 100%;
   height: 2px;
   background: linear-gradient(90deg, transparent, var(--plague-red), transparent);
-  margin: 10px 0;
+  margin: 6px 0;
 }
 
 .menu-logo {
-  margin: 8px 0 2px;
+  margin: 4px 0 2px;
   font-family: var(--font-display);
-  font-size: clamp(2.4rem, 5vw, 3.2rem);
+  font-size: clamp(1.75rem, 3.6vw, 2.45rem);
   font-weight: 800;
   letter-spacing: 0.14em;
   color: #ffffff;
@@ -949,7 +950,7 @@ body,
 
 .pp-menu-subtitle {
   font-family: var(--font-display);
-  font-size: 0.92rem;
+  font-size: 0.84rem;
   font-weight: 600;
   letter-spacing: 0.12em;
   color: #e3767b;
@@ -960,7 +961,7 @@ body,
 .menu-item {
   width: 100%;
   text-align: left;
-  padding: 11px 16px;
+  padding: 8px 14px;
   background: linear-gradient(180deg, #353b43 0%, #272c32 100%);
   border: 1px solid #49525c;
   border-left: 4px solid #59636e;
@@ -4113,7 +4114,6 @@ body,
   border-color: #ff6b6b !important;
   color: #ffffff !important;
   font-weight: 800 !important;
-  margin-top: 4px;
 }
 
 /* =================================================================== */

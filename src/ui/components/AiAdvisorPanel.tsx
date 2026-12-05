@@ -643,62 +643,88 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       {section === 'hexstrike' && isRed && (
         <div
           style={{
-            padding: '8px 10px',
-            borderRadius: 5,
+            padding: '10px 12px',
+            borderRadius: 6,
             background: 'rgba(30, 14, 18, 0.85)',
             border: '1px solid rgba(185, 56, 50, 0.55)',
             display: 'flex',
             flexDirection: 'column',
-            gap: 6,
+            gap: 10,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: '0.7rem', color: '#ff7b72', letterSpacing: '0.03em' }}>
-              HEXSTRIKE AI · CONSIGLIERE OFFENSIVO
-            </strong>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div>
+              <strong style={{ fontSize: '0.78rem', color: '#ff7b72', letterSpacing: '0.03em', display: 'block' }}>
+                HEXSTRIKE AI · ANALISI LIVE BERSAGLIO
+              </strong>
+              <span style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
+                Scansione reale su <code>bersaglio</code> (DVWA) nella rete isolata
+              </span>
+            </div>
             <button
               type="button"
               className="btn-pixel btn-red"
               disabled={hexLoading}
               onClick={() => void runHexProbe()}
-              style={{ padding: '3px 8px', fontSize: '0.64rem' }}
+              style={{ padding: '6px 12px', fontSize: '0.72rem' }}
             >
               {hexLoading ? 'SONDA IN CORSO...' : `SONDA REALE (${activeRedCardId})`}
             </button>
           </div>
+
           {hexIntel ? (
-            <div style={{ fontSize: '0.69rem', color: '#c9d1d9', lineHeight: 1.4 }}>
-              <div>
-                Target <code>{hexIntel.target}</code> ({hexIntel.ip}) · Superficie{' '}
-                <strong>{hexIntel.attackSurfaceScore}/10</strong> · Rischio{' '}
-                <strong style={{ color: '#ff7b72' }}>{hexIntel.riskLevel.toUpperCase()}</strong>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+                <div style={{ padding: '6px 8px', borderRadius: 4, background: 'rgba(15, 23, 42, 0.7)', border: '1px solid #334155' }}>
+                  <div style={{ fontSize: '0.6rem', color: '#94a3b8' }}>TARGET</div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: '#f8fafc', fontWeight: 700 }}>{hexIntel.ip}</div>
+                </div>
+                <div style={{ padding: '6px 8px', borderRadius: 4, background: 'rgba(15, 23, 42, 0.7)', border: '1px solid #334155' }}>
+                  <div style={{ fontSize: '0.6rem', color: '#94a3b8' }}>SUPERFICIE</div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: '#fbbf24', fontWeight: 800 }}>{hexIntel.attackSurfaceScore}/10</div>
+                </div>
+                <div style={{ padding: '6px 8px', borderRadius: 4, background: 'rgba(15, 23, 42, 0.7)', border: '1px solid #334155' }}>
+                  <div style={{ fontSize: '0.6rem', color: '#94a3b8' }}>RISCHIO</div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: '#ff7b72', fontWeight: 800 }}>{hexIntel.riskLevel.toUpperCase()}</div>
+                </div>
               </div>
+
               {hexIntel.steps.length > 0 && (
-                <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <div style={{ fontSize: '0.66rem', fontWeight: 700, color: '#e2e8f0' }}>
-                    Carte consigliate da HexStrike sul bersaglio reale:
+                <div style={{ padding: '8px 10px', borderRadius: 4, background: 'rgba(15, 23, 42, 0.65)', border: '1px solid #334155' }}>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#e2e8f0', marginBottom: 5 }}>
+                    CARTE CONSIGLIATE DA HEXSTRIKE
                   </div>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.67rem', color: '#cbd5e1', lineHeight: 1.45 }}>
-                    {hexIntel.steps
-                      .map((s) => `${mapHexStrikeStep(s.tool).label} (${Math.round(s.prob * 100)}%)`)
-                      .join(' → ')}
-                  </div>
+                  <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {hexIntel.steps.map((s, idx) => {
+                      const mapped = mapHexStrikeStep(s.tool);
+                      return (
+                        <li key={idx} style={{ fontSize: '0.7rem', lineHeight: 1.4, color: '#cbd5e1' }}>
+                          <strong style={{ color: '#f8fafc' }}>{mapped.label}</strong>{' '}
+                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.64rem', color: '#fbbf24' }}>
+                            ({Math.round(s.prob * 100)}%)
+                          </span>
+                          <div style={{ fontSize: '0.66rem', color: '#94a3b8' }}>{mapped.explain}</div>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
               )}
             </div>
           ) : (
-            <div style={{ fontSize: '0.68rem', color: '#9aa4af', lineHeight: 1.35 }}>
-              Premi <strong>SONDA REALE</strong> o chiedi a Qwen per analizzare in diretta <code>bersaglio</code> (DVWA) tramite HexStrike AI.
+            <div style={{ padding: '8px 10px', borderRadius: 4, background: 'rgba(15, 23, 42, 0.6)', border: '1px solid #334155', fontSize: '0.72rem', color: '#cbd5e1', lineHeight: 1.45 }}>
+              Premi <strong>SONDA REALE</strong> (o usa <em>Chiedi all&apos;IA</em>) per analizzare in diretta <code>bersaglio</code> (DVWA) tramite HexStrike AI e ottenere le carte consigliate sulla superficie reale.
             </div>
           )}
+
           {hexProbe && (
             <div
               style={{
-                padding: '8px 10px',
-                borderRadius: 4,
+                padding: '9px 10px',
+                borderRadius: 5,
                 background: hexProbe.blocked ? 'rgba(46, 160, 67, 0.14)' : 'rgba(9, 13, 18, 0.94)',
                 border: `1px solid ${hexProbe.blocked ? '#2ea043' : '#334155'}`,
-                fontSize: '0.7rem',
+                fontSize: '0.72rem',
               }}
             >
               {hexProbe.ok ? (
@@ -709,20 +735,20 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
                     </span>
                     <span style={{ fontFamily: 'var(--font-mono)', color: '#94a3b8' }}>{hexProbe.elapsedSec}s</span>
                   </div>
-                  <div style={{ color: '#e2e8f0', marginTop: 3, lineHeight: 1.4 }}>{hexProbe.summary}</div>
+                  <div style={{ color: '#e2e8f0', marginTop: 4, lineHeight: 1.45 }}>{hexProbe.summary}</div>
                   {hexProbe.output && (
                     <pre
                       style={{
-                        margin: '6px 0 0',
-                        padding: '7px 9px',
-                        maxHeight: 140,
+                        margin: '7px 0 0',
+                        padding: '8px 10px',
+                        maxHeight: 210,
                         overflow: 'auto',
                         background: '#060a10',
                         border: '1px solid #1e293b',
                         borderRadius: 4,
                         fontFamily: 'var(--font-mono)',
-                        fontSize: '0.7rem',
-                        lineHeight: 1.5,
+                        fontSize: '0.72rem',
+                        lineHeight: 1.55,
                         color: '#cbd5e1',
                         whiteSpace: 'pre-wrap',
                       }}
@@ -732,18 +758,18 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
                   )}
                   <div
                     style={{
-                      marginTop: 7,
-                      padding: '6px 8px',
+                      marginTop: 8,
+                      padding: '8px 10px',
                       borderRadius: 4,
-                      background: 'rgba(15, 23, 42, 0.85)',
+                      background: 'rgba(15, 23, 42, 0.9)',
                       borderLeft: `3px solid ${hexProbe.blocked ? '#3fb950' : '#38bdf8'}`,
-                      fontSize: '0.68rem',
-                      lineHeight: 1.45,
+                      fontSize: '0.71rem',
+                      lineHeight: 1.5,
                       color: '#cbd5e1',
                     }}
                   >
-                    <strong style={{ color: hexProbe.blocked ? '#4ade80' : '#7dd3fc', display: 'block', marginBottom: 2 }}>
-                      COSA TI COMUNICA HEXSTRIKE (GUIDA DIDATTICA)
+                    <strong style={{ color: hexProbe.blocked ? '#4ade80' : '#7dd3fc', display: 'block', marginBottom: 3 }}>
+                      COSA TI COMUNICA HEXSTRIKE
                     </strong>
                     {hexProbe.blocked ? (
                       <span>
@@ -751,7 +777,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
                       </span>
                     ) : (
                       <span>
-                        {mapHexStrikeStep(hexProbe.tool ?? 'nmap').explain} Le righe evidenziate in <strong style={{ color: '#4ade80' }}>verde</strong> indicano porte o servizi raggiungibili; quelle in <strong style={{ color: '#fbbf24' }}>ambra</strong>/<strong style={{ color: '#f87171' }}>rosso</strong> segnalano tecnologie o vulnerabilità sfruttabili nella fase successiva della Kill Chain.
+                        {mapHexStrikeStep(hexProbe.tool ?? 'nmap').explain} Le righe in <strong style={{ color: '#4ade80' }}>verde</strong> indicano porte o servizi raggiungibili; quelle in <strong style={{ color: '#fbbf24' }}>ambra</strong>/<strong style={{ color: '#f87171' }}>rosso</strong> segnalano tecnologie o vulnerabilità sfruttabili nella fase successiva della Kill Chain.
                       </span>
                     )}
                   </div>

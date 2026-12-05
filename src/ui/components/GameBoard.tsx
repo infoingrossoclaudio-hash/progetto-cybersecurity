@@ -154,6 +154,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const [inspectedCard, setInspectedCard] = useState<{ side: 'Red' | 'Blue'; id: string } | null>(null);
   const [hoveredCard, setHoveredCard] = useState<{ side: 'Red' | 'Blue'; id: string } | null>(null);
   const [llmRecAction, setLlmRecAction] = useState<GameAction | null>(null);
+  const [terminalLoggedIn, setTerminalLoggedIn] = useState(false);
+
+  useEffect(() => {
+    setTerminalLoggedIn(false);
+  }, [viewerSide]);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -357,6 +362,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   }, [k1Cards, playableK1Ids, effectiveRec, showLockedRed, path1CardIds, path2CardIds]);
 
   const handleBlueCardClick = (handIndex: number, cardId: string) => {
+    if (!terminalLoggedIn) {
+      setRightTab('kali');
+      handleInspect('Blue', cardId, false);
+      return;
+    }
     const matching = legal.filter(
       (a): a is Extract<GameAction, { type: 'BLUE_GIOCA_CARTA' }> =>
         a.type === 'BLUE_GIOCA_CARTA' && a.handIndex === handIndex
@@ -374,6 +384,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   };
 
   const handleK1Click = (cardId: string) => {
+    if (!terminalLoggedIn) {
+      setRightTab('kali');
+      handleInspect('Red', cardId, false);
+      return;
+    }
     const matching = legal.filter(
       (a): a is Extract<GameAction, { type: 'RED_USA_K1' }> =>
         a.type === 'RED_USA_K1' && a.cardId === cardId
@@ -397,6 +412,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   };
 
   const handleRedBuy = (cardId: string) => {
+    if (!terminalLoggedIn) {
+      setRightTab('kali');
+      handleInspect('Red', cardId, false);
+      return;
+    }
     const act = legal.find((a) => a.type === 'RED_COMPRA' && a.cardId === cardId);
     if (!act) {
       handleInspect('Red', cardId, true);
@@ -836,6 +856,38 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
             </div>
 
+            {!terminalLoggedIn && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  padding: '6px 10px',
+                  borderRadius: 4,
+                  background: 'rgba(120, 53, 15, 0.35)',
+                  border: '1px solid #f59e0b',
+                  color: '#fde68a',
+                  fontSize: '0.74rem',
+                }}
+              >
+                <span>
+                  🔒 <strong>Carte bloccate:</strong> inserisci prima la password <code>breach</code> nel terminale a destra ({viewerSide === 'Red' ? 'Kali' : 'SOC'}) per attivare il laboratorio.
+                </span>
+                <button
+                  type="button"
+                  className="btn-pixel"
+                  style={{ padding: '3px 9px', fontSize: '0.68rem', flexShrink: 0, borderColor: '#fbbf24', color: '#fef3c7' }}
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setTerminalLoggedIn(true);
+                  }}
+                >
+                  CONFERMA LOGIN / SBLOCCA
+                </button>
+              </div>
+            )}
+
             {viewerSide === 'Blue' ? (() => {
               const blueItems = (vista.blue.mano ?? []).map((cid, idx) => {
                 const b = BLUE_CARDS[cid];
@@ -1208,6 +1260,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 isWide={isWideTerminal}
                 onToggleWide={toggleWideTerminal}
                 isTabActive={rightTab === 'kali'}
+                terminalLoggedIn={terminalLoggedIn}
+                onLoginDetected={() => setTerminalLoggedIn(true)}
                 onHexStrikeProbeEvent={onHexStrikeProbeEvent}
                 labChallengesCompleted={vista.labChallengesCompleted}
                 onLabChallengeVerified={(challengeId, detail) => {

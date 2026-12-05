@@ -320,6 +320,12 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True, "team": TEAM, "action": "capture", "output": output})
             return
 
+        if action == "check_login":
+            res = subprocess.run(["tmux", "list-clients", "-t", SESSION], capture_output=True, text=True, check=False)
+            logged_in = bool((res.stdout or "").strip())
+            self._send_json(200, {"ok": True, "team": TEAM, "loggedIn": logged_in})
+            return
+
         if action == "verify_firewall":
             if TEAM != "BLUE":
                 self._send_json(400, {"ok": False, "error": "Disponibile solo sul bridge BLUE"})
