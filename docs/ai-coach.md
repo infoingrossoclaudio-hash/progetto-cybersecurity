@@ -31,7 +31,7 @@ interface Percorso {
 }
 ```
 
-Quando HexStrike AI è online, i tool reali restituiti da `/api/intelligence/create-attack-chain` su `bersaglio` vengono pre-caricati e passati a `pianificaPercorsi` per prioritizzare i percorsi legali allineati al target reale, mentre il pianificatore garantisce 0 mosse illegali.
+Quando HexStrike AI è online, i tool reali restituiti da `/api/intelligence/create-attack-chain` su `bersaglio` vengono pre-caricati e passati sia a `pianificaPercorsi` (per prioritizzare i percorsi legali allineati al target reale) sia a `suggerimentiHexStrike` (che adatta dinamicamente le carte consigliate alla fase reale della Kill Chain: K1 prima della ricognizione, poi K2–K7 coerenti con la frontiera sbloccata e col vincolo di 1 fase/turno, senza riproporre carte K1 già superate).
 
 L'unico input è la vista: il pianificatore del Red non conosce difese coperte, falle non esplorate né condizioni non scoperte.
 

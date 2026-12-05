@@ -3,7 +3,7 @@ import { BLUE_CARDS, RED_CARDS, THREAT_AGENTS_CONFIG } from '../../engine/data';
 import { MITRE_BLUE, MITRE_RED } from '../../engine/mitre';
 import { AREAS, GameAction, GameVista, PlayerSide } from '../../engine/types';
 import { spiegaMossa } from '../didattica';
-import { percorsoInBreve, pianificaPercorsi } from '../../engine/planner';
+import { percorsoInBreve, pianificaPercorsi, suggerimentiHexStrike } from '../../engine/planner';
 import { PercorsiCoach, ProfiloClinica } from './PercorsiCoach';
 import type { AiCoachQueryEvent, HexStrikeProbeEvent } from '../telemetryExport';
 
@@ -118,10 +118,6 @@ const HEXSTRIKE_TOOL_MAP: Record<string, { cardId: string; label: string; explai
     explain: 'Testa combinazioni di credenziali contro il portale di accesso.',
   },
 };
-
-function formatProbPct(prob: number): number {
-  return Math.round(prob <= 1 ? prob * 100 : prob);
-}
 
 function mapHexStrikeStep(tool: string): { cardId: string; label: string; explain: string } {
   const key = tool.trim().toLowerCase().split(/[\s(:-]/)[0];
@@ -406,11 +402,18 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
     };
   }, [aiUrl]);
 
+  const hexStrikeTools = useMemo(() => (hexIntel?.ok ? hexIntel.steps.map((s) => s.tool) : undefined), [hexIntel]);
+  const percorsi = useMemo(() => pianificaPercorsi(vista, hexStrikeTools), [vista, hexStrikeTools]);
+  const hexPhaseSuggestions = useMemo(
+    () => (isRed ? suggerimentiHexStrike(vista, legal, hexIntel?.ok ? hexIntel.steps : [], percorsi) : []),
+    [isRed, vista, legal, hexIntel, percorsi]
+  );
+
   const activeRedCardId = useMemo(() => {
     const pick = highlightedAction ?? recommendedAction;
     if (pick && (pick.type === 'RED_USA_K1' || pick.type === 'RED_COMPRA')) return pick.cardId;
-    return 'K1-09';
-  }, [highlightedAction, recommendedAction]);
+    return hexPhaseSuggestions[0]?.cardId ?? 'K1-09';
+  }, [highlightedAction, recommendedAction, hexPhaseSuggestions]);
 
   const runHexProbe = async () => {
     setHexLoading(true);
@@ -453,9 +456,6 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       setHexLoading(false);
     }
   };
-
-  const hexStrikeTools = useMemo(() => (hexIntel?.ok ? hexIntel.steps.map((s) => s.tool) : undefined), [hexIntel]);
-  const percorsi = useMemo(() => pianificaPercorsi(vista, hexStrikeTools), [vista, hexStrikeTools]);
 
   const askLlm = async () => {
     setLoading(true);
@@ -707,21 +707,44 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
                 </div>
               </div>
 
-              {hexIntel.steps.length > 0 && (
+              {hexPhaseSuggestions.length > 0 && (
                 <div style={{ padding: '8px 10px', borderRadius: 4, background: 'rgba(15, 23, 42, 0.65)', border: '1px solid #334155' }}>
                   <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#e2e8f0', marginBottom: 5 }}>
-                    CARTE CONSIGLIATE DA HEXSTRIKE
+                    CARTE CONSIGLIATE DA HEXSTRIKE (FASE K{hexPhaseSuggestions[0].fase})
                   </div>
-                  <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    {hexIntel.steps.map((s, idx) => {
-                      const mapped = mapHexStrikeStep(s.tool);
+                  <ul style={{ margin: 0, paddingLeft: 16, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {hexPhaseSuggestions.map((s) => {
+                      const matchedAct = legal.find(
+                        (a) => (a.type === 'RED_USA_K1' || a.type === 'RED_COMPRA') && a.cardId === s.cardId
+                      );
                       return (
-                        <li key={idx} style={{ fontSize: '0.7rem', lineHeight: 1.4, color: '#cbd5e1' }}>
-                          <strong style={{ color: '#f8fafc' }}>{mapped.label}</strong>{' '}
-                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.64rem', color: '#fbbf24' }}>
-                            ({formatProbPct(s.prob)}%)
-                          </span>
-                          <div style={{ fontSize: '0.66rem', color: '#94a3b8' }}>{mapped.explain}</div>
+                        <li key={s.cardId} style={{ fontSize: '0.7rem', lineHeight: 1.4, color: '#cbd5e1' }}>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5 }}>
+                            <strong style={{ color: '#f8fafc' }}>{s.label}</strong>
+                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.64rem', color: '#fbbf24' }}>
+                              ({s.probPct}%)
+                            </span>
+                            {s.giocabileOra ? (
+                              <span style={{ fontSize: '0.58rem', fontWeight: 700, padding: '1px 5px', borderRadius: 3, background: 'rgba(63, 185, 80, 0.18)', color: '#4ade80' }}>
+                                GIOCABILE ORA
+                              </span>
+                            ) : s.bloccataFaseTurno ? (
+                              <span style={{ fontSize: '0.58rem', fontWeight: 700, padding: '1px 5px', borderRadius: 3, background: 'rgba(251, 191, 36, 0.16)', color: '#fbbf24' }}>
+                                PROSSIMO TURNO (1 fase/turno)
+                              </span>
+                            ) : null}
+                            {matchedAct && onLlmRecommendation && (
+                              <button
+                                type="button"
+                                className="btn-pixel"
+                                style={{ padding: '1px 6px', fontSize: '0.58rem', marginLeft: 'auto' }}
+                                onClick={() => onLlmRecommendation(matchedAct)}
+                              >
+                                EVIDENZIA
+                              </button>
+                            )}
+                          </div>
+                          <div style={{ fontSize: '0.66rem', color: '#94a3b8' }}>{s.explain}</div>
                         </li>
                       );
                     })}
@@ -822,7 +845,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
             onApplica={onApplyAction}
           />
 
-          {isRed && hexIntel?.ok && hexIntel.steps && hexIntel.steps.length > 0 && (
+          {isRed && hexIntel?.ok && hexPhaseSuggestions.length > 0 && (
             <div
               style={{
                 padding: '7px 10px',
@@ -839,7 +862,8 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
               <div style={{ color: '#cbd5e1' }}>
                 Superficie live: rischio <strong>{hexIntel.riskLevel ?? 'alto'}</strong> ({hexIntel.attackSurfaceScore ?? '?'}/10) · Prossima carta consigliata:{' '}
                 <span style={{ color: '#f8fafc', fontWeight: 600 }}>
-                  {mapHexStrikeStep(hexIntel.steps[0].tool).label} ({formatProbPct(hexIntel.steps[0].prob)}%)
+                  {hexPhaseSuggestions[0].label} ({hexPhaseSuggestions[0].probPct}%)
+                  {hexPhaseSuggestions[0].bloccataFaseTurno ? ' · dal prossimo turno' : ''}
                 </span>
               </div>
             </div>

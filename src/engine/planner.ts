@@ -1,7 +1,7 @@
 import { CondizioneId, modificatoreCondizioni } from './condizioni';
 import { AREA_VULN_POOLS, BLUE_CARDS, DANNI_K7, RED_CARDS, RED_CARDS_LIST, THREAT_AGENTS_CONFIG, VULNS_BY_SIM_ID } from './data';
 import { getUnlockedSet } from './rules';
-import { AREAS, AreaId, Categoria, GameVista } from './types';
+import { AREAS, AreaId, Categoria, GameAction, GameVista } from './types';
 
 /**
  * Pianificatore della Kill Chain usato dall'AI Coach.
@@ -390,4 +390,215 @@ export function percorsoInBreve(p: Percorso | null): string {
     .filter((x) => !x.fatto)
     .map((x) => `${x.cardId} ${x.nome}${x.forza !== null ? ` (${x.categoria} ${x.forza})` : ''}`)
     .join(' > ');
+}
+
+export interface HexStrikeStepInput {
+  tool: string;
+  outcome?: string;
+  prob: number;
+}
+
+export interface HexStrikeCardSuggestion {
+  cardId: string;
+  fase: number;
+  label: string;
+  explain: string;
+  probPct: number;
+  tool?: string;
+  giocabileOra: boolean;
+  bloccataFaseTurno: boolean;
+}
+
+const HEXSTRIKE_RECON_META: Record<string, { cardId: string; label: string; explain: string }> = {
+  nmap: {
+    cardId: 'K1-09',
+    label: 'K1-09 Nmap (Scansione porte & servizi)',
+    explain: 'Scansiona porte TCP aperte e versioni dei servizi esposti (es. Apache/PHP) per individuare superfici vulnerabili.',
+  },
+  httpx: {
+    cardId: 'K1-02',
+    label: 'K1-02 theHarvester / Ricognizione HTTP',
+    explain: 'Rileva endpoint web attivi, header HTTP e tecnologie server (equivalente alle carte di ricognizione Web).',
+  },
+  katana: {
+    cardId: 'K1-10',
+    label: 'K1-10 Dirb (Crawling & enumerazione directory)',
+    explain: 'Mappa pagine nascoste, directory amministrative (/admin, /backup) e form di login sul portale clinico.',
+  },
+  dirb: {
+    cardId: 'K1-10',
+    label: 'K1-10 Dirb (Enumerazione directory web)',
+    explain: 'Cerca percorsi e file non linkati pubblicamente sul server web bersaglio.',
+  },
+  gobuster: {
+    cardId: 'K1-10',
+    label: 'K1-10 Dirb (Enumerazione directory web)',
+    explain: 'Scopre endpoint nascosti sul web server mediante dizionario.',
+  },
+  ffuf: {
+    cardId: 'K1-10',
+    label: 'K1-10 Dirb (Fuzzing & directory web)',
+    explain: 'Individua risorse web non protette o parametri esposti.',
+  },
+  nikto: {
+    cardId: 'K1-12',
+    label: 'K1-12 Nikto (Analisi vulnerabilità web)',
+    explain: 'Verifica configurazioni errate di Apache, file sensibili esposti e header di sicurezza mancanti.',
+  },
+  wpscan: {
+    cardId: 'K1-11',
+    label: 'K1-11 WPScan (Analisi CMS & plugin)',
+    explain: 'Controlla versioni obsolete o plugin vulnerabili sul portale applicativo.',
+  },
+  sqlmap: {
+    cardId: 'K4-03',
+    label: 'K4-03 SQL Injection (Accesso database)',
+    explain: 'Sfrutta input non sanificati (es. pagina referti) per estrarre dati dal database.',
+  },
+  hydra: {
+    cardId: 'K4-05',
+    label: 'K4-05 Credential stuffing (Brute-force login)',
+    explain: 'Testa combinazioni di credenziali contro il portale di accesso.',
+  },
+};
+
+function normHexProb(prob: number): number {
+  return Math.max(5, Math.min(99, Math.round(prob <= 1 ? prob * 100 : prob)));
+}
+
+function toolKey(tool: string): string {
+  return tool.trim().toLowerCase().split(/[\s(:-]/)[0];
+}
+
+/**
+ * Adatta i consigli di HexStrike alla fase reale della Kill Chain del Red:
+ * - prima della fase 1 (catena vuota): propone le ricognizioni K1 mappate dai tool HexStrike;
+ * - dopo la fase 1 (catena non vuota): avanza dinamicamente alle carte K2–K7 coerenti con i percorsi
+ *   pianificati e le mosse sbloccate, evitando di riproporre mosse di fase 1 già superate.
+ */
+export function suggerimentiHexStrike(
+  v: GameVista,
+  legal: readonly GameAction[],
+  steps: readonly HexStrikeStepInput[],
+  percorsi: { principale: Percorso | null; alternativo: Percorso | null }
+): HexStrikeCardSuggestion[] {
+  const legalCardIds = new Set<string>();
+  for (const a of legal) {
+    if (a.type === 'RED_USA_K1' || a.type === 'RED_COMPRA') legalCardIds.add(a.cardId);
+  }
+
+  const maxChainPhase = v.red.catena.reduce((mx, id) => Math.max(mx, RED_CARDS[id]?.phase ?? 0), 0);
+  const baseProb = steps.length ? normHexProb(steps[0].prob) : 65;
+
+  // Fino a quando il Red non ha ancora giocato la fase 1, mostra le ricognizioni K1 di HexStrike
+  if (maxChainPhase === 0) {
+    const out: HexStrikeCardSuggestion[] = [];
+    const seen = new Set<string>();
+    for (const s of steps) {
+      const k = toolKey(s.tool);
+      const meta = HEXSTRIKE_RECON_META[k] ?? {
+        cardId: 'K1-09',
+        label: `K1-09 Nmap (equivalente a ${s.tool})`,
+        explain: 'Sonda di ricognizione attiva sulla superficie esposta del bersaglio.',
+      };
+      if (seen.has(meta.cardId)) continue;
+      seen.add(meta.cardId);
+      const c = RED_CARDS[meta.cardId];
+      out.push({
+        cardId: meta.cardId,
+        fase: c?.phase ?? 1,
+        label: meta.label,
+        explain: meta.explain,
+        probPct: normHexProb(s.prob),
+        tool: s.tool,
+        giocabileOra: legalCardIds.has(meta.cardId),
+        bloccataFaseTurno: false,
+      });
+      if (out.length >= 4) break;
+    }
+    return out;
+  }
+
+  // Dopo la fase 1: seleziona carte di fase >= 2 coerenti con i percorsi e la frontiera sbloccata
+  const candidates: string[] = [];
+  const pushCand = (cid: string) => {
+    const c = RED_CARDS[cid];
+    if (!c || c.phase < 2) return;
+    if (v.red.catena.includes(cid) && c.phase < 7) return;
+    if (!candidates.includes(cid)) candidates.push(cid);
+  };
+
+  for (const p of [percorsi.principale, percorsi.alternativo]) {
+    if (!p) continue;
+    const nextStep = p.passi.find((x) => !x.fatto && x.fase >= 2);
+    if (nextStep) pushCand(nextStep.cardId);
+  }
+
+  // Aggiungi eventuali carte K2-K7 giocabili subito in questo turno
+  const legalPhase2Plus = legal
+    .filter((a): a is Extract<GameAction, { type: 'RED_COMPRA' }> => a.type === 'RED_COMPRA')
+    .map((a) => RED_CARDS[a.cardId])
+    .filter((c): c is NonNullable<typeof c> => Boolean(c && c.phase >= 2))
+    .sort((a, b) => b.phase - a.phase || a.cost - b.cost);
+  for (const c of legalPhase2Plus) pushCand(c.id);
+
+  // Aggiungi la frontiera sbloccata (utile subito dopo K1 quando K2 è bloccata fino al turno dopo)
+  const unlocked = [...getUnlockedSet(v.red.catena)]
+    .map((id) => RED_CARDS[id])
+    .filter((c): c is NonNullable<typeof c> => Boolean(c && c.phase >= 2 && (!v.red.catena.includes(c.id) || c.phase === 7)))
+    .sort((a, b) => a.phase - b.phase || a.cost - b.cost);
+  for (const c of unlocked) pushCand(c.id);
+
+  if (candidates.length > 0) {
+    return candidates.slice(0, 3).map((cid, idx) => {
+      const c = RED_CARDS[cid];
+      // Cerca eventuale tool HexStrike allineato per carta o categoria
+      let matchedStep: HexStrikeStepInput | undefined;
+      for (const s of steps) {
+        const hint = HEXSTRIKE_TOOL_HINTS[toolKey(s.tool)];
+        if (!hint) continue;
+        if (hint.cardIds.includes(cid) || (c.categoria && hint.categorie.includes(c.categoria))) {
+          matchedStep = s;
+          break;
+        }
+      }
+      const giocabileOra = legalCardIds.has(cid);
+      const bloccataFaseTurno = !giocabileOra && v.red.faseGiocataQuestoRound !== null && v.red.faseGiocataQuestoRound !== c.phase;
+      const probPct = matchedStep ? normHexProb(matchedStep.prob) : Math.max(35, baseProb - idx * 6);
+      const baseDesc = c.effect || c.description || `Avanza alla fase K${c.phase} della Kill Chain.`;
+      const explain = matchedStep
+        ? `${baseDesc} (Allineata a ${matchedStep.tool} su bersaglio)`
+        : baseDesc;
+      return {
+        cardId: cid,
+        fase: c.phase,
+        label: `${c.id} ${c.name}`,
+        explain,
+        probPct,
+        tool: matchedStep?.tool,
+        giocabileOra,
+        bloccataFaseTurno,
+      };
+    });
+  }
+
+  // Fallback estremo: nessuna carta fase >= 2 sbloccata/raggiungibile -> propone K1 non ancora usata
+  const fallback: HexStrikeCardSuggestion[] = [];
+  for (const s of steps) {
+    const meta = HEXSTRIKE_RECON_META[toolKey(s.tool)];
+    if (!meta || v.red.catena.includes(meta.cardId)) continue;
+    if (fallback.some((x) => x.cardId === meta.cardId)) continue;
+    fallback.push({
+      cardId: meta.cardId,
+      fase: 1,
+      label: meta.label,
+      explain: `${meta.explain} (Necessaria nuova ricognizione per aprire un altro ramo)`,
+      probPct: normHexProb(s.prob),
+      tool: s.tool,
+      giocabileOra: legalCardIds.has(meta.cardId),
+      bloccataFaseTurno: v.red.faseGiocataQuestoRound !== null && v.red.faseGiocataQuestoRound !== 1,
+    });
+    if (fallback.length >= 2) break;
+  }
+  return fallback;
 }

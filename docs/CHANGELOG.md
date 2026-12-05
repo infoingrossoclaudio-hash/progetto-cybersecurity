@@ -4,6 +4,9 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ## 2026-12-05
 
+### Suggerimenti HexStrike dinamici per fase Kill Chain (`planner.ts`, `AiAdvisorPanel.tsx`)
+- **Adattamento alla fase corrente (`suggerimentiHexStrike` in `src/engine/planner.ts`, `AiAdvisorPanel.tsx`):** risolto il problema per cui il pannello `HEXSTRIKE` e il riquadro *Adattamento dinamico* continuavano a proporre carte di fase 1 (`K1-02`, `K1-10`, `K1-09`) anche dopo la Ricognizione. Ora HexStrike propone le carte `K1` solo a catena vuota e, appena completata la fase 1, avanza dinamicamente alle carte `K2–K7` coerenti con i percorsi pianificati e la frontiera sbloccata, con badge `GIOCABILE ORA` / `PROSSIMO TURNO (1 fase/turno)` e pulsante rapido `EVIDENZIA`. Aggiunto test unitario in `tests/telemetry.test.ts` e aggiornato [ai-coach.md](ai-coach.md).
+
 ### Isolamento Black Box rigoroso per il Red (`vista.ts`, `planner.ts`, `reducer.ts`)
 - **Zero fuga di informazioni Blue verso Red (`src/engine/vista.ts`, `reducer.ts`, `planner.ts`):** all'inizio partita (e prima della ricognizione/scontro) il lato difensivo è ora una **black box totale** per `planner.ts` e per la `GameVista` del Red: nascosti `superficie[a].chiusa` sulle aree non ancora scansionate dal Red, `blue.budget`, `manoCount`, `mazzoCount`, `irPlanAttivo`, `vedeOpzioniRed`, i costi delle difese coperte e i log di `BP-01`/`BP-02`/`BR-01`.
 - **Guardia esplicita nel pianificatore & test di invarianza (`src/engine/planner.ts`, `tests/rules.test.ts`):** `difesaNota()` ignora esplicitamente qualsiasi slot non rivelato quando pianifica per il Red (considera una difesa Blue solo dopo che un attacco vi si è realmente scontrato e l'ha scoperta); aggiunto test unitario che verifica che `pianificaPercorsi(vista(state, 'Red'))` dia lo stesso identico risultato sia con 0 difese Blue sia con 5 difese coperte, mano diversa e patch su aree non scansionate. Aggiornato [motore.md](motore.md).

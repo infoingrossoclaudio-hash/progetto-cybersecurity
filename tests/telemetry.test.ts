@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applica, azioniLegali, bonusDifesa, creaStato, forzaAttacco, vista } from '../src/engine';
-import { pianificaPercorsi } from '../src/engine/planner';
+import { pianificaPercorsi, suggerimentiHexStrike } from '../src/engine/planner';
 import { buildMatchTelemetry, createTelemetryAccumulator } from '../src/ui/telemetryExport';
 import type { GameAction } from '../src/engine/types';
 
@@ -114,5 +114,44 @@ describe('Telemetria sperimentale JSON (paper export)', () => {
       Boolean(res.principale?.guidatoDaHexStrike?.length) ||
       Boolean(res.alternativo?.guidatoDaHexStrike?.length);
     expect(haTag).toBe(true);
+  });
+
+  it('suggerimentiHexStrike avanza di fase dopo la Ricognizione (non ripropone fase 1)', () => {
+    const steps = [
+      { tool: 'httpx', prob: 56 },
+      { tool: 'katana', prob: 51 },
+      { tool: 'nmap', prob: 48 },
+    ];
+    let st = creaStato({ seed: 42, threatAgent: 'Criminalità organizzata', condizioni: [], indiziIniziali: false });
+    st = applica(st, { type: 'BLUE_TERMINA_TURNO' });
+
+    // Round 1 prima della ricognizione: suggerisce fase 1 (K1)
+    let vRed = vista(st, 'Red');
+    let legali = azioniLegali(st, 'Red');
+    let perc = pianificaPercorsi(vRed, ['httpx', 'katana', 'nmap']);
+    let sugg = suggerimentiHexStrike(vRed, legali, steps, perc);
+    expect(sugg.length).toBeGreaterThan(0);
+    expect(sugg[0].fase).toBe(1);
+
+    // Dopo K1 nello stesso turno: avanza già a fase 2 marcandola "prossimo turno" (1 fase/turno)
+    st = applica(st, { type: 'RED_USA_K1', cardId: 'K1-02', targetAreas: ['WEB'] });
+    vRed = vista(st, 'Red');
+    legali = azioniLegali(st, 'Red');
+    perc = pianificaPercorsi(vRed, ['httpx', 'katana', 'nmap']);
+    sugg = suggerimentiHexStrike(vRed, legali, steps, perc);
+    expect(sugg.length).toBeGreaterThan(0);
+    expect(sugg.every((x) => x.fase >= 2)).toBe(true);
+    expect(sugg[0].bloccataFaseTurno).toBe(true);
+
+    // Round 2: fase 2 ora giocabile subito, mai fase 1
+    st = applica(st, { type: 'RED_TERMINA_TURNO' });
+    st = applica(st, { type: 'BLUE_TERMINA_TURNO' });
+    vRed = vista(st, 'Red');
+    legali = azioniLegali(st, 'Red');
+    perc = pianificaPercorsi(vRed, ['httpx', 'katana', 'nmap']);
+    sugg = suggerimentiHexStrike(vRed, legali, steps, perc);
+    expect(sugg.length).toBeGreaterThan(0);
+    expect(sugg[0].fase).toBe(2);
+    expect(sugg[0].giocabileOra).toBe(true);
   });
 });
