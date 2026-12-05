@@ -119,6 +119,10 @@ const HEXSTRIKE_TOOL_MAP: Record<string, { cardId: string; label: string; explai
   },
 };
 
+function formatProbPct(prob: number): number {
+  return Math.round(prob <= 1 ? prob * 100 : prob);
+}
+
 function mapHexStrikeStep(tool: string): { cardId: string; label: string; explain: string } {
   const key = tool.trim().toLowerCase().split(/[\s(:-]/)[0];
   return (
@@ -371,6 +375,19 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
         if (!active) return;
         setOnlineModel(j?.ok ? j.model ?? 'qwen2.5:3b' : null);
         setHexStatus(j?.hexstrike ?? null);
+        // Pre-carica la telemetria HexStrike (in cache sulla VM) così i percorsi Kill Chain sono subito guidati da HexStrike
+        if (j?.hexstrike?.ok) {
+          fetch(aiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: 'breach', action: 'hexstrike_intel' }),
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((intel: HexStrikeIntel | null) => {
+              if (active && intel?.ok) setHexIntel(intel);
+            })
+            .catch(() => {});
+        }
       })
       .catch(() => {
         if (active) {
@@ -437,7 +454,8 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
     }
   };
 
-  const percorsi = useMemo(() => pianificaPercorsi(vista), [vista]);
+  const hexStrikeTools = useMemo(() => (hexIntel?.ok ? hexIntel.steps.map((s) => s.tool) : undefined), [hexIntel]);
+  const percorsi = useMemo(() => pianificaPercorsi(vista, hexStrikeTools), [vista, hexStrikeTools]);
 
   const askLlm = async () => {
     setLoading(true);
@@ -701,7 +719,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
                         <li key={idx} style={{ fontSize: '0.7rem', lineHeight: 1.4, color: '#cbd5e1' }}>
                           <strong style={{ color: '#f8fafc' }}>{mapped.label}</strong>{' '}
                           <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.64rem', color: '#fbbf24' }}>
-                            ({Math.round(s.prob * 100)}%)
+                            ({formatProbPct(s.prob)}%)
                           </span>
                           <div style={{ fontSize: '0.66rem', color: '#94a3b8' }}>{mapped.explain}</div>
                         </li>
@@ -798,6 +816,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
             vista={vista}
             legal={legal}
             sceltaLlm={advice?.percorso?.scelta ?? null}
+            hexStrikeTools={hexStrikeTools}
             highlightedAction={highlightedAction}
             onEvidenzia={onLlmRecommendation ? (a) => onLlmRecommendation(a) : undefined}
             onApplica={onApplyAction}
@@ -820,7 +839,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
               <div style={{ color: '#cbd5e1' }}>
                 Superficie live: rischio <strong>{hexIntel.riskLevel ?? 'alto'}</strong> ({hexIntel.attackSurfaceScore ?? '?'}/10) · Prossima carta consigliata:{' '}
                 <span style={{ color: '#f8fafc', fontWeight: 600 }}>
-                  {mapHexStrikeStep(hexIntel.steps[0].tool).label} ({Math.round(hexIntel.steps[0].prob * 100)}%)
+                  {mapHexStrikeStep(hexIntel.steps[0].tool).label} ({formatProbPct(hexIntel.steps[0].prob)}%)
                 </span>
               </div>
             </div>

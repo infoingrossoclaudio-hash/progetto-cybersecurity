@@ -39,7 +39,23 @@ export interface Percorso {
   /** Categorie degli attacchi (fasi 3-7) toccate dal percorso. */
   categorie: Categoria[];
   punteggio: number;
+  /** Tool reali di HexStrike AI che hanno orientato/confermato questo percorso (se il lab è online). */
+  guidatoDaHexStrike?: string[];
 }
+
+/** Mappa tool reali di HexStrike AI -> carte e categorie BREACH per pesare la Kill Chain. */
+const HEXSTRIKE_TOOL_HINTS: Record<string, { cardIds: string[]; categorie: Categoria[] }> = {
+  nmap: { cardIds: ['K1-09'], categorie: ['RETE'] },
+  httpx: { cardIds: ['K1-02', 'K1-11'], categorie: ['WEB'] },
+  katana: { cardIds: ['K1-10'], categorie: ['WEB'] },
+  dirb: { cardIds: ['K1-10'], categorie: ['WEB'] },
+  gobuster: { cardIds: ['K1-10'], categorie: ['WEB'] },
+  ffuf: { cardIds: ['K1-10'], categorie: ['WEB'] },
+  nikto: { cardIds: ['K1-12'], categorie: ['WEB'] },
+  wpscan: { cardIds: ['K1-11'], categorie: ['WEB'] },
+  sqlmap: { cardIds: ['K4-03', 'K3-03'], categorie: ['WEB', 'DATI'] },
+  hydra: { cardIds: ['K4-05'], categorie: ['ACCESSI'] },
+};
 
 export interface PianoBlue {
   /** Primo passo del percorso non ancora coperto da una difesa sufficiente. */
@@ -261,16 +277,48 @@ function hashSeedVista(v: GameVista, p: Percorso): number {
   return ((h >>> 0) % 1000) / 1000;
 }
 
-/** Percorso principale + alternativo (nessun attacco in comune, o almeno un obiettivo diverso). */
-export function pianificaPercorsi(v: GameVista): { principale: Percorso | null; alternativo: Percorso | null } {
+/** Percorso principale + alternativo (opzionalmente orientati dai tool reali di HexStrike AI). */
+export function pianificaPercorsi(
+  v: GameVista,
+  hexStrikeTools?: readonly string[]
+): { principale: Percorso | null; alternativo: Percorso | null } {
   const perBlue = v.viewer === 'Blue';
   const catenaSet = new Set(v.red.catena);
+  const normTools = (hexStrikeTools ?? [])
+    .map((t) => t.trim().toLowerCase().split(/[\s(:-]/)[0])
+    .filter((t) => Boolean(HEXSTRIKE_TOOL_HINTS[t]));
+
   const tutti = enumeraPercorsi(v, v.condizioni ?? [], perBlue)
     .map((p) => {
       // Bonus dinamico se il percorso continua carte già giocate nella catena o sfrutta falle già note
       const fatti = p.passi.filter((x) => x.fatto || catenaSet.has(x.cardId)).length;
       const bonusDinamico = fatti * 2.5 + (v.red.catena.length === 0 ? hashSeedVista(v, p) * 2.2 : 0);
-      return { ...p, punteggio: Math.round((p.punteggio + bonusDinamico) * 100) / 100 };
+
+      // Integrazione HexStrike AI: se il server reale consiglia tool compatibili con questo percorso,
+      // il planner deterministico ne alza la priorità garantendo sempre il 100% di legalità delle regole.
+      let hexBonus = 0;
+      const matchedTools: string[] = [];
+      if (normTools.length > 0) {
+        const pathIds = new Set(p.passi.map((x) => x.cardId));
+        const pathCats = new Set(p.categorie);
+        for (const t of normTools) {
+          const hint = HEXSTRIKE_TOOL_HINTS[t];
+          if (!hint) continue;
+          const cardHit = hint.cardIds.some((id) => pathIds.has(id));
+          const catHit = hint.categorie.some((cat) => pathCats.has(cat));
+          if (cardHit || catHit) {
+            hexBonus += cardHit ? 1.6 : 0.9;
+            if (!matchedTools.includes(t)) matchedTools.push(t);
+          }
+        }
+        hexBonus = Math.min(3.5, hexBonus);
+      }
+
+      return {
+        ...p,
+        punteggio: Math.round((p.punteggio + bonusDinamico + hexBonus) * 100) / 100,
+        guidatoDaHexStrike: matchedTools.length > 0 ? matchedTools : undefined,
+      };
     })
     .sort((a, b) => b.punteggio - a.punteggio);
   const principale = tutti[0] ?? null;

@@ -14,7 +14,7 @@ Il pianificatore è deterministico e verificabile; l'LLM non genera mosse ma sel
 ### Input / output
 
 ```ts
-pianificaPercorsi(v: GameVista): { principale: Percorso | null; alternativo: Percorso | null }
+pianificaPercorsi(v: GameVista, hexStrikeTools?: readonly string[]): { principale: Percorso | null; alternativo: Percorso | null }
 pianoBlue(v: GameVista, p: Percorso | null): { passoDaFermare: PassoPercorso | null; cartaConsigliata: string | null }
 percorsoInBreve(p: Percorso | null): string        // serializzazione per il prompt
 
@@ -27,8 +27,11 @@ interface Percorso {
   rischio: 'basso' | 'medio' | 'alto';
   categorie: Categoria[];      // categorie degli attacchi (fase ≥ 3)
   punteggio: number;
+  guidatoDaHexStrike?: string[]; // tool reali di HexStrike AI che orientano il percorso
 }
 ```
+
+Quando HexStrike AI è online, i tool reali restituiti da `/api/intelligence/create-attack-chain` su `bersaglio` vengono pre-caricati e passati a `pianificaPercorsi` per prioritizzare i percorsi legali allineati al target reale, mentre il pianificatore garantisce 0 mosse illegali.
 
 L'unico input è la vista: il pianificatore del Red non conosce difese coperte, falle non esplorate né condizioni non scoperte.
 

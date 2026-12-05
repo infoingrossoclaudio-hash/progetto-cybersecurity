@@ -74,6 +74,23 @@ const PercorsoBox: React.FC<{
         <div style={{ fontSize: '0.68rem', fontWeight: 800, color: colore, letterSpacing: '0.04em' }}>
           {titolo}
           {sceltoDaLlm && <span style={{ marginLeft: 6, color: '#3fb950', fontFamily: 'var(--font-mono)', fontSize: '0.58rem' }}>SCELTO DALL&apos;LLM</span>}
+          {percorso.guidatoDaHexStrike && percorso.guidatoDaHexStrike.length > 0 && (
+            <span
+              title="Percorso prioritizzato in base all'analisi reale di HexStrike AI su bersaglio"
+              style={{
+                marginLeft: 6,
+                padding: '1px 5px',
+                borderRadius: 3,
+                background: 'rgba(218, 54, 51, 0.2)',
+                border: '1px solid rgba(248, 81, 73, 0.5)',
+                color: '#ff9b93',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.56rem',
+              }}
+            >
+              HEXSTRIKE: {percorso.guidatoDaHexStrike.join(', ')}
+            </span>
+          )}
         </div>
         {!perBlue && azioneProssima && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -151,12 +168,14 @@ export const PercorsiCoach: React.FC<{
   legal: GameAction[];
   /** Lettera del percorso scelto dall'LLM ('A' | 'B'), se c'è. */
   sceltaLlm?: 'A' | 'B' | null;
+  /** Tool reali suggeriti da HexStrike AI su bersaglio per orientare il ranking dei percorsi. */
+  hexStrikeTools?: readonly string[];
   highlightedAction?: GameAction | null;
   onEvidenzia?: (a: GameAction) => void;
   onApplica?: (a: GameAction) => void;
-}> = ({ vista, legal, sceltaLlm = null, highlightedAction = null, onEvidenzia, onApplica }) => {
+}> = ({ vista, legal, sceltaLlm = null, hexStrikeTools, highlightedAction = null, onEvidenzia, onApplica }) => {
   const perBlue = vista.viewer === 'Blue';
-  const { principale, alternativo } = useMemo(() => pianificaPercorsi(vista), [vista]);
+  const { principale, alternativo } = useMemo(() => pianificaPercorsi(vista, hexStrikeTools), [vista, hexStrikeTools]);
   const difeseConsigliate = useMemo(
     () => (perBlue ? pianoDifesaMultiplo(vista, principale, alternativo) : []),
     [perBlue, vista, principale, alternativo]

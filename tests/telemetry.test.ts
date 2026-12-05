@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applica, azioniLegali, bonusDifesa, creaStato, forzaAttacco } from '../src/engine';
+import { applica, azioniLegali, bonusDifesa, creaStato, forzaAttacco, vista } from '../src/engine';
+import { pianificaPercorsi } from '../src/engine/planner';
 import { buildMatchTelemetry, createTelemetryAccumulator } from '../src/ui/telemetryExport';
 import type { GameAction } from '../src/engine/types';
 
@@ -102,5 +103,16 @@ describe('Telemetria sperimentale JSON (paper export)', () => {
       'RED_RECON_VERIFIED',
       'RED_DVWA_SQLI',
     ]);
+  });
+
+  it('pianificaPercorsi integra i tool reali di HexStrike AI nel ranking Kill Chain', () => {
+    const st = creaStato({ seed: 7, threatAgent: 'Criminalità organizzata' });
+    const vRed = vista(st, 'Red');
+    const res = pianificaPercorsi(vRed, ['nmap', 'httpx', 'katana']);
+    expect(res.principale).not.toBeNull();
+    const haTag =
+      Boolean(res.principale?.guidatoDaHexStrike?.length) ||
+      Boolean(res.alternativo?.guidatoDaHexStrike?.length);
+    expect(haTag).toBe(true);
   });
 });
