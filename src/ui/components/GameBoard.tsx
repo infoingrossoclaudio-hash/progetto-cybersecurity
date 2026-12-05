@@ -712,7 +712,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             <PlagueClinicMap superficie={vista.superficie} highlightedAreas={hoveredTargets.areas} />
 
             {/* DEFENSE SLOTS (ALWAYS VISIBLE SO BOTH SIDES SEE THE FIELD) */}
-            <div className="board-half board-half-blue">
+            <div className={`board-half board-half-blue ${vista.blue.slot.filter(Boolean).length === 0 ? 'board-half-empty' : ''}`}>
               <div className="scratch-half-head">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-pixel)', fontSize: '0.72rem', color: '#c2dcf2' }}>
                   <IconShield size={14} />
@@ -725,7 +725,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 )}
               </div>
 
-              <div className="slots-row">
+              <div className={`slots-row ${vista.blue.slot.filter(Boolean).length === 0 ? 'slots-row-empty' : ''}`}>
                 {[0, 1, 2, 3, 4].map((slotIdx) => {
                   const sl = vista.blue.slot[slotIdx];
                   if (!sl) {
@@ -765,7 +765,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
             {/* RED CHAIN STRIP (ONLY WHEN PLAYING RED) */}
             {viewerSide === 'Red' && (
-              <div className="board-half board-half-red">
+              <div className={`board-half board-half-red ${vista.red.catena.length === 0 ? 'board-half-empty' : ''}`}>
                 <div className="scratch-half-head">
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontFamily: 'var(--font-pixel)', fontSize: '0.72rem', color: '#f4c6c2' }}>
                     <IconSkull size={14} />
@@ -1204,8 +1204,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         {/* RIGHT COLUMN: REAL KALI/SOC TERMINAL + COMPACT TAB SWITCHER */}
         <aside className="scratch-right-col">
           <div className="booth-tabs-wrap">
-            {/* Livello 1: Terminale, Dettagli Carta, Chiedi all'IA & HexStrike */}
-            <div className="booth-tabs booth-tabs-primary">
+            {/* Livello 1 (4 colonne): Strumenti Operativi */}
+            <div className="booth-tabs-2row">
               <button
                 type="button"
                 className={`booth-tab-btn ${rightTab === 'kali' ? 'active' : ''}`}
@@ -1238,8 +1238,8 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               </button>
             </div>
 
-            {/* Livello 2: Consultazione tattica & cronologia */}
-            <div className="booth-tabs booth-tabs-secondary">
+            {/* Livello 2 (4 colonne): Analisi & Log */}
+            <div className="booth-tabs-2row">
               <button
                 type="button"
                 className={`booth-tab-btn booth-tab-util ${rightTab === 'log' ? 'active' : ''}`}

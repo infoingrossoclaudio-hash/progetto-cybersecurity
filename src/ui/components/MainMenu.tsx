@@ -297,7 +297,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 </span>
                 <span>{item.label}</span>
               </span>
-              <span className="menu-item-sub">[{item.sub}]</span>
+              <span className="menu-item-sub" style={{ fontStyle: 'normal', color: '#a8b3c2' }}>{item.sub}</span>
             </button>
           ))}
         </div>
@@ -448,14 +448,16 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 </div>
               </div>
 
-              <button
-                type="button"
-                className="btn-pixel btn-pause-resume"
-                style={{ width: '100%', padding: '12px 18px', fontSize: '0.9rem', justifyContent: 'center', marginTop: 4 }}
-                onClick={handleLaunchGame}
-              >
-                <PixelRadarIcon size={15} /> AVVIA PARTITA
-              </button>
+              <div className="setup-start-sep">
+                <button
+                  type="button"
+                  className="btn-pixel setup-start-cta"
+                  style={{ width: '100%', padding: '12px 18px', justifyContent: 'center' }}
+                  onClick={handleLaunchGame}
+                >
+                  <PixelRadarIcon size={15} /> AVVIA PARTITA
+                </button>
+              </div>
             </div>
 
             {/* COLLAPSIBLE ADVANCED SPECS */}

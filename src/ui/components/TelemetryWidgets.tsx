@@ -1,7 +1,7 @@
 import React from 'react';
 import { VULNS_BY_SIM_ID } from '../../engine/data';
 import { AREAS, AreaId, GameVista } from '../../engine/types';
-import { IconLock, IconShield } from './PixelIcons';
+import { IconLock } from './PixelIcons';
 
 interface PlagueDualBarsProps {
   fatturato: number;
@@ -266,7 +266,18 @@ export const PlagueClinicMap: React.FC<PlagueClinicMapProps> = ({
                     <span className="plague-zone-sub">{meta.subtitle}</span>
                   </div>
                   <span className={`plague-zone-dot ${stateClass}`} aria-hidden="true">
-                    {isSafe ? <IconShield size={11} color="#ffffff" /> : isVuln ? '!' : s.cubettoRosso ? '●' : ''}
+                    {isSafe ? (
+                      <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M8 1.5l5 2v4c0 3.4-2.1 5.8-5 7-2.9-1.2-5-3.6-5-7v-4l5-2z" />
+                        <path d="M5.5 8l1.8 1.8 3.2-3.4" />
+                      </svg>
+                    ) : isVuln ? (
+                      <svg width="11" height="11" viewBox="0 0 16 16" fill="#ffffff">
+                        <path d="M8 1.5L1 14h14L8 1.5zm-.8 4.5h1.6v4H7.2V6zm0 5h1.6v1.6H7.2V11z" />
+                      </svg>
+                    ) : (
+                      <IconLock size={10} color="#cbd5e1" />
+                    )}
                   </span>
                 </div>
 

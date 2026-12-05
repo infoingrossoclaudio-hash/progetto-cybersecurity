@@ -404,25 +404,43 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     setLastTriggered(null);
   }, [viewerSide]);
 
-  // Rilevamento automatico login tmux sul terminale (pwd: breach) per sbloccare le carte
+  // Rilevamento automatico login tmux sul terminale (pwd: breach) per sbloccare le carte (Red e Blue)
   useEffect(() => {
     if (terminalLoggedIn || !onLoginDetected) return;
     const url = viewerSide === 'Blue' ? blueApiUrl : redApiUrl;
     let cancelled = false;
-    const probe = () => {
-      fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'check_login', token: 'breach' }),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((j: { loggedIn?: boolean } | null) => {
-          if (!cancelled && j?.loggedIn) onLoginDetected();
-        })
-        .catch(() => {});
+    const probe = async () => {
+      try {
+        const r = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'check_login', token: 'breach' }),
+        });
+        if (r.ok) {
+          const j = (await r.json()) as { loggedIn?: boolean };
+          if (!cancelled && j?.loggedIn) {
+            onLoginDetected();
+            return;
+          }
+        }
+        // Fallback: verifica tramite capture se la shell bash/tmux è attiva
+        const rc = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'capture', token: 'breach' }),
+        });
+        if (rc.ok) {
+          const jc = (await rc.json()) as { output?: string };
+          if (!cancelled && jc?.output && /(?:root@kali|soc@|bash-\d|BREACH (?:RED|BLUE) TEAM)/i.test(jc.output)) {
+            onLoginDetected();
+          }
+        }
+      } catch {
+        /* lab offline */
+      }
     };
-    probe();
-    const id = window.setInterval(probe, 2500);
+    void probe();
+    const id = window.setInterval(() => void probe(), 2500);
     return () => {
       cancelled = true;
       window.clearInterval(id);
@@ -1359,18 +1377,8 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                 const isRedBox = (visibleTriggered?.side ?? viewerSide) === 'Red';
                 return (
                   <div
-                    style={{
-                      flexShrink: 0,
-                      maxHeight: 135,
-                      overflowY: 'auto',
-                      padding: '7px 10px',
-                      background: isRedBox ? '#161114' : '#0f1622',
-                      borderTop: `2px solid ${isRedBox ? '#b93832' : '#2f6ea5'}`,
-                      color: '#d1d7e0',
-                      fontFamily: 'system-ui, -apple-system, sans-serif',
-                      fontSize: '0.7rem',
-                      lineHeight: 1.4,
-                    }}
+                    className="dk-guide-box"
+                    style={isRedBox ? undefined : { borderLeftColor: '#2f6ea5' }}
                   >
                     {info && visibleTriggered ? (
                       <>
