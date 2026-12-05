@@ -4,7 +4,7 @@ import { MITRE_BLUE, MITRE_RED } from '../../engine/mitre';
 import { AREAS, GameAction, GameVista, PlayerSide } from '../../engine/types';
 import { spiegaMossa } from '../didattica';
 import { percorsoInBreve, pianificaPercorsi, suggerimentiHexStrike } from '../../engine/planner';
-import { PercorsiCoach, ProfiloClinica } from './PercorsiCoach';
+import { PercorsiCoach, ProfiloClinica, azionePerPasso } from './PercorsiCoach';
 import type { AiCoachQueryEvent, HexStrikeProbeEvent } from '../telemetryExport';
 
 interface StrategyItem {
@@ -239,14 +239,20 @@ function buildLocalFallback(
   vista: GameVista,
   legal: GameAction[],
   viewerSide: PlayerSide,
-  recommendedAction: GameAction | null
+  recommendedAction: GameAction | null,
+  pathAAction?: GameAction | null,
+  pathBAction?: GameAction | null
 ): AiAdvice {
   const nonEnd = legal.filter((a) => a.type !== 'RED_TERMINA_TURNO' && a.type !== 'BLUE_TERMINA_TURNO');
   const mainAct =
-    recommendedAction && recommendedAction.type !== 'BLUE_TERMINA_TURNO' && recommendedAction.type !== 'RED_TERMINA_TURNO'
+    (viewerSide === 'Red' ? pathAAction : null) ??
+    (recommendedAction && recommendedAction.type !== 'BLUE_TERMINA_TURNO' && recommendedAction.type !== 'RED_TERMINA_TURNO'
       ? recommendedAction
-      : nonEnd[0] ?? null;
-  const altAct = nonEnd.find((a) => a !== mainAct) ?? null;
+      : nonEnd[0] ?? null);
+  const altAct =
+    (viewerSide === 'Red' && pathBAction && pathBAction !== mainAct ? pathBAction : null) ??
+    nonEnd.find((a) => a !== mainAct) ??
+    null;
   const mainSp = mainAct ? spiegaMossa(vista, mainAct) : null;
   const altSp = altAct ? spiegaMossa(vista, altAct) : null;
 
@@ -343,6 +349,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
   const [hexStatus, setHexStatus] = useState<HexStrikeStatus | null>(null);
   const [hexIntel, setHexIntel] = useState<HexStrikeIntel | null>(null);
   const [hexProbe, setHexProbe] = useState<HexStrikeProbeResult | null>(null);
+  const [hexConsulted, setHexConsulted] = useState(false);
   const [hexLoading, setHexLoading] = useState(false);
   const [checking, setChecking] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -437,6 +444,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       const probeParsed = probeRes as HexStrikeProbeResult;
       setHexProbe(probeParsed);
       if (probeParsed?.ok) {
+        setHexConsulted(true);
         onHexStrikeProbeEvent?.({
           cardId: probeParsed.cardId || activeRedCardId,
           tool: probeParsed.tool ?? 'nmap',
@@ -477,7 +485,10 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       seenCids.add(cid);
       orderedLegal.push(a);
     };
-    pushIfNew(recommendedAction);
+    const pathAAction = isRed ? azionePerPasso(percorsi.principale, legal) : null;
+    const pathBAction = isRed ? azionePerPasso(percorsi.alternativo, legal) : null;
+    pushIfNew(pathAAction ?? recommendedAction);
+    pushIfNew(pathBAction);
     for (const a of legal) pushIfNew(a);
     if (!orderedLegal.length && legal.length) orderedLegal.push(legal[0]);
 
@@ -530,8 +541,20 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       }
       setOnlineModel(json.model ?? 'qwen2.5:3b');
       if (json.hexstrike?.ok) setHexIntel(json.hexstrike);
-      setAdvice(json.advice);
-      const matched = matchAdviceToLegal(json.advice.strategia_principale?.mossa, legal, vista);
+      // Allinea le mosse consigliate dall'LLM ai passi effettivi del Percorso A e del Percorso B (Red)
+      const alignedAdvice: AiAdvice = isRed
+        ? {
+            ...json.advice,
+            strategia_principale: pathAAction
+              ? { ...json.advice.strategia_principale, mossa: formatActionLabel(pathAAction, vista) }
+              : json.advice.strategia_principale,
+            strategia_alternativa: pathBAction
+              ? { ...json.advice.strategia_alternativa, mossa: formatActionLabel(pathBAction, vista) }
+              : json.advice.strategia_alternativa,
+          }
+        : json.advice;
+      setAdvice(alignedAdvice);
+      const matched = matchAdviceToLegal(alignedAdvice.strategia_principale?.mossa, legal, vista);
       // Per il Red la mossa consigliata resta sempre allineata al prossimo passo del Percorso A
       // (l'utente può comunque evidenziare manualmente qualsiasi alternativa con EVIDENZIA).
       if (!isRed && matched) {
@@ -546,7 +569,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       setMeta({ source: 'llm', model: json.model ?? 'qwen2.5:3b', elapsedSec: json.elapsedSec });
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'errore di rete';
-      const fb = buildLocalFallback(vista, legal, viewerSide, recommendedAction);
+      const fb = buildLocalFallback(vista, legal, viewerSide, recommendedAction, pathAAction, pathBAction);
       setAdvice(fb);
       // Fallback: niente override, resta evidenziata la carta consigliata dal motore
       onLlmRecommendation?.(null);
@@ -988,6 +1011,58 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
               {sanitizeItalian(advice.strategia_alternativa?.spiegazione)}
             </div>
           </div>
+
+          {isRed && hexConsulted && hexPhaseSuggestions.length > 0 && (() => {
+            const hx = hexPhaseSuggestions[0];
+            const hxAction =
+              legal.find(
+                (a) => (a.type === 'RED_USA_K1' || a.type === 'RED_COMPRA') && a.cardId === hx.cardId
+              ) ?? null;
+            const pathACid = percorsi.principale?.passi.find((p) => !p.fatto)?.cardId;
+            const pathBCid = percorsi.alternativo?.passi.find((p) => !p.fatto)?.cardId;
+            const isDifferent = hx.cardId !== pathACid && hx.cardId !== pathBCid;
+            if (!isDifferent) return null;
+            return (
+              <div style={{ padding: '8px 10px', borderRadius: 5, background: 'rgba(35, 16, 20, 0.78)', borderLeft: '3px solid #f85149' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#ff7b72', letterSpacing: '0.04em' }}>
+                    3. STRATEGIA HEXSTRIKE (SONDA REALE)
+                  </div>
+                  <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                    {hxAction && sameAction(hxAction, highlightedAction) && (
+                      <span style={{ fontSize: '0.58rem', fontFamily: 'var(--font-mono)', color: '#3fb950' }}>IN EVIDENZA</span>
+                    )}
+                    {hxAction && onLlmRecommendation && !sameAction(hxAction, highlightedAction) && (
+                      <button
+                        type="button"
+                        className="btn-pixel"
+                        style={{ padding: '2px 7px', fontSize: '0.62rem' }}
+                        onClick={() => onLlmRecommendation(hxAction)}
+                      >
+                        EVIDENZIA
+                      </button>
+                    )}
+                    {hxAction && onApplyAction && (
+                      <button
+                        type="button"
+                        className="btn-pixel btn-red"
+                        style={{ padding: '2px 7px', fontSize: '0.62rem' }}
+                        onClick={() => onApplyAction(hxAction)}
+                      >
+                        APPLICA
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: '#f8fafc', margin: '3px 0' }}>
+                  → {hx.label} ({hx.probPct}%)
+                </div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                  {hx.explain}
+                </div>
+              </div>
+            );
+          })()}
 
           {advice.percorso && (
             <div style={{ padding: '7px 10px', borderRadius: 5, background: 'rgba(15, 22, 34, 0.5)', border: '1px solid var(--border-subtle)', fontSize: '0.72rem', lineHeight: 1.4 }}>

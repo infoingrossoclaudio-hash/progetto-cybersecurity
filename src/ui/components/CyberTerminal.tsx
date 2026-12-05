@@ -420,19 +420,6 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
           const j = (await r.json()) as { loggedIn?: boolean };
           if (!cancelled && j?.loggedIn) {
             onLoginDetected();
-            return;
-          }
-        }
-        // Fallback: verifica tramite capture se la shell bash/tmux è attiva
-        const rc = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'capture', token: 'breach' }),
-        });
-        if (rc.ok) {
-          const jc = (await rc.json()) as { output?: string };
-          if (!cancelled && jc?.output && /(?:root@kali|soc@|bash-\d|BREACH (?:RED|BLUE) TEAM)/i.test(jc.output)) {
-            onLoginDetected();
           }
         }
       } catch {
