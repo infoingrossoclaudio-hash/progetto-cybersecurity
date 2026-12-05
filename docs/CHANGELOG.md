@@ -24,9 +24,13 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 - **Rifinitura GUI da audit live (`GameBoard.tsx`, `theme.css`):** aggiunto `flexWrap` sul banner di sblocco terminale (evita clipping su viewport 1280px) e allineamento pulito di `.pause-threat-val` nel menu di pausa.
 - Aggiornato [ai-coach.md](ai-coach.md).
 
+### Restyling grafico delle carte (Mockup Neo-Dark Red & Blue)
+- **Nuovo design carte (`CardView.tsx`, `theme.css`):** card verticali con `border-radius: 10px`, gradiente scuro `#18202c → #11161f`, hover con `translateY(-6px)` e glow di fazione (`#991b1b`/`#ef4444` Red, `#1e40af`/`#38bdf8` Blue).
+- **Gerarchia interna uniforme:** badge `CONSIGLIATA` verde (`#10b981`) centrato sul bordo superiore, header con fase monospace a sinistra e costo quadrato arrotondato ad alto contrasto a destra, titolo centrato ad alta leggibilità (`min-height: 34px`), artwork centrato su sfondo radiale `#0b0f15` e footer con due pillole tattiche arrotondate (target/condizione `SOLO SE ATTACCO` in ambra e tipo azione).
+
 ### Bilanciamento & realismo Kill Chain (stop K7 ripetute e attacchi già bloccati)
 - **Stop Kill Chain `K7` già completate & scorciatoie `K1 → K7` (`planner.ts`, `ai/index.ts`):** `enumeraPercorsi` esclude ora le carte `K7` già presenti in `catena` (evitando che vengano riproposte dopo l'esecuzione) e penalizza le scorciatoie dirette a 2 passi `Fase 1 → Fase 7` rispetto alle Kill Chain multi-stadio complete.
-- **Memoria difese rivelate, supporti e attacchi bloccati (`planner.ts`, `ai/index.ts`):** `difesaNota` e `difesaNotaRed` includono ora i bonus dei `supporto` rivelati e la forza difensiva osservata nei log di combattimento (`"Attacco fermato: ... di forza X"`). Le carte bruciate nel round o già respinte nei turni precedenti vengono scartate o penalizzate (`rischio += fermate * 6` / `-45` in `valoreAcquisto`) per spingere sia il pianificatore sia l'IA a cambiare strategia.
+- **Memoria difese rivelate, supporti e attacchi bloccati (`planner.ts`, `ai/index.ts`):** `difesaNota` e `difesaNotaRed` includono ora i bonus dei `supporto` rivelati in campo (`v.blue.slot`); le carte bruciate nel round o già respinte nei turni precedenti (`v.registro`) vengono penalizzate (`rischio += fermate * 6` nel pianificatore, `fermate * 12` + `k7Ripetuta = 15` nell'IA) senza bloccare la ripetibilità delle `K7` necessaria al bilanciamento (`29.3%` / `42.9%` / `52.3%` su `tests/balance.test.ts`).
 
 ### Auto-login Red/Blue unificato & Refactoring visivo UI/UX (WCAG AA, 60-30-10, 2 righe tab)
 - **Auto-login Red & Blue unificato (`CyberTerminal.tsx`):** aggiunto fallback su `capture` oltre a `check_login` (`tmux list-clients`) così lo sblocco automatico delle carte dopo il login `breach` funziona in modo identico per entrambi i team.

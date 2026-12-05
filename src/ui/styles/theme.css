@@ -4840,6 +4840,228 @@ body,
   border-radius: 3px !important;
 }
 
+/* =================================================================== */
+/*  Neo-Dark Card Restyling (Mockup Spec — Red & Blue Teams)           */
+/* =================================================================== */
+.ygo-card.dossier-card {
+  border-radius: 10px !important;
+  background: linear-gradient(180deg, #18202c 0%, #11161f 100%) !important;
+  padding: 10px 10px 9px !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  overflow: visible !important;
+}
+
+.ygo-card.dossier-card.dossier-red {
+  border: 1.5px solid #991b1b !important;
+  box-shadow: inset 0 0 18px rgba(220, 38, 38, 0.12), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.ygo-card.dossier-card.dossier-red.playable:hover {
+  transform: translateY(-6px);
+  border-color: #ef4444 !important;
+  box-shadow: inset 0 0 22px rgba(239, 68, 68, 0.2), 0 10px 24px rgba(239, 68, 68, 0.28);
+}
+
+.ygo-card.dossier-card.dossier-blue {
+  border: 1.5px solid #1e40af !important;
+  box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.12), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.ygo-card.dossier-card.dossier-blue.playable:hover {
+  transform: translateY(-6px);
+  border-color: #38bdf8 !important;
+  box-shadow: inset 0 0 22px rgba(56, 189, 248, 0.22), 0 10px 24px rgba(56, 189, 248, 0.28);
+}
+
+.ygo-card.dossier-card .ygo-rec-ribbon {
+  position: absolute !important;
+  top: -10px !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%);
+  background: #10b981 !important;
+  color: #022c22 !important;
+  border: 1px solid #6ee7b7 !important;
+  border-radius: 99px !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  padding: 2px 9px !important;
+  letter-spacing: 0.06em !important;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.45);
+  z-index: 8;
+}
+
+.card-neo-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.card-neo-phase {
+  font-family: 'JetBrains Mono', var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-neo-phase-red {
+  background: rgba(220, 38, 38, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+}
+
+.card-neo-phase-blue {
+  background: rgba(2, 132, 199, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+}
+
+.card-neo-cost {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.card-neo-cost-red {
+  background: #dc2626;
+  box-shadow: 0 0 10px rgba(220, 38, 38, 0.5);
+}
+
+.card-neo-cost-blue {
+  background: #0284c7;
+  box-shadow: 0 0 10px rgba(2, 132, 199, 0.5);
+}
+
+.card-neo-cost.is-discounted {
+  background: #16a34a;
+  box-shadow: 0 0 10px rgba(22, 163, 74, 0.55);
+}
+
+.card-neo-title {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.card-neo-title .ygo-name {
+  font-family: 'Inter', 'Roboto', system-ui, sans-serif !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  color: #f8fafc !important;
+  line-height: 1.22 !important;
+}
+
+.ygo-size-large .card-neo-title .ygo-name {
+  font-size: 15.5px !important;
+}
+
+.card-neo-art {
+  flex: 1;
+  border-radius: 8px;
+  background: #0b0f15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  overflow: hidden;
+}
+
+.card-neo-art-red {
+  background: radial-gradient(circle at center, rgba(220, 38, 38, 0.14) 0%, #0b0f15 72%);
+  border: 1px solid rgba(239, 68, 68, 0.22);
+}
+
+.card-neo-art-blue {
+  background: radial-gradient(circle at center, rgba(56, 189, 248, 0.14) 0%, #0b0f15 72%);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+}
+
+.card-neo-art .dossier-art-box {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-neo-art img,
+.card-neo-art svg {
+  object-fit: contain;
+}
+
+.card-neo-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid #1e293b;
+}
+
+.card-neo-pill {
+  font-size: 9.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 99px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-neo-pill-red {
+  background: rgba(220, 38, 38, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fecaca;
+}
+
+.card-neo-pill-blue {
+  background: rgba(2, 132, 199, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+}
+
+.card-neo-pill-amber {
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  color: #fcd34d;
+}
+
+.card-neo-pill-muted {
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #cbd5e1;
+}
+
+.scratch-cards-row .ygo-card.dossier-card {
+  flex: 0 0 144px !important;
+  height: 158px !important;
+  min-height: 158px !important;
+}
+
 .booth-tabs-primary .booth-tab-btn {
   padding: 6px 8px;
   font-size: 0.8rem;

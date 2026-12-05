@@ -2,7 +2,7 @@ import React from 'react';
 import { BLUE_CARDS, RED_CARDS, VULNS_BY_SIM_ID } from '../../engine/data';
 import { MITRE_BLUE, MITRE_RED } from '../../engine/mitre';
 import { CardArtwork } from './CardArtwork';
-import { CAT_LABEL, PHASE_LABEL, catTip } from '../glossary';
+import { CAT_LABEL, catTip } from '../glossary';
 
 interface CardViewProps {
   side: 'Red' | 'Blue';
@@ -118,75 +118,55 @@ export const CardView: React.FC<CardViewProps> = ({
       .filter(Boolean)
       .slice(0, 3);
 
+    const targetBadge = inferRedTargetBadge(c);
+    const actionLabel =
+      c.score !== null
+        ? `FORZA ${c.score}`
+        : c.phase === 1
+          ? (c.kind ? c.kind.toUpperCase() : 'INDAGINE')
+          : 'PREPARA';
+
     return (
       <button
         type="button"
-        className={`ygo-card dossier-card dossier-red ${theme.paperClass} ygo-size-${resolvedSize} ${
+        className={`ygo-card dossier-card dossier-red ygo-size-${resolvedSize} ${
           playable ? 'playable' : 'unplayable'
         } ${recommended ? 'recommended-glow' : ''}`}
-        style={{
-          borderColor: recommended ? '#1b75bc' : playable ? '#49525c' : '#32383f',
-        }}
         onClick={playable ? onClick : () => onInspect?.(cardId)}
         onMouseEnter={() => onInspect?.(cardId)}
         title={disabledReason ? `${c.name} — ${disabledReason}` : desc || c.name}
       >
-        {/* Top Classified Caution Bar */}
-        <div
-          className={`dossier-hazard-bar ${c.phase === 7 ? 'dossier-hazard-critical' : 'dossier-hazard-red'}`}
-          style={{ backgroundColor: theme.accent }}
-        />
+        {recommended && <div className="ygo-rec-ribbon">CONSIGLIATA</div>}
 
-        {/* Phase Name, Recommended Pill & Cost Ticket */}
-        <div className="dossier-serial-bar">
-          <span className="dossier-serial-code" style={{ color: theme.accent }}>
-            {theme.label}
+        {/* Header: Fase a sinistra, Costo a destra */}
+        <div className="card-neo-header">
+          <span className="card-neo-phase card-neo-phase-red">
+            {c.phase} · {theme.label}
           </span>
-          {recommended && <span className="ygo-rec-ribbon">CONSIGLIATA</span>}
           <span
-            className={`dossier-cost-ticket ${isDiscounted ? 'cost-discounted' : 'cost-red'}`}
+            className={`card-neo-cost card-neo-cost-red ${isDiscounted ? 'is-discounted' : ''}`}
             title={`Costo: ${cost} risorse${isDiscounted ? ` (scontato da ${c.cost})` : ''}`}
           >
-            {isLarge && <span className="dossier-cost-unit">COSTO</span>}
             {cost}
           </span>
         </div>
 
-        {/* Title Banner */}
-        <div className="dossier-title-bar" style={{ background: theme.headerBg }}>
+        {/* Titolo Carta */}
+        <div className="card-neo-title">
           <span className="ygo-name">{c.name}</span>
         </div>
 
-        {/* 7-Segment Attack Phase Gauge */}
-        <div className="dossier-meta-row">
-          <span className="dossier-phase-label">
-            {c.phase === 1 && c.kind
-              ? c.kind.toUpperCase()
-              : `FASE ${c.phase}/7`}
-          </span>
-          <span
-            className="dossier-kc-gauge"
-            aria-label={`Fase ${c.phase} di 7: ${PHASE_LABEL[c.phase]}`}
-            title={`Fase ${c.phase} di 7 — ${PHASE_LABEL[c.phase]}`}
-          >
-            {[1, 2, 3, 4, 5, 6, 7].map((step) => (
-              <span
-                key={step}
-                className={`dossier-kc-pip ${step <= c.phase ? (c.phase === 7 ? 'lit-gold' : 'lit-red') : ''}`}
-              />
-            ))}
-          </span>
+        {/* Box Artwork Centrale */}
+        <div className="card-neo-art card-neo-art-red">
+          <CardArtwork
+            cardId={c.id}
+            side="Red"
+            height={isLarge ? 114 : isCompact ? 46 : 68}
+            tone={theme.artTone}
+          />
         </div>
 
-        {/* Framed 1982 Pixel-Art Technical Plate */}
-        <CardArtwork
-          cardId={c.id}
-          side="Red"
-          height={isLarge ? 114 : isCompact ? 48 : 68}
-          tone={theme.artTone}
-        />
-
-        {/* Body: Large full dossier, Normal brief/lock, Compact lock only */}
+        {/* Body esteso solo in Dettagli Carta (large) o stato bloccato */}
         {isLarge ? (
           <div className="ygo-effect-box">
             <div className="ygo-effect-text">{desc || 'Mossa della sequenza di attacco.'}</div>
@@ -212,37 +192,17 @@ export const CardView: React.FC<CardViewProps> = ({
           <div className="dossier-lock-stamp" title={disabledReason}>
             {disabledReason}
           </div>
-        ) : !isCompact && desc ? (
-          <div className="dossier-brief-box">{desc}</div>
         ) : null}
 
-        {/* Footer: Readable Traces & Rubber-Stamp Attack Score */}
-        <div className="ygo-stat-footer">
-          <div className="ygo-traces-wrap">
-            {(() => {
-              const targetBadge = inferRedTargetBadge(c);
-              if (targetBadge) {
-                return (
-                  <span
-                    className="ygo-trace-chip ygo-trace-red"
-                    title={c.categoria ? catTip(c.categoria) : `Area bersaglio: ${targetBadge}`}
-                  >
-                    {targetBadge}
-                  </span>
-                );
-              }
-              return !isCompact ? (
-                <span className="dossier-quiet-tag">{c.phase === 1 && c.active ? 'LASCIA TRACCE' : 'SILENZIOSA'}</span>
-              ) : null;
-            })()}
-          </div>
-          <span className={`dossier-stat-stamp ${c.score !== null ? 'stamp-atk' : 'stamp-phase'}`}>
-            {c.score !== null
-              ? `FORZA ${c.score}`
-              : c.phase === 1
-                ? 'INDAGINE'
-                : 'PREPARA'}
+        {/* Footer a Pillole Tattiche */}
+        <div className="card-neo-footer">
+          <span
+            className="card-neo-pill card-neo-pill-red"
+            title={c.categoria ? catTip(c.categoria) : `Bersaglio: ${targetBadge ?? 'GENERALE'}`}
+          >
+            {targetBadge ?? `FASE ${c.phase}`}
           </span>
+          <span className="card-neo-pill card-neo-pill-muted">{actionLabel}</span>
         </div>
       </button>
     );
@@ -254,67 +214,67 @@ export const CardView: React.FC<CardViewProps> = ({
   const cost = costOverride ?? b.cost;
   const isDiscounted = cost < b.cost;
   const theme = BLUE_FAMILY_THEMES[b.family] ?? BLUE_FAMILY_THEMES.Prevenzione;
-  const inCampo = b.ruolo === 'difesa' || b.ruolo === 'supporto' || b.ruolo === 'effetto';
-  const playLabel = inCampo ? 'IN CAMPO' : b.ruolo === 'istantanea' ? 'SUBITO' : 'RISPOSTA';
-  const durLabel = inCampo ? 'FISSA' : '1 USO';
   const desc = b.effettoV4;
   const closedNames = b.closes
     .map((vid) => VULNS_BY_SIM_ID[vid]?.name ?? vid)
     .slice(0, 3);
 
+  const isResponseCond = b.ruolo === 'risposta';
+  const leftPillLabel = isResponseCond
+    ? 'SOLO SE ATTACCO'
+    : b.categoria
+      ? CAT_LABEL[b.categoria]
+      : b.ruolo === 'supporto'
+        ? 'TUTTE'
+        : 'SISTEMI';
+  const rightPillLabel =
+    b.ruolo === 'difesa'
+      ? `DIFESA ${b.score}`
+      : b.ruolo === 'risposta'
+        ? 'TRAPPOLA'
+        : b.ruolo === 'supporto'
+          ? '+1 DIF'
+          : 'EFFETTO';
+
   return (
     <button
       type="button"
-      className={`ygo-card dossier-card dossier-blue ${theme.paperClass} ygo-size-${resolvedSize} ${
+      className={`ygo-card dossier-card dossier-blue ygo-size-${resolvedSize} ${
         playable ? 'playable' : 'unplayable'
       } ${recommended ? 'recommended-glow' : ''}`}
-      style={{
-        borderColor: recommended ? '#1b75bc' : playable ? '#49525c' : '#32383f',
-      }}
       onClick={playable ? onClick : () => onInspect?.(cardId)}
       onMouseEnter={() => onInspect?.(cardId)}
       title={disabledReason ? `${b.name} — ${disabledReason}` : desc}
     >
-      {/* Top Institutional Directive Bar */}
-      <div className="dossier-hazard-bar" style={{ backgroundColor: theme.accent }} />
-
       {recommended && <div className="ygo-rec-ribbon">CONSIGLIATA</div>}
 
-      {/* Family Name & Cost Ticket */}
-      <div className="dossier-serial-bar">
-        <span className="dossier-serial-code" style={{ color: theme.accent }}>
-          <span className="dossier-clinic-plus" aria-hidden="true">+</span>
-          {theme.label}
-        </span>
+      {/* Header: Famiglia a sinistra, Costo a destra */}
+      <div className="card-neo-header">
+        <span className="card-neo-phase card-neo-phase-blue">{theme.label}</span>
         <span
-          className={`dossier-cost-ticket ${isDiscounted ? 'cost-discounted' : 'cost-blue'}`}
+          className={`card-neo-cost card-neo-cost-blue ${isDiscounted ? 'is-discounted' : ''}`}
           title={`Costo: ${cost} budget${isDiscounted ? ` (scontato da ${b.cost})` : ''}`}
         >
-          {isLarge && <span className="dossier-cost-unit">COSTO</span>}
           {cost}
         </span>
       </div>
 
-      {/* Institutional Title Banner */}
-      <div className="dossier-title-bar" style={{ background: theme.headerBg }}>
+      {/* Titolo Carta */}
+      <div className="card-neo-title">
         <span className="ygo-name">{b.name}</span>
       </div>
 
-      {/* Deployment Mode & Duration Seal Row */}
-      <div className="dossier-meta-row">
-        <span className={`dossier-play-pill play-${inCampo ? 'slot' : b.ruolo === 'istantanea' ? 'instant' : 'response'}`}>{playLabel}</span>
-        <span className="ygo-dur-pill">{durLabel}</span>
+      {/* Box Artwork Centrale */}
+      <div className="card-neo-art card-neo-art-blue">
+        <CardArtwork
+          cardId={b.id}
+          side="Blue"
+          height={isLarge ? 114 : isCompact ? 46 : 68}
+          tone={theme.artTone}
+        />
       </div>
 
-      {/* Framed 1982 Pixel-Art Technical Plate */}
-      <CardArtwork
-        cardId={b.id}
-        side="Blue"
-        height={isLarge ? 114 : isCompact ? 48 : 68}
-        tone={theme.artTone}
-      />
-
-      {/* Body: Large full directive, Normal brief/lock, Compact lock only */}
+      {/* Body esteso solo in Dettagli Carta (large) o stato bloccato */}
       {isLarge ? (
         <div className="ygo-effect-box">
           <div className="ygo-effect-text">{desc}</div>
@@ -339,30 +299,17 @@ export const CardView: React.FC<CardViewProps> = ({
         <div className="dossier-lock-stamp" title={disabledReason}>
           {disabledReason}
         </div>
-      ) : !isCompact && desc ? (
-        <div className="dossier-brief-box">{desc}</div>
       ) : null}
 
-      {/* Footer: Readable Coverage Tags & Rubber-Stamp Defense Rating */}
-      <div className="ygo-stat-footer">
-        <div className="ygo-traces-wrap">
-          {b.categoria ? (
-            <span className="ygo-trace-chip ygo-trace-blue" title={catTip(b.categoria)}>
-              {CAT_LABEL[b.categoria]}
-            </span>
-          ) : b.ruolo === 'supporto' ? (
-            <span className="ygo-trace-chip ygo-trace-blue">Tutte</span>
-          ) : (
-            !isCompact && <span className="dossier-quiet-tag">{b.closes.length > 0 ? 'RIPARA' : 'AZIONE'}</span>
-          )}
-        </div>
+      {/* Footer a Pillole Tattiche */}
+      <div className="card-neo-footer">
         <span
-          className={`dossier-stat-stamp ${
-            b.ruolo === 'difesa' ? 'stamp-def' : b.ruolo === 'risposta' ? 'stamp-def' : b.ruolo === 'supporto' ? 'stamp-supp' : 'stamp-eff'
-          }`}
+          className={`card-neo-pill ${isResponseCond ? 'card-neo-pill-amber' : 'card-neo-pill-blue'}`}
+          title={b.categoria ? catTip(b.categoria) : desc}
         >
-          {b.ruolo === 'difesa' ? `DIFESA ${b.score}` : b.ruolo === 'risposta' ? `+${b.score}` : b.ruolo === 'supporto' ? '+1 DIF' : 'EFFETTO'}
+          {leftPillLabel}
         </span>
+        <span className="card-neo-pill card-neo-pill-muted">{rightPillLabel}</span>
       </div>
     </button>
   );

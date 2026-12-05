@@ -12,7 +12,7 @@ import { AREAS, Categoria, CATEGORIE, GameAction, GameVista } from '../engine/ty
 /*  Red                                                                 */
 /* ------------------------------------------------------------------ */
 
-/** Difesa nota al Red su una categoria (include difese rivelate, supporti rivelati e forze osservate nei log). */
+/** Difesa nota al Red su una categoria (solo difese e supporti permanenti rivelati in campo). */
 function difesaNotaRed(v: GameVista, cat: Categoria): number {
   let f = 0;
   let bonus = 0;
@@ -22,16 +22,7 @@ function difesaNotaRed(v: GameVista, cat: Categoria): number {
     if (b.ruolo === 'difesa' && b.categoria === cat) f = Math.max(f, b.score ?? 0);
     else if (b.ruolo === 'supporto' && (b.categoria === null || b.categoria === cat)) bonus += 1;
   }
-  if (f > 0) f += bonus;
-  const catLower = cat.toLowerCase();
-  for (const entry of v.registro ?? []) {
-    if (!entry.title.startsWith('Attacco fermato:')) continue;
-    const d = entry.detail.toLowerCase();
-    if (!d.includes(`difesa ${catLower}`) && !d.includes(`(${catLower} `)) continue;
-    const m = entry.detail.match(/di forza (\d+)/i);
-    if (m) f = Math.max(f, Number(m[1]));
-  }
-  return f;
+  return f > 0 ? f + bonus : 0;
 }
 
 function volteFermataNelLog(v: GameVista, cardName: string): number {
@@ -53,10 +44,10 @@ function valoreAcquisto(v: GameVista, cardId: string, difficile: boolean): numbe
   const nota = difesaNotaRed(v, c.categoria!);
   if (forza <= 0 || nota >= forza) return -1000; // so già che verrà fermato
   const fermate = volteFermataNelLog(v, c.name);
-  if (c.phase === 7 && v.red.catena.includes(cardId)) return -1000; // K7 già eseguita
+  const k7Ripetuta = c.phase === 7 && v.red.catena.includes(cardId) ? 15 : 0;
   // Difese coperte: più slot nascosti, più rischio (stima grezza)
   const coperte = v.blue.slot.filter((s) => !s.id).length;
-  const rischio = coperte * (difficile ? 2.5 : 1.5) * Math.max(0, 5 - forza) + fermate * 45;
+  const rischio = coperte * (difficile ? 2.5 : 1.5) * Math.max(0, 5 - forza) + fermate * 12 + k7Ripetuta;
   if (c.phase === 7) {
     const punti = c.effect_code ? DANNI_K7[c.effect_code].punti : 1;
     return 80 + punti * 15 + forza * 3 - rischio - c.cost;
