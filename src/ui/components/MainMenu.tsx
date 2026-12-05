@@ -117,6 +117,36 @@ export const MainMenu: React.FC<MainMenuProps> = ({
     }
   });
   const [showAdvancedSetup, setShowAdvancedSetup] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
+    typeof document !== 'undefined' &&
+    Boolean(document.fullscreenElement || (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement)
+  );
+
+  useEffect(() => {
+    const onFsChange = () =>
+      setIsFullscreen(
+        Boolean(document.fullscreenElement || (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement)
+      );
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
+    };
+  }, []);
+
+  const toggleFullscreen = () => {
+    const doc = document as Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => Promise<void> | void };
+    const root = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+    if (!doc.fullscreenElement && !doc.webkitFullscreenElement) {
+      if (root.requestFullscreen) root.requestFullscreen().catch(() => {});
+      else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+    } else if (doc.exitFullscreen) {
+      doc.exitFullscreen().catch(() => {});
+    } else if (doc.webkitExitFullscreen) {
+      doc.webkitExitFullscreen();
+    }
+  };
 
   const activateMenuKey = (key: (typeof MENU_ITEMS)[number]['key']) => {
     soundEngine.unlock();
@@ -219,9 +249,30 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <strong className="plague-brand-badge">BREACH</strong>
             <span className="badge badge-blue">SOC // CLINICA SANTA VENERA</span>
           </div>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-            CYBER-DUEL v4 · TASTIERA O MOUSE
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              CYBER-DUEL v4
+            </span>
+            <button
+              type="button"
+              className={`btn-pixel hud-uniform-btn ${isFullscreen ? 'btn-blue' : ''}`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 10px', fontSize: '0.7rem' }}
+              onClick={() => {
+                soundEngine.playClick();
+                toggleFullscreen();
+              }}
+              title={isFullscreen ? 'Rimpicciolisci (esci da schermo intero)' : 'Apri a schermo intero'}
+            >
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="square" aria-hidden="true">
+                {isFullscreen ? (
+                  <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" />
+                ) : (
+                  <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
+                )}
+              </svg>
+              <span>{isFullscreen ? 'RIMPICCIOLISCI' : 'SCHERMO INTERO'}</span>
+            </button>
+          </div>
         </div>
 
         <div className="pp-emblem-wrap">
