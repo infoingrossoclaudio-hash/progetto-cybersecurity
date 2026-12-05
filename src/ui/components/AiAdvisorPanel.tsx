@@ -66,6 +66,43 @@ interface AiAdvisorPanelProps {
   highlightedAction?: GameAction | null;
 }
 
+function renderHighlightedLog(output: string): React.ReactNode {
+  const tokenRe = /(\bopen\b|\bfiltered\b|\bclosed\b|CVE-\d{4}-\d+|\b(?:CRITICAL|HIGH|VULNERABLE)\b|\b(?:apache|httpd|mysql|mariadb|ssh|http|https|php|smb|ftp|telnet)\b)/gi;
+  return output.split('\n').map((line, lineIdx) => {
+    const parts = line.split(tokenRe);
+    return (
+      <div key={lineIdx}>
+        {parts.map((part, i) => {
+          if (!part) return null;
+          const low = part.toLowerCase();
+          if (low === 'open') {
+            return (
+              <span key={i} style={{ color: '#4ade80', fontWeight: 700 }}>
+                {part}
+              </span>
+            );
+          }
+          if (low.startsWith('cve-') || low === 'critical' || low === 'high' || low === 'vulnerable') {
+            return (
+              <span key={i} style={{ color: '#f87171', fontWeight: 700 }}>
+                {part}
+              </span>
+            );
+          }
+          if (low === 'filtered' || low === 'closed' || /^(apache|httpd|mysql|mariadb|ssh|http|https|php|smb|ftp|telnet)$/.test(low)) {
+            return (
+              <span key={i} style={{ color: '#fbbf24', fontWeight: 600 }}>
+                {part}
+              </span>
+            );
+          }
+          return <React.Fragment key={i}>{part}</React.Fragment>;
+        })}
+      </div>
+    );
+  });
+}
+
 function sameAction(a: GameAction | null | undefined, b: GameAction | null | undefined): boolean {
   return Boolean(a && b && JSON.stringify(a) === JSON.stringify(b));
 }
@@ -605,16 +642,17 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
                   {hexProbe.output && (
                     <pre
                       style={{
-                        margin: '4px 0 0',
-                        maxHeight: 88,
+                        margin: '5px 0 0',
+                        maxHeight: 112,
                         overflow: 'auto',
                         fontFamily: 'var(--font-mono)',
-                        fontSize: '0.61rem',
-                        color: '#b1bac4',
+                        fontSize: '0.68rem',
+                        lineHeight: 1.45,
+                        color: '#cbd5e1',
                         whiteSpace: 'pre-wrap',
                       }}
                     >
-                      {hexProbe.output}
+                      {renderHighlightedLog(hexProbe.output)}
                     </pre>
                   )}
                 </>

@@ -130,6 +130,7 @@ export const PlagueDualBars: React.FC<PlagueDualBarsProps> = ({
 
 interface PlagueClinicMapProps {
   superficie: GameVista['superficie'];
+  highlightedAreas?: Set<AreaId>;
 }
 
 const AREA_META: Record<
@@ -162,6 +163,7 @@ const MAP_ROUTES: [AreaId, AreaId][] = [
  */
 export const PlagueClinicMap: React.FC<PlagueClinicMapProps> = ({
   superficie,
+  highlightedAreas,
 }) => {
   const securedCount = AREAS.filter((a) => superficie[a].chiusa || superficie[a].vulnId === 'SAFE').length;
   const exposedCount = AREAS.filter((a) => !superficie[a].chiusa && superficie[a].vulnId && superficie[a].vulnId !== 'SAFE').length;
@@ -250,10 +252,12 @@ export const PlagueClinicMap: React.FC<PlagueClinicMapProps> = ({
             const isVuln = !s.chiusa && s.vulnId !== null && s.vulnId !== 'SAFE';
             const stateClass = isSafe ? 'zone-safe' : isVuln ? 'zone-vuln' : s.cubettoRosso ? 'zone-probed' : 'zone-unknown';
 
+            const isCrossHighlight = highlightedAreas?.has(area) ?? false;
+
             return (
               <div
                 key={area}
-                className={`plague-zone-card ${stateClass}`}
+                className={`plague-zone-card ${stateClass} ${isCrossHighlight ? 'is-cross-highlight' : ''}`}
                 title={vulnDef ? `${area}: ${vulnDef.name}` : `${area} (${meta.subtitle})`}
               >
                 <div className="plague-zone-head">

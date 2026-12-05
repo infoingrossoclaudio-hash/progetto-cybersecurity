@@ -4,6 +4,13 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ## 2026-12-05
 
+### Refactoring UI/UX schermata principale di gioco
+- **Header & contatori:** rinominati i contatori in `ATTACCHI RIUSCITI X/4` (icona teschio) e `MOSSE RIMANENTI Y/2` (icona fulmine, calcolo effettivo delle mosse residue). `FINE TURNO` spostato all'estrema destra con bordo luminoso e icona `>>`, affiancato da `MOSSA CONSIGLIATA` con stile secondario outline ciano.
+- **Contrasto & log terminale:** alzato il contrasto di testi secondari su sfondo antracite (`.plague-zone-sub`, `.z-muted`, step inattivi della Kill Chain `#94A3B8`/`#CBD5E1`, `font-size >= 11–12px`) e aggiunto syntax highlighting + `line-height: 1.45` nell'output HexStrike (`open` in verde, servizi/CVE in ambra/rosso).
+- **Plancia centrale, Catena & Cross-Highlighting:** compattata del ~28% l'altezza verticale degli slot in `DIFESE SCHIERATE`; trasformati i badge di `CATENA ATTACCO` in pillole di storico piatte con spunta `✓` (`.chain-history-pill`); aggiunto **hover cross-highlighting** tra carte in mano, nodi della `PlagueClinicMap` e slot di difesa associati.
+- **Mano di carte & ribbon `CONSIGLIATA`:** fissata l'altezza delle carte nel dock con Flexbox (`height: 142px; justify-content: space-between`), integrato il tag `CONSIGLIATA` nella cornice superiore con glow ciano e rimossa la barra di anteprima ridondante sopra le carte.
+- **Pannello destro a 2 livelli:** riorganizzati gli 8 pulsanti in due fasce distinte: livello primario (`KALI`, `HEXSTRIKE`, `CRONOLOGIA MOSSE`, `DETTAGLI CARTA`) e livello consultazione/utility (`MITRE ATT&CK`, `CHIEDI ALL'IA`, `PAZIENTI`, `FASI KILLCHAIN`).
+
 ### UI tattica, Percorsi Kill Chain, Terminale selettivo & Facsimili Browser
 - **Modalità Schermo Intero:** aggiunto pulsante `SCHERMO INTERO` / `RIMPICCIOLISCI` con icona a 4 angoli nella barra superiore (`GameBoard.tsx`) e classe uniforme `hud-uniform-btn` (stesse dimensioni di `MOSSA CONSIGLIATA` e `FINE TURNO`), sincronizzato con l'evento `fullscreenchange`.
 - **Popover dettagli carta ancorato & fix glitch hover/scroll:** `.rec-hover-popover` calcola la posizione orizzontale sopra la carta selezionata (`dockRef`, `positionPopoverAbove`) e `.scratch-mid` / `.scratch-dock-preview` usano `scrollbar-gutter: stable`, `overflow-anchor: none` e `min-height` fisso per evitare salti al passaggio su `CATENA ATTACCO`.

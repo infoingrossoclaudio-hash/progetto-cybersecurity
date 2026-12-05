@@ -5,10 +5,11 @@ import {
   RED_CARDS,
   RED_CARDS_LIST,
   THREAT_AGENTS_CONFIG,
+  VULNS_BY_SIM_ID,
 } from '../../engine/data';
 import { pianificaPercorsi } from '../../engine/planner';
 import { getUnlockedSet } from '../../engine/rules';
-import { GameAction, GameVista, PlayerSide, TraceId } from '../../engine/types';
+import { AreaId, Categoria, GameAction, GameVista, PlayerSide, TraceId } from '../../engine/types';
 import { CardBackView, CardView } from './CardView';
 import { CyberTerminal } from './CyberTerminal';
 import { AiAdvisorPanel } from './AiAdvisorPanel';
@@ -151,6 +152,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const dockRef = useRef<HTMLDivElement | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [inspectedCard, setInspectedCard] = useState<{ side: 'Red' | 'Blue'; id: string } | null>(null);
+  const [hoveredCard, setHoveredCard] = useState<{ side: 'Red' | 'Blue'; id: string } | null>(null);
   const [llmRecAction, setLlmRecAction] = useState<GameAction | null>(null);
 
   useEffect(() => {
@@ -264,8 +266,56 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
   const handleInspect = (side: 'Red' | 'Blue', id: string, openRight = false) => {
     setInspectedCard({ side, id });
+    setHoveredCard({ side, id });
     if (openRight) setRightTab('card');
   };
+
+  const hoveredTargets = useMemo(() => {
+    const areas = new Set<AreaId>();
+    let category: Categoria | null = null;
+    if (!hoveredCard) return { areas, category };
+
+    const catToArea: Record<Categoria, AreaId> = {
+      WEB: 'WEB',
+      RETE: 'RETE',
+      PERSONE: 'PERSONE',
+      ACCESSI: 'RETE',
+      DATI: 'WEB',
+      PC: 'IOT',
+    };
+
+    if (hoveredCard.side === 'Red') {
+      const c = RED_CARDS[hoveredCard.id];
+      if (c) {
+        category = c.categoria;
+        if (Array.isArray(c.peek)) {
+          for (const p of c.peek) {
+            if (p === 'WEB' || p === 'RETE' || p === 'FORNITORI' || p === 'PERSONE' || p === 'IOT' || p === 'FISICO') {
+              areas.add(p);
+            }
+          }
+        }
+        if (Array.isArray(c.requires_vuln)) {
+          for (const r of c.requires_vuln) {
+            const v = VULNS_BY_SIM_ID[r];
+            if (v?.area && v.area !== '(una per area)') areas.add(v.area);
+          }
+        }
+        if (areas.size === 0 && category) areas.add(catToArea[category]);
+      }
+    } else {
+      const b = BLUE_CARDS[hoveredCard.id];
+      if (b) {
+        category = b.categoria;
+        b.closes?.forEach((vid) => {
+          const v = VULNS_BY_SIM_ID[vid];
+          if (v?.area && v.area !== '(una per area)') areas.add(v.area);
+        });
+        if (areas.size === 0 && category) areas.add(catToArea[category]);
+      }
+    }
+    return { areas, category };
+  }, [hoveredCard]);
 
   const playableK1Ids = useMemo(
     () =>
@@ -379,16 +429,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
     return filtered.sort((x, y) => Number(acquistabili.has(y)) - Number(acquistabili.has(x)));
   }, [alberoRed, acquistabili, showLockedRed]);
 
-  const inspectedSummary = useMemo(() => {
-    if (!inspectedCard) return null;
-    if (inspectedCard.side === 'Blue') {
-      const c = BLUE_CARDS[inspectedCard.id];
-      return c ? `${c.name} (${c.cost}): ${c.effettoV4}` : null;
-    }
-    const c = RED_CARDS[inspectedCard.id];
-    return c ? `${c.name} (${c.cost}): ${c.effect || c.description || ''}` : null;
-  }, [inspectedCard]);
-
   return (
     <div className={`scratch-layout ${breachShake ? 'fx-breach-shake' : ''}`}>
       {/* SINGLE SLIM HUD BAR */}
@@ -422,8 +462,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             </div>
 
             {/* Compact Attack Meter */}
-            <div className="slim-meter" title={`Obiettivo ${vista.threatAgent}: ${vista.puntiCartelle}/${agentCfg.winPts}`}>
-              <span className="slim-meter-lbl">ATTACCO</span>
+            <div className="slim-meter" title={`Obiettivo ${vista.threatAgent}: ${vista.puntiCartelle}/${agentCfg.winPts} attacchi riusciti`}>
+              <span className="slim-meter-lbl" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <IconSkull size={11} />
+                ATTACCHI RIUSCITI
+              </span>
               <div className="slim-meter-track">
                 <div className="slim-meter-fill fill-red" style={{ width: `${atkPct}%` }} />
               </div>
@@ -431,7 +474,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             </div>
           </div>
 
-          {/* Active Player Resources (matching Fatturato / Attacco meter style) */}
+          {/* Active Player Resources (matching Fatturato / Attacchi Riusciti meter style) */}
           {viewerSide === 'Blue' ? (
             <div className="slim-meter slim-meter-blue" title={`Budget disponibile: ${vista.blue.budget}`}>
               <span className="slim-meter-lbl">BUDGET</span>
@@ -455,16 +498,26 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 </div>
                 <strong className="slim-meter-val">{vista.red.risorse}</strong>
               </div>
-              <div className="slim-meter" title={`Attacchi usati in questo round: ${vista.red.attacchiFattiQuestoRound}/${agentCfg.maxAttacks}`}>
-                <span className="slim-meter-lbl">ATTACCHI</span>
-                <div className="slim-meter-track">
-                  <div
-                    className="slim-meter-fill fill-red"
-                    style={{ width: `${Math.min(100, Math.round((vista.red.attacchiFattiQuestoRound / Math.max(1, agentCfg.maxAttacks)) * 100))}%` }}
-                  />
-                </div>
-                <strong className="slim-meter-val">{vista.red.attacchiFattiQuestoRound}/{agentCfg.maxAttacks}</strong>
-              </div>
+              {(() => {
+                const remMoves = Math.max(0, agentCfg.maxAttacks - vista.red.attacchiFattiQuestoRound);
+                return (
+                  <div className="slim-meter" title={`Mosse d'attacco rimanenti in questo round: ${remMoves}/${agentCfg.maxAttacks}`}>
+                    <span className="slim-meter-lbl" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                        <path d="M9.5 1L3 9h4.5L6.5 15 13 7H8.5L9.5 1z" />
+                      </svg>
+                      MOSSE RIMANENTI
+                    </span>
+                    <div className="slim-meter-track">
+                      <div
+                        className="slim-meter-fill fill-red"
+                        style={{ width: `${Math.min(100, Math.round((remMoves / Math.max(1, agentCfg.maxAttacks)) * 100))}%` }}
+                      />
+                    </div>
+                    <strong className="slim-meter-val">{remMoves}/{agentCfg.maxAttacks}</strong>
+                  </div>
+                );
+              })()}
             </>
           )}
 
@@ -476,10 +529,43 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         </div>
 
         <div className="slim-hud-right">
+          <button
+            type="button"
+            className={`btn-pixel hud-uniform-btn ${isFullscreen ? 'btn-blue' : ''}`}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            onClick={() => {
+              soundEngine.playClick();
+              toggleFullscreen();
+            }}
+            title={isFullscreen ? 'Rimpicciolisci (esci da schermo intero)' : 'Apri a schermo intero'}
+          >
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="square" aria-hidden="true">
+              {isFullscreen ? (
+                <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" />
+              ) : (
+                <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
+              )}
+            </svg>
+            <span>{isFullscreen ? 'RIMPICCIOLISCI' : 'SCHERMO INTERO'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn-pixel btn-menu-trigger hud-uniform-btn"
+            data-tour="guide"
+            onClick={() => {
+              soundEngine.playClick();
+              setShowPauseMenu(true);
+            }}
+            title="Apri menu di pausa"
+          >
+            MENU
+          </button>
+
           {simplifiedMode && vista.fase !== 'RISPOSTA_BLUE' && (
             <button
               type="button"
-              className={`btn-pixel hud-uniform-btn ${showCoach && isMyTurn ? 'btn-blue' : ''}`}
+              className={`btn-pixel hud-uniform-btn hud-btn-coach ${showCoach && isMyTurn ? 'is-active' : ''}`}
               data-tour="coach"
               disabled={!isMyTurn || !effectiveRec}
               onClick={() => setShowCoach((v) => !v)}
@@ -503,65 +589,30 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             {canEndBlue && (
               <button
                 type="button"
-                className="btn-pixel btn-blue btn-end-turn hud-uniform-btn"
+                className="btn-pixel btn-blue btn-end-turn hud-uniform-btn hud-btn-endturn"
                 onClick={() => {
                   soundEngine.playClick();
                   onDispatch({ type: 'BLUE_TERMINA_TURNO' });
                 }}
               >
-                FINE TURNO
+                <span>FINE TURNO</span>
+                <span className="endturn-chev" aria-hidden="true">&gt;&gt;</span>
               </button>
             )}
             {canEndRed && (
               <button
                 type="button"
-                className="btn-pixel btn-red btn-end-turn hud-uniform-btn"
+                className="btn-pixel btn-red btn-end-turn hud-uniform-btn hud-btn-endturn"
                 onClick={() => {
                   soundEngine.playClick();
                   onDispatch({ type: 'RED_TERMINA_TURNO' });
                 }}
               >
-                FINE TURNO
+                <span>FINE TURNO</span>
+                <span className="endturn-chev" aria-hidden="true">&gt;&gt;</span>
               </button>
             )}
           </div>
-
-          <button
-            type="button"
-            className={`btn-pixel hud-uniform-btn ${isFullscreen ? 'btn-blue' : ''}`}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-            onClick={() => {
-              soundEngine.playClick();
-              toggleFullscreen();
-            }}
-            title={isFullscreen ? 'Rimpicciolisci (esci da schermo intero)' : 'Apri a schermo intero'}
-          >
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="square" aria-hidden="true">
-              {isFullscreen ? (
-                <>
-                  <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" />
-                </>
-              ) : (
-                <>
-                  <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
-                </>
-              )}
-            </svg>
-            <span>{isFullscreen ? 'RIMPICCIOLISCI' : 'SCHERMO INTERO'}</span>
-          </button>
-
-          <button
-            type="button"
-            className="btn-pixel btn-menu-trigger hud-uniform-btn"
-            data-tour="guide"
-            onClick={() => {
-              soundEngine.playClick();
-              setShowPauseMenu(true);
-            }}
-            title="Apri menu di pausa"
-          >
-            MENU
-          </button>
         </div>
       </header>
 
@@ -609,7 +660,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               </div>
             </div>
 
-            <PlagueClinicMap superficie={vista.superficie} />
+            <PlagueClinicMap superficie={vista.superficie} highlightedAreas={hoveredTargets.areas} />
 
             {/* DEFENSE SLOTS (ALWAYS VISIBLE SO BOTH SIDES SEE THE FIELD) */}
             <div className="board-half board-half-blue">
@@ -638,8 +689,14 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   if (!sl.id) {
                     return <CardBackView key={sl.uid} side="Blue" label="COPERTA" />;
                   }
+                  const slotCard = sl.id ? BLUE_CARDS[sl.id] : null;
+                  const slotMatch = Boolean(hoveredTargets.category && slotCard?.categoria === hoveredTargets.category);
                   return (
-                    <div key={sl.uid} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <div
+                      key={sl.uid}
+                      className={slotMatch ? 'slot-cross-highlight' : undefined}
+                      style={{ display: 'flex', flexDirection: 'column', gap: 2 }}
+                    >
                       <CardView
                         side="Blue"
                         cardId={sl.id}
@@ -670,16 +727,14 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                       <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Vuota — inizia dalla Ricognizione</span>
                     ) : (
                       vista.red.catena.map((cid, idx) => (
-                        <button
+                        <span
                           key={`${cid}-${idx}`}
-                          type="button"
-                          className="badge badge-red"
-                          style={{ cursor: 'pointer' }}
-                          onMouseEnter={() => handleInspect('Red', cid)}
-                          onClick={() => handleInspect('Red', cid, true)}
+                          className="chain-history-pill"
+                          title={`Già eseguita: ${RED_CARDS[cid]?.name ?? cid}`}
                         >
-                          {RED_CARDS[cid]?.name ?? cid}
-                        </button>
+                          <span className="chain-history-check" aria-hidden="true">✓</span>
+                          <span>{RED_CARDS[cid]?.name ?? cid}</span>
+                        </span>
                       ))
                     )}
                   </div>
@@ -703,7 +758,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           </div>
 
           {/* BOTTOM ACTION DOCK: CLEAN CARDS + 1-LINE INSPECT STRIP */}
-          <div ref={dockRef} className={`scratch-dock ${viewerSide === 'Blue' ? 'dock-blue' : 'dock-red'}`} data-tour="hand">
+          <div
+            ref={dockRef}
+            className={`scratch-dock ${viewerSide === 'Blue' ? 'dock-blue' : 'dock-red'}`}
+            data-tour="hand"
+            onMouseLeave={() => setHoveredCard(null)}
+          >
             {hoveredRec && recExplanation && (
               <div className="rec-hover-popover" style={{ left: popoverLeft }} role="tooltip">
                 <div className="rec-hover-title">
@@ -759,23 +819,6 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 </div>
               )}
 
-              <div className="scratch-dock-preview">
-                {inspectedSummary ? (
-                  <>
-                    <span className="truncate">{inspectedSummary}</span>
-                    <button
-                      type="button"
-                      className="btn-pixel"
-                      style={{ padding: '2px 7px', fontSize: '0.72rem', flexShrink: 0 }}
-                      onClick={() => setRightTab('card')}
-                    >
-                      Dettagli
-                    </button>
-                  </>
-                ) : (
-                  <span style={{ color: 'var(--text-muted)' }}>Passa su una carta per l&apos;anteprima · Clicca per giocarla</span>
-                )}
-              </div>
             </div>
 
             {viewerSide === 'Blue' ? (() => {
@@ -1064,66 +1107,73 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
         {/* RIGHT COLUMN: REAL KALI/SOC TERMINAL + COMPACT TAB SWITCHER */}
         <aside className="scratch-right-col">
-          <div className="booth-tabs">
-            <button
-              type="button"
-              className={`booth-tab-btn ${rightTab === 'kali' ? 'active' : ''}`}
-              onClick={() => setRightTab('kali')}
-            >
-              KALI
-            </button>
-            <button
-              type="button"
-              className={`booth-tab-btn ${rightTab === 'ai' ? 'active' : ''}`}
-              onClick={() => setRightTab('ai')}
-              title="Stratega AI locale (LLM Ollama) e Percorsi Kill Chain"
-            >
-              CHIEDI ALL&apos;IA
-            </button>
-            <button
-              type="button"
-              className={`booth-tab-btn ${rightTab === 'hexstrike' ? 'active' : ''}`}
-              onClick={() => setRightTab('hexstrike')}
-              title="HexStrike AI · Sonde reali e superficie offensiva"
-            >
-              HEXSTRIKE
-            </button>
-            <button
-              type="button"
-              className={`booth-tab-btn ${rightTab === 'patients' ? 'active' : ''}`}
-              onClick={() => setRightTab('patients')}
-            >
-              PAZIENTI ({livePatients}/8)
-            </button>
-            <button
-              type="button"
-              className={`booth-tab-btn ${rightTab === 'log' ? 'active' : ''}`}
-              onClick={() => setRightTab('log')}
-            >
-              CRONOLOGIA MOSSE
-            </button>
-            <button
-              type="button"
-              className={`booth-tab-btn ${rightTab === 'kc' ? 'active' : ''}`}
-              onClick={() => setRightTab('kc')}
-            >
-              FASI KILLCHAIN
-            </button>
-            <button
-              type="button"
-              className={`booth-tab-btn ${rightTab === 'mitre' ? 'active' : ''}`}
-              onClick={() => setRightTab('mitre')}
-              title="Le tecniche MITRE ATT&CK dietro alle carte"
-            >
-              MITRE ATT&amp;CK
-            </button>
-            <button
-              type="button"
-              className={`booth-tab-btn ${rightTab === 'card' ? 'active' : ''}`}
-              onClick={() => setRightTab('card')}
-            >
-              DETTAGLI CARTA
-            </button>
+          <div className="booth-tabs-wrap">
+            {/* Livello 1: Tab principali del terminale & ispezione */}
+            <div className="booth-tabs booth-tabs-primary">
+              <button
+                type="button"
+                className={`booth-tab-btn ${rightTab === 'kali' ? 'active' : ''}`}
+                onClick={() => setRightTab('kali')}
+              >
+                KALI
+              </button>
+              <button
+                type="button"
+                className={`booth-tab-btn ${rightTab === 'hexstrike' ? 'active' : ''}`}
+                onClick={() => setRightTab('hexstrike')}
+                title="HexStrike AI · Sonde reali e superficie offensiva"
+              >
+                HEXSTRIKE
+              </button>
+              <button
+                type="button"
+                className={`booth-tab-btn ${rightTab === 'log' ? 'active' : ''}`}
+                onClick={() => setRightTab('log')}
+              >
+                CRONOLOGIA MOSSE
+              </button>
+              <button
+                type="button"
+                className={`booth-tab-btn ${rightTab === 'card' ? 'active' : ''}`}
+                onClick={() => setRightTab('card')}
+              >
+                DETTAGLI CARTA
+              </button>
+            </div>
+
+            {/* Livello 2: Consultazione tattica & utility */}
+            <div className="booth-tabs booth-tabs-secondary">
+              <button
+                type="button"
+                className={`booth-tab-btn booth-tab-util ${rightTab === 'mitre' ? 'active' : ''}`}
+                onClick={() => setRightTab('mitre')}
+                title="Le tecniche MITRE ATT&CK dietro alle carte"
+              >
+                MITRE ATT&amp;CK
+              </button>
+              <button
+                type="button"
+                className={`booth-tab-btn booth-tab-util ${rightTab === 'ai' ? 'active' : ''}`}
+                onClick={() => setRightTab('ai')}
+                title="Stratega AI locale (LLM Ollama) e Percorsi Kill Chain"
+              >
+                CHIEDI ALL&apos;IA
+              </button>
+              <button
+                type="button"
+                className={`booth-tab-btn booth-tab-util ${rightTab === 'patients' ? 'active' : ''}`}
+                onClick={() => setRightTab('patients')}
+              >
+                PAZIENTI ({livePatients}/8)
+              </button>
+              <button
+                type="button"
+                className={`booth-tab-btn booth-tab-util ${rightTab === 'kc' ? 'active' : ''}`}
+                onClick={() => setRightTab('kc')}
+              >
+                FASI KILLCHAIN
+              </button>
+            </div>
           </div>
 
           <div className="scratch-right-body">

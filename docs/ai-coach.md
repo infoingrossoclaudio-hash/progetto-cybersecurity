@@ -228,7 +228,7 @@ Timeout: 60 s lato server verso Ollama, 90 s lato client, 3 s per il controllo d
 
 ### Integrazione nel client
 
-- In `GameBoard`, la griglia superiore destra espone direttamente le due schede **CHIEDI ALL'IA** (`rightTab === 'ai'`) e **HEXSTRIKE** (`rightTab === 'hexstrike'`) tra gli 8 tab del pannello laterale; `AiAdvisorPanel` riceve `activeSection` e resta montato (`display: none` quando è aperto un altro tab) per preservare lo stato di sonde (`hexProbe`), telemetria HexStrike e consigli Qwen.
+- In `GameBoard`, la griglia superiore destra è organizzata su due livelli (tab primari: `KALI`, `HEXSTRIKE`, `CRONOLOGIA MOSSE`, `DETTAGLI CARTA`; tab utility/consultazione: `MITRE ATT&CK`, `CHIEDI ALL'IA`, `PAZIENTI`, `FASI KILLCHAIN`). `AiAdvisorPanel` riceve `activeSection` e resta montato (`display: none` quando è aperto un altro tab) per preservare lo stato di sonde (`hexProbe`), telemetria HexStrike (con syntax highlighting sui log) e consigli Qwen.
 - `AiAdvisorPanel` applica `sanitizeItalian()` ai testi dell'LLM e associa la mossa principale tramite `matchAdviceToLegal`; per il Red, la mossa evidenziata in mano resta sempre allineata al prossimo passo di `pianificaPercorsi(vista).principale` (`path1AlignedRec`), salvo clic manuale su `EVIDENZIA`.
 - `PercorsiCoach` espone `EVIDENZIA` e `APPLICA` direttamente nei percorsi normali della Kill Chain e nel Path di Difesa Blue; il dock inferiore Red raggruppa le carte in **PERCORSO 1** (rosso), **PERCORSO 2** (arancione) e **ALTRE CARTE** (grigio).
 - Quando Qwen + HexStrike sono attivi lato Red, `AiAdvisorPanel` mostra l'adattamento dinamico sulla catena già giocata con rischio live del bersaglio e prossimo vettore suggerito.

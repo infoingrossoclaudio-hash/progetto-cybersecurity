@@ -825,8 +825,8 @@ body,
 
 .plague-zone-sub {
   display: block;
-  font-size: 0.65rem;
-  color: #9fb3c4;
+  font-size: 0.72rem;
+  color: #cbd5e1;
   margin-top: 2px;
 }
 
@@ -862,7 +862,8 @@ body,
 }
 
 .z-muted {
-  color: #92a7b8;
+  color: #94a3b8;
+  font-size: 0.72rem;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1084,24 +1085,25 @@ body,
 }
 
 .ygo-card.recommended-glow {
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.65), 0 0 0 2px #22d3ee !important;
   animation: rec-outline 1.6s ease-in-out infinite;
 }
 
 .ygo-rec-ribbon {
   position: absolute;
-  top: -10px;
-  right: 6px;
-  background: var(--plague-blue);
-  color: #ffffff;
-  border: 1px solid #ffffff;
+  top: 4px;
+  right: 4px;
+  background: #0891b2;
+  color: #ecfeff;
+  border: 1px solid #67e8f9;
   font-family: var(--font-display);
-  font-size: 0.68rem;
+  font-size: 0.58rem;
   font-weight: 800;
-  padding: 1px 7px;
+  padding: 1px 5px;
   border-radius: 2px;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   white-space: nowrap;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
   z-index: 5;
 }
 
@@ -3915,7 +3917,11 @@ body,
 
 .scratch-cards-row .ygo-card.dossier-card {
   flex: 0 0 132px;
-  min-height: 126px;
+  height: 142px;
+  min-height: 142px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   padding: 5px 5px 4px;
   gap: 3px;
 }
@@ -4172,13 +4178,13 @@ body,
 }
 
 .scratch-board .slots-row .ygo-card.dossier-card {
-  min-height: 86px;
-  padding: 4px 5px;
+  min-height: 62px;
+  padding: 3px 4px;
   gap: 2px;
 }
 
 .scratch-board .slots-row .dossier-art-box {
-  height: 28px !important;
+  height: 18px !important;
 }
 
 .rec-tab-dot {
@@ -4267,9 +4273,10 @@ body,
   padding: 2px 6px;
   border-radius: 2px;
   font-size: 0.72rem;
-  border: 1px solid #353c45;
-  background: rgba(15, 19, 24, 0.6);
-  color: #8f9aa6;
+  border: 1px solid #475569;
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+  font-size: 0.74rem;
   white-space: nowrap;
 }
 
@@ -4304,7 +4311,7 @@ body,
 }
 
 .kc-pip-name {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 @media (max-width: 1280px) {
@@ -4639,4 +4646,101 @@ body,
 
 .path-slot-p2 .ygo-card.dossier-card {
   box-shadow: 0 0 0 1.5px rgba(251, 146, 60, 0.75);
+}
+
+/* =================================================================== */
+/*  UI/UX Refactor: HUD Hierarchy, Cross-Highlighting, 2-Tier Tabs     */
+/* =================================================================== */
+.hud-btn-coach {
+  background: rgba(8, 51, 68, 0.45) !important;
+  color: #67e8f9 !important;
+  border: 1.5px solid #22d3ee !important;
+}
+.hud-btn-coach.is-active,
+.hud-btn-coach:hover:not(:disabled) {
+  background: rgba(14, 116, 144, 0.75) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 10px rgba(34, 211, 238, 0.35);
+}
+
+.hud-btn-endturn {
+  gap: 6px;
+  border: 2px solid #f8fafc !important;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.btn-red.hud-btn-endturn {
+  box-shadow: 0 0 14px rgba(248, 113, 113, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.endturn-chev {
+  font-family: var(--font-mono);
+  font-weight: 900;
+  letter-spacing: -0.08em;
+}
+
+.chain-history-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(30, 41, 59, 0.75);
+  border: 1px solid #475569;
+  color: #cbd5e1;
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: default;
+  user-select: none;
+}
+.chain-history-check {
+  color: #4ade80;
+  font-weight: 900;
+  font-size: 0.78rem;
+}
+
+@keyframes cross-pulse {
+  0%, 100% { box-shadow: 0 0 0 2px #22d3ee, 0 0 12px rgba(34, 211, 238, 0.55); }
+  50% { box-shadow: 0 0 0 3px #67e8f9, 0 0 18px rgba(34, 211, 238, 0.85); }
+}
+
+.plague-zone-card.is-cross-highlight {
+  border-color: #22d3ee !important;
+  animation: cross-pulse 1.2s ease-in-out infinite;
+  z-index: 2;
+}
+
+.slot-cross-highlight .ygo-card {
+  border-color: #22d3ee !important;
+  animation: cross-pulse 1.2s ease-in-out infinite;
+}
+
+.booth-tabs-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.booth-tabs-primary .booth-tab-btn {
+  padding: 6px 8px;
+  font-size: 0.8rem;
+  border-color: #64748b;
+}
+
+.booth-tabs-secondary {
+  padding-top: 4px;
+  border-top: 1px dashed #334155;
+}
+
+.booth-tab-util {
+  font-size: 0.73rem;
+  padding: 4px 6px;
+  background: rgba(15, 23, 42, 0.75);
+  border-color: #334155;
+  color: #94a3b8;
+}
+
+.booth-tab-util.active {
+  background: linear-gradient(180deg, #1e40af 0%, #1e3a8a 100%);
+  color: #ffffff;
+  border-color: #60a5fa;
 }
