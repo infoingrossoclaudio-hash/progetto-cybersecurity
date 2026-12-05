@@ -71,7 +71,7 @@ function bloccoBreve(v: GameVista, cardId: string): string {
   return 'Attendi';
 }
 
-type RightTab = 'kali' | 'ai' | 'patients' | 'log' | 'card' | 'kc' | 'mitre';
+type RightTab = 'kali' | 'ai' | 'hexstrike' | 'patients' | 'log' | 'card' | 'kc' | 'mitre';
 type RedDockTab = 'recon' | 'chain';
 
 export const GameBoard: React.FC<GameBoardProps> = ({
@@ -528,15 +528,26 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
           <button
             type="button"
-            className="btn-pixel"
-            style={{ height: 40, padding: '0 10px', fontSize: '0.76rem' }}
+            className={`btn-pixel hud-uniform-btn ${isFullscreen ? 'btn-blue' : ''}`}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
             onClick={() => {
               soundEngine.playClick();
               toggleFullscreen();
             }}
-            title={isFullscreen ? 'Esci da schermo intero' : 'Modalità schermo intero'}
+            title={isFullscreen ? 'Rimpicciolisci (esci da schermo intero)' : 'Apri a schermo intero'}
           >
-            {isFullscreen ? 'ESCI FULLSCREEN' : 'FULLSCREEN'}
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="square" aria-hidden="true">
+              {isFullscreen ? (
+                <>
+                  <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" />
+                </>
+              ) : (
+                <>
+                  <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" />
+                </>
+              )}
+            </svg>
+            <span>{isFullscreen ? 'RIMPICCIOLISCI' : 'SCHERMO INTERO'}</span>
           </button>
 
           <button
@@ -1065,9 +1076,17 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               type="button"
               className={`booth-tab-btn ${rightTab === 'ai' ? 'active' : ''}`}
               onClick={() => setRightTab('ai')}
-              title="Stratega AI locale (LLM Ollama) per strategie principali e alternative"
+              title="Stratega AI locale (LLM Ollama) e Percorsi Kill Chain"
             >
-              AI COACH
+              CHIEDI ALL&apos;IA
+            </button>
+            <button
+              type="button"
+              className={`booth-tab-btn ${rightTab === 'hexstrike' ? 'active' : ''}`}
+              onClick={() => setRightTab('hexstrike')}
+              title="HexStrike AI · Sonde reali e superficie offensiva"
+            >
+              HEXSTRIKE
             </button>
             <button
               type="button"
@@ -1133,12 +1152,13 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               />
             </div>
 
-            <div style={{ display: rightTab === 'ai' ? 'block' : 'none' }}>
+            <div style={{ display: rightTab === 'ai' || rightTab === 'hexstrike' ? 'block' : 'none' }}>
               <AiAdvisorPanel
                 vista={vista}
                 legal={legal}
                 viewerSide={viewerSide}
                 playMode={playMode}
+                activeSection={rightTab === 'hexstrike' ? 'hexstrike' : 'ask'}
                 recommendedAction={effectiveRec}
                 onLlmRecommendation={handleLlmRecommendation}
                 highlightedAction={llmRecAction}

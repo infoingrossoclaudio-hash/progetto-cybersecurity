@@ -56,6 +56,7 @@ interface AiAdvisorPanelProps {
   legal: GameAction[];
   viewerSide: PlayerSide;
   playMode?: 'vs_ai' | 'hotseat' | 'online';
+  activeSection?: 'ask' | 'hexstrike';
   recommendedAction: GameAction | null;
   onLlmRecommendation?: (action: GameAction | null) => void;
   onApplyAction?: (action: GameAction) => void;
@@ -226,6 +227,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
   legal,
   viewerSide,
   playMode = 'vs_ai',
+  activeSection,
   recommendedAction,
   onLlmRecommendation,
   onApplyAction,
@@ -235,6 +237,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
 }) => {
   const isRed = viewerSide === 'Red';
   const [aiSubTab, setAiSubTab] = useState<'ask' | 'hexstrike'>('ask');
+  const section = activeSection ?? aiSubTab;
   const [onlineModel, setOnlineModel] = useState<string | null>(null);
   const [hexStatus, setHexStatus] = useState<HexStrikeStatus | null>(null);
   const [hexIntel, setHexIntel] = useState<HexStrikeIntel | null>(null);
@@ -494,27 +497,28 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
           : `Round ${vista.round} (Budget ${vista.blue.budget}): usa "Chiedi all'IA" per strategie SOC o "HexStrike" per monitorare l'attaccante.`}
       </div>
 
-      {/* SYMMETRIC 2-COLUMN SUB-TABS: CHIEDI ALL'IA | HEXSTRIKE */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-        <button
-          type="button"
-          className={`btn-pixel ${aiSubTab === 'ask' ? (isRed ? 'btn-red' : 'btn-blue') : ''}`}
-          style={{ padding: '6px 8px', fontSize: '0.74rem', justifyContent: 'center' }}
-          onClick={() => setAiSubTab('ask')}
-        >
-          CHIEDI ALL&apos;IA
-        </button>
-        <button
-          type="button"
-          className={`btn-pixel ${aiSubTab === 'hexstrike' ? (isRed ? 'btn-red' : 'btn-blue') : ''}`}
-          style={{ padding: '6px 8px', fontSize: '0.74rem', justifyContent: 'center' }}
-          onClick={() => setAiSubTab('hexstrike')}
-        >
-          HEXSTRIKE {hexProbe?.ok ? '●' : ''}
-        </button>
-      </div>
+      {!activeSection && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+          <button
+            type="button"
+            className={`btn-pixel ${section === 'ask' ? (isRed ? 'btn-red' : 'btn-blue') : ''}`}
+            style={{ padding: '6px 8px', fontSize: '0.74rem', justifyContent: 'center' }}
+            onClick={() => setAiSubTab('ask')}
+          >
+            CHIEDI ALL&apos;IA
+          </button>
+          <button
+            type="button"
+            className={`btn-pixel ${section === 'hexstrike' ? (isRed ? 'btn-red' : 'btn-blue') : ''}`}
+            style={{ padding: '6px 8px', fontSize: '0.74rem', justifyContent: 'center' }}
+            onClick={() => setAiSubTab('hexstrike')}
+          >
+            HEXSTRIKE {hexProbe?.ok ? '●' : ''}
+          </button>
+        </div>
+      )}
 
-      {aiSubTab === 'hexstrike' && !isRed && (
+      {section === 'hexstrike' && !isRed && (
         <div
           style={{
             padding: '9px 10px',
@@ -535,7 +539,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
         </div>
       )}
 
-      {aiSubTab === 'hexstrike' && isRed && (
+      {section === 'hexstrike' && isRed && (
         <div
           style={{
             padding: '8px 10px',
@@ -622,7 +626,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
         </div>
       )}
 
-      {aiSubTab === 'ask' && (
+      {section === 'ask' && (
         <>
           <ProfiloClinica vista={vista} />
 
