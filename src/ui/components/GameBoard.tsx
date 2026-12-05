@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { soundEngine } from '../../audio/soundEngine';
 import {
   BLUE_CARDS,
@@ -6,6 +6,7 @@ import {
   RED_CARDS_LIST,
   THREAT_AGENTS_CONFIG,
 } from '../../engine/data';
+import { pianificaPercorsi } from '../../engine/planner';
 import { getUnlockedSet } from '../../engine/rules';
 import { GameAction, GameVista, PlayerSide, TraceId } from '../../engine/types';
 import { CardBackView, CardView } from './CardView';
@@ -146,15 +147,64 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const [showCredits, setShowCredits] = useState(false);
   const [showRealWorld, setShowRealWorld] = useState(false);
   const [hoveredRec, setHoveredRec] = useState(false);
+  const [popoverLeft, setPopoverLeft] = useState(12);
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [inspectedCard, setInspectedCard] = useState<{ side: 'Red' | 'Blue'; id: string } | null>(null);
   const [llmRecAction, setLlmRecAction] = useState<GameAction | null>(null);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  };
+
+  const positionPopoverAbove = (el: HTMLElement) => {
+    const dock = dockRef.current;
+    if (!dock) return;
+    const dr = dock.getBoundingClientRect();
+    const er = el.getBoundingClientRect();
+    const rawLeft = er.left - dr.left + er.width / 2 - 190;
+    const maxLeft = Math.max(10, dr.width - 390);
+    setPopoverLeft(Math.max(10, Math.min(maxLeft, Math.round(rawLeft))));
+  };
 
   // Quando cambia turno/round/mosse legali, azzera l'override LLM così non resta mai stantio
   useEffect(() => {
     setLlmRecAction(null);
   }, [vista.round, vista.fase, activeActor, legal.length]);
 
-  const effectiveRec = llmRecAction ?? recommendedAction;
+  const percorsiRed = useMemo(
+    () => (viewerSide === 'Red' ? pianificaPercorsi(vista) : { principale: null, alternativo: null }),
+    [viewerSide, vista]
+  );
+  const path1CardIds = useMemo(
+    () => new Set(percorsiRed.principale?.passi.filter((p) => !p.fatto).map((p) => p.cardId) ?? []),
+    [percorsiRed]
+  );
+  const path2CardIds = useMemo(
+    () => new Set(percorsiRed.alternativo?.passi.filter((p) => !p.fatto).map((p) => p.cardId) ?? []),
+    [percorsiRed]
+  );
+  const path1AlignedRec = useMemo(() => {
+    if (viewerSide !== 'Red') return null;
+    const nextCard = percorsiRed.principale?.passi.find((p) => !p.fatto)?.cardId;
+    if (!nextCard) return null;
+    return (
+      legal.find((a) => (a.type === 'RED_USA_K1' || a.type === 'RED_COMPRA') && a.cardId === nextCard) ??
+      null
+    );
+  }, [viewerSide, percorsiRed, legal]);
+
+  const effectiveRec = llmRecAction ?? path1AlignedRec ?? recommendedAction;
   // Se l'AI Coach ha scelto una carta, la evidenziamo anche fuori dalla modalità guidata
   const recFromAi = llmRecAction !== null;
   const showRec = simplifiedMode || recFromAi;
@@ -478,6 +528,19 @@ export const GameBoard: React.FC<GameBoardProps> = ({
 
           <button
             type="button"
+            className="btn-pixel"
+            style={{ height: 40, padding: '0 10px', fontSize: '0.76rem' }}
+            onClick={() => {
+              soundEngine.playClick();
+              toggleFullscreen();
+            }}
+            title={isFullscreen ? 'Esci da schermo intero' : 'Modalità schermo intero'}
+          >
+            {isFullscreen ? 'ESCI FULLSCREEN' : 'FULLSCREEN'}
+          </button>
+
+          <button
+            type="button"
             className="btn-pixel btn-menu-trigger hud-uniform-btn"
             data-tour="guide"
             onClick={() => {
@@ -629,9 +692,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
           </div>
 
           {/* BOTTOM ACTION DOCK: CLEAN CARDS + 1-LINE INSPECT STRIP */}
-          <div className={`scratch-dock ${viewerSide === 'Blue' ? 'dock-blue' : 'dock-red'}`} data-tour="hand">
+          <div ref={dockRef} className={`scratch-dock ${viewerSide === 'Blue' ? 'dock-blue' : 'dock-red'}`} data-tour="hand">
             {hoveredRec && recExplanation && (
-              <div className="rec-hover-popover" role="tooltip">
+              <div className="rec-hover-popover" style={{ left: popoverLeft }} role="tooltip">
                 <div className="rec-hover-title">
                   <span className="stamp-tag stamp-tag-green">PERCHÉ È CONSIGLIATA</span>
                   <strong>{recExplanation.titolo}</strong>
@@ -749,7 +812,10 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                         <span className={`dock-bookmark dock-bookmark-blue${recFromAi ? ' dock-bookmark-ai' : ''}`}>{recFromAi ? 'CONSIGLIATA DA AI COACH' : 'CONSIGLIATA'}</span>
                         <div
                           className="dock-section-cards"
-                          onMouseEnter={() => setHoveredRec(true)}
+                          onMouseEnter={(e) => {
+                            positionPopoverAbove(e.currentTarget);
+                            setHoveredRec(true);
+                          }}
                           onMouseLeave={() => setHoveredRec(false)}
                           onClickCapture={() => setHoveredRec(false)}
                         >
@@ -795,8 +861,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 const k1Items = visibleK1List.map((c) => {
                   const canUse = playableK1Ids.has(c.id);
                   const isRec = Boolean(showRec && effectiveRec?.type === 'RED_USA_K1' && effectiveRec.cardId === c.id);
+                  const pathGroup = isRec || path1CardIds.has(c.id) ? 1 : path2CardIds.has(c.id) ? 2 : 3;
                   return {
+                    id: c.id,
                     isRec,
+                    pathGroup,
                     canPlay: canUse,
                     node: (
                       <CardView
@@ -813,23 +882,41 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                     ),
                   };
                 });
-                const recItems = k1Items.filter((x) => x.isRec);
-                const otherItems = k1Items.filter((x) => !x.isRec).sort((a, b) => Number(b.canPlay) - Number(a.canPlay));
+                const p1Items = k1Items.filter((x) => x.pathGroup === 1).sort((a, b) => Number(b.isRec) - Number(a.isRec) || Number(b.canPlay) - Number(a.canPlay));
+                const p2Items = k1Items.filter((x) => x.pathGroup === 2).sort((a, b) => Number(b.canPlay) - Number(a.canPlay));
+                const otherItems = k1Items.filter((x) => x.pathGroup === 3).sort((a, b) => Number(b.canPlay) - Number(a.canPlay));
                 const shuffleKey = `k1-${vista.round}-${vista.red.risorse}-${vista.red.strumentiUsatiQuestoRound.join(',')}-${showLockedRed}-ai${llmRecNonce}`;
                 return (
                   <div key={shuffleKey} className="scratch-cards-row" data-tour="recon">
-                    {recItems.length > 0 && (
+                    {p1Items.length > 0 && (
                       <>
                         <div className="dock-section">
-                          <span className={`dock-bookmark dock-bookmark-red${recFromAi ? ' dock-bookmark-ai' : ''}`}>{recFromAi ? 'CONSIGLIATA DA AI COACH' : 'CONSIGLIATA'}</span>
-                          <div
-                            className="dock-section-cards"
-                            onMouseEnter={() => setHoveredRec(true)}
-                            onMouseLeave={() => setHoveredRec(false)}
-                            onClickCapture={() => setHoveredRec(false)}
-                          >
-                            {recItems.map((x, idx) => (
-                              <div key={idx} className="shuffle-card-slot" style={{ '--card-idx': idx } as React.CSSProperties}>
+                          <span className="dock-bookmark dock-bookmark-red">PERCORSO 1</span>
+                          <div className="dock-section-cards">
+                            {p1Items.map((x, idx) => (
+                              <div
+                                key={x.id}
+                                className="shuffle-card-slot path-slot-p1"
+                                style={{ '--card-idx': idx } as React.CSSProperties}
+                                onMouseEnter={x.isRec ? (e) => { positionPopoverAbove(e.currentTarget); setHoveredRec(true); } : undefined}
+                                onMouseLeave={x.isRec ? () => setHoveredRec(false) : undefined}
+                                onClickCapture={x.isRec ? () => setHoveredRec(false) : undefined}
+                              >
+                                {x.node}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                        {(p2Items.length > 0 || otherItems.length > 0) && <div className="dock-divider" aria-hidden="true" />}
+                      </>
+                    )}
+                    {p2Items.length > 0 && (
+                      <>
+                        <div className="dock-section">
+                          <span className="dock-bookmark dock-bookmark-orange">PERCORSO 2</span>
+                          <div className="dock-section-cards">
+                            {p2Items.map((x, idx) => (
+                              <div key={x.id} className="shuffle-card-slot path-slot-p2" style={{ '--card-idx': p1Items.length + idx } as React.CSSProperties}>
                                 {x.node}
                               </div>
                             ))}
@@ -840,14 +927,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                     )}
                     {otherItems.length > 0 && (
                       <div className="dock-section">
-                        {recItems.length > 0 && (
-                          <span className="dock-bookmark dock-bookmark-other">
-                            {otherItems.some((x) => x.canPlay) ? 'ALTRE GIOCABILI' : 'ALTRE CARTE'}
-                          </span>
+                        {(p1Items.length > 0 || p2Items.length > 0) && (
+                          <span className="dock-bookmark dock-bookmark-other">ALTRE CARTE</span>
                         )}
                         <div className="dock-section-cards">
                           {otherItems.map((x, idx) => (
-                            <div key={idx} className="shuffle-card-slot" style={{ '--card-idx': recItems.length + idx } as React.CSSProperties}>
+                            <div key={x.id} className="shuffle-card-slot" style={{ '--card-idx': p1Items.length + p2Items.length + idx } as React.CSSProperties}>
                               {x.node}
                             </div>
                           ))}
@@ -869,8 +954,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               const chainItems = unlockedChainIds.map((cid) => {
                 const ok = isMyTurn && acquistabili.has(cid);
                 const isRec = Boolean(showRec && effectiveRec?.type === 'RED_COMPRA' && effectiveRec.cardId === cid);
+                const pathGroup = isRec || path1CardIds.has(cid) ? 1 : path2CardIds.has(cid) ? 2 : 3;
                 return {
+                  id: cid,
                   isRec,
+                  pathGroup,
                   canPlay: ok,
                   node: (
                     <div key={cid} title={!ok ? motivoBloccoRed(vista, cid) ?? undefined : undefined}>
@@ -888,23 +976,41 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   ),
                 };
               });
-              const recItems = chainItems.filter((x) => x.isRec);
-              const otherItems = chainItems.filter((x) => !x.isRec).sort((a, b) => Number(b.canPlay) - Number(a.canPlay));
+              const p1Items = chainItems.filter((x) => x.pathGroup === 1).sort((a, b) => Number(b.isRec) - Number(a.isRec) || Number(b.canPlay) - Number(a.canPlay));
+              const p2Items = chainItems.filter((x) => x.pathGroup === 2).sort((a, b) => Number(b.canPlay) - Number(a.canPlay));
+              const otherItems = chainItems.filter((x) => x.pathGroup === 3).sort((a, b) => Number(b.canPlay) - Number(a.canPlay));
               const shuffleKey = `chain-${vista.round}-${vista.red.risorse}-${vista.red.catena.length}-${unlockedChainIds.join(',')}-${showLockedRed}-ai${llmRecNonce}`;
               return (
                 <div key={shuffleKey} className="scratch-cards-row">
-                  {recItems.length > 0 && (
+                  {p1Items.length > 0 && (
                     <>
                       <div className="dock-section">
-                        <span className={`dock-bookmark dock-bookmark-red${recFromAi ? ' dock-bookmark-ai' : ''}`}>{recFromAi ? 'CONSIGLIATA DA AI COACH' : 'CONSIGLIATA'}</span>
-                        <div
-                          className="dock-section-cards"
-                          onMouseEnter={() => setHoveredRec(true)}
-                          onMouseLeave={() => setHoveredRec(false)}
-                          onClickCapture={() => setHoveredRec(false)}
-                        >
-                          {recItems.map((x, idx) => (
-                            <div key={idx} className="shuffle-card-slot" style={{ '--card-idx': idx } as React.CSSProperties}>
+                        <span className="dock-bookmark dock-bookmark-red">PERCORSO 1</span>
+                        <div className="dock-section-cards">
+                          {p1Items.map((x, idx) => (
+                            <div
+                              key={x.id}
+                              className="shuffle-card-slot path-slot-p1"
+                              style={{ '--card-idx': idx } as React.CSSProperties}
+                              onMouseEnter={x.isRec ? (e) => { positionPopoverAbove(e.currentTarget); setHoveredRec(true); } : undefined}
+                              onMouseLeave={x.isRec ? () => setHoveredRec(false) : undefined}
+                              onClickCapture={x.isRec ? () => setHoveredRec(false) : undefined}
+                            >
+                              {x.node}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      {(p2Items.length > 0 || otherItems.length > 0) && <div className="dock-divider" aria-hidden="true" />}
+                    </>
+                  )}
+                  {p2Items.length > 0 && (
+                    <>
+                      <div className="dock-section">
+                        <span className="dock-bookmark dock-bookmark-orange">PERCORSO 2</span>
+                        <div className="dock-section-cards">
+                          {p2Items.map((x, idx) => (
+                            <div key={x.id} className="shuffle-card-slot path-slot-p2" style={{ '--card-idx': p1Items.length + idx } as React.CSSProperties}>
                               {x.node}
                             </div>
                           ))}
@@ -915,14 +1021,12 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   )}
                   {otherItems.length > 0 && (
                     <div className="dock-section">
-                      {recItems.length > 0 && (
-                        <span className="dock-bookmark dock-bookmark-other">
-                          {otherItems.some((x) => x.canPlay) ? 'ALTRE GIOCABILI' : 'ALTRE CARTE'}
-                        </span>
+                      {(p1Items.length > 0 || p2Items.length > 0) && (
+                        <span className="dock-bookmark dock-bookmark-other">ALTRE CARTE</span>
                       )}
                       <div className="dock-section-cards">
                         {otherItems.map((x, idx) => (
-                          <div key={idx} className="shuffle-card-slot" style={{ '--card-idx': recItems.length + idx } as React.CSSProperties}>
+                          <div key={x.id} className="shuffle-card-slot" style={{ '--card-idx': p1Items.length + p2Items.length + idx } as React.CSSProperties}>
                             {x.node}
                           </div>
                         ))}
@@ -1029,7 +1133,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               />
             </div>
 
-            {rightTab === 'ai' && (
+            <div style={{ display: rightTab === 'ai' ? 'block' : 'none' }}>
               <AiAdvisorPanel
                 vista={vista}
                 legal={legal}
@@ -1045,7 +1149,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                   onDispatch(act);
                 }}
               />
-            )}
+            </div>
 
             {rightTab === 'patients' && (
               <div className="pixel-box" style={{ padding: 9, display: 'flex', flexDirection: 'column', gap: 5 }}>

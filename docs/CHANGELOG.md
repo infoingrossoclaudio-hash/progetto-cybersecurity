@@ -2,6 +2,17 @@
 
 Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia per chi gioca; i dettagli tecnici sono nei documenti collegati.
 
+## 2026-12-05
+
+### UI tattica, Percorsi Kill Chain, Terminale selettivo & Facsimili Browser
+- **Modalità Fullscreen:** aggiunto pulsante `FULLSCREEN` / `ESCI FULLSCREEN` nella barra superiore (`GameBoard.tsx`), sincronizzato con l'evento `fullscreenchange`.
+- **Popover dettagli carta ancorato & fix glitch hover/scroll:** `.rec-hover-popover` calcola la posizione orizzontale sopra la carta selezionata (`dockRef`, `positionPopoverAbove`) e `.scratch-mid` / `.scratch-dock-preview` usano `scrollbar-gutter: stable`, `overflow-anchor: none` e `min-height` fisso per evitare salti al passaggio su `CATENA ATTACCO`.
+- **AI Coach diviso, persistente e Blue orientato alla difesa reale:** pannello `AiAdvisorPanel.tsx` riorganizzato in `CHIEDI ALL'IA` | `HEXSTRIKE` (mantenuto montato al cambio tab con `display: none`); prompt Blue e fallback locale aggiornati per fornire remediation tecniche reali (WAF, `iptables`/`ban-red`, MFA, segmentazione, `soc-http`/`soc-net`) senza suggerire `"Termina turno"`.
+- **Italiano garantito nell'AI Coach:** rafforzato il prompt di `cyber-range/ai_advisor.py` con normalizzazione `PT_IT` in `clean_exp()` e aggiunto `sanitizeItalian()` in `AiAdvisorPanel.tsx` per eliminare residui in portoghese.
+- **Kill Chain dinamiche, Path di Difesa Blue & `EVIDENZIA`/`APPLICA`:** `pianificaPercorsi` varia le Kill Chain iniziali e si adatta alle carte già giocate (affiancato dal riquadro Qwen + HexStrike); aggiunto `pianoDifesaMultiplo` per mostrare al Blue il **PATH DI DIFESA CONSIGLIATO** fino a 4 priorità; aggiunti `EVIDENZIA` e `APPLICA` anche nei consigli normali della Kill Chain, mantenendo la mossa consigliata sempre allineata al prossimo passo del **Percorso A**.
+- **Terminale Kali selettivo + stop leak difese/attacchi tra lati:** `KALI_CLI_RED_CARDS` in `CyberTerminal.tsx` limita l'invio al terminale Kali live ai soli comandi CLI; filtrati `lastTriggered` e `liveStatus` per `viewerSide` (con reset al cambio lato) e reso generico l'alert `hexAttack` lato Blue (`SENSORE IDS` / `FIREWALL BLU`) senza esporre `cardId`, tool o output raw dell'attaccante.
+- **Facsimili realistici in `AppScreens.tsx`:** ridisegnate le schermate `shodan` (tema dark-navy/rosso Shodan.io con porte e CVE), `breach` (facsimile Have I Been Pwned con banner `Oh no — pwned!` / `Good news`) e `documento` (viewer `.docm` con barra Office, avviso macro giallo, timbro `CONFIDENZIALE` e riquadro `VBA AutoOpen()`).
+
 ## 2026-12-04
 
 ### Architettura Closed-Loop (`lab ↔ gioco`) + MariaDB reale per DVWA

@@ -245,10 +245,34 @@ function attacchi(p: Percorso): Set<string> {
   return new Set(p.passi.filter((x) => !x.fatto && x.fase >= 3 && x.fase < 7).map((x) => x.cardId));
 }
 
+function hashSeedVista(v: GameVista, p: Percorso): number {
+  // Variabilità deterministica basata su superficie scoperta, condizioni note, pazienti e id del percorso
+  const sig = [
+    ...Object.entries(v.superficie).map(([a, s]) => `${a}:${s.vulnId ?? (s.chiusa ? 'X' : '?')}`),
+    ...(v.condizioni ?? []),
+    p.passi[0]?.cardId ?? '',
+    p.obiettivo,
+  ].join('|');
+  let h = 2166136261;
+  for (let i = 0; i < sig.length; i++) {
+    h ^= sig.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 1000) / 1000;
+}
+
 /** Percorso principale + alternativo (nessun attacco in comune, o almeno un obiettivo diverso). */
 export function pianificaPercorsi(v: GameVista): { principale: Percorso | null; alternativo: Percorso | null } {
   const perBlue = v.viewer === 'Blue';
-  const tutti = enumeraPercorsi(v, v.condizioni ?? [], perBlue).sort((a, b) => b.punteggio - a.punteggio);
+  const catenaSet = new Set(v.red.catena);
+  const tutti = enumeraPercorsi(v, v.condizioni ?? [], perBlue)
+    .map((p) => {
+      // Bonus dinamico se il percorso continua carte già giocate nella catena o sfrutta falle già note
+      const fatti = p.passi.filter((x) => x.fatto || catenaSet.has(x.cardId)).length;
+      const bonusDinamico = fatti * 2.5 + (v.red.catena.length === 0 ? hashSeedVista(v, p) * 2.2 : 0);
+      return { ...p, punteggio: Math.round((p.punteggio + bonusDinamico) * 100) / 100 };
+    })
+    .sort((a, b) => b.punteggio - a.punteggio);
   const principale = tutti[0] ?? null;
   if (!principale) return { principale: null, alternativo: null };
   const usati = attacchi(principale);
@@ -258,6 +282,38 @@ export function pianificaPercorsi(v: GameVista): { principale: Percorso | null; 
     tutti.find((p) => p !== principale && [...attacchi(p)].every((id) => !usati.has(id))) ??
     tutti.find((p) => p !== principale && p.obiettivo !== principale.obiettivo);
   return { principale, alternativo: diverso ?? null };
+}
+
+export interface DifesaConsigliata {
+  passo: PassoPercorso;
+  percorso: 'A' | 'B';
+  cartaInMano: string | null;
+}
+
+/** Per il Blue: path di difesa multiplo fino a 4 priorità sui percorsi A e B. */
+export function pianoDifesaMultiplo(v: GameVista, p1: Percorso | null, p2: Percorso | null): DifesaConsigliata[] {
+  const mano = v.blue.mano ?? [];
+  const out: DifesaConsigliata[] = [];
+  const visti = new Set<string>();
+  const aggiungi = (p: Percorso | null, label: 'A' | 'B') => {
+    if (!p) return;
+    for (const passo of p.passi) {
+      if (passo.fatto || passo.fase < 3 || !passo.categoria || passo.forza === null || passo.copertoDa) continue;
+      if (visti.has(passo.cardId)) continue;
+      visti.add(passo.cardId);
+      const carta = mano
+        .filter((id) => {
+          const b = BLUE_CARDS[id];
+          return b.ruolo === 'difesa' && b.categoria === passo.categoria && (b.score ?? 0) >= (passo.forza ?? 0);
+        })
+        .sort((a, b) => BLUE_CARDS[a].cost - BLUE_CARDS[b].cost)[0];
+      out.push({ passo, percorso: label, cartaInMano: carta ?? null });
+      if (out.length >= 4) return;
+    }
+  };
+  aggiungi(p1, 'A');
+  if (out.length < 4) aggiungi(p2, 'B');
+  return out;
 }
 
 /** Per il Blue: dove conviene fermare il percorso previsto e con quale carta della mano. */

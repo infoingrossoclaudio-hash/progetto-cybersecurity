@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { BLUE_CARDS, RED_CARDS } from '../../engine/data';
 import { CONDIZIONI } from '../../engine/condizioni';
-import { Percorso, pianificaPercorsi, pianoBlue } from '../../engine/planner';
+import { Percorso, pianificaPercorsi, pianoDifesaMultiplo } from '../../engine/planner';
 import { GameAction, GameVista } from '../../engine/types';
 
 /** Profilo della clinica: punti forti e deboli noti a chi guarda. */
@@ -56,27 +56,53 @@ const PercorsoBox: React.FC<{
   perBlue: boolean;
   sceltoDaLlm: boolean;
   azioneProssima: GameAction | null;
+  highlightedAction?: GameAction | null;
   onEvidenzia?: (a: GameAction) => void;
-}> = ({ titolo, colore, percorso, perBlue, sceltoDaLlm, azioneProssima, onEvidenzia }) => {
+  onApplica?: (a: GameAction) => void;
+}> = ({ titolo, colore, percorso, perBlue, sceltoDaLlm, azioneProssima, highlightedAction, onEvidenzia, onApplica }) => {
   const finale = RED_CARDS[percorso.obiettivo];
   const prossimo = percorso.passi.find((x) => !x.fatto);
+  const isHighlighted = Boolean(
+    azioneProssima &&
+      highlightedAction &&
+      azioneProssima.type === highlightedAction.type &&
+      ('cardId' in azioneProssima && 'cardId' in highlightedAction ? azioneProssima.cardId === highlightedAction.cardId : false)
+  );
   return (
     <div style={{ padding: '8px 10px', borderRadius: 5, background: 'rgba(15, 22, 34, 0.8)', borderLeft: `3px solid ${colore}` }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <div style={{ fontSize: '0.68rem', fontWeight: 800, color: colore, letterSpacing: '0.04em' }}>
           {titolo}
-          {sceltoDaLlm && <span style={{ marginLeft: 6, color: '#3fb950', fontFamily: 'var(--font-mono)', fontSize: '0.58rem' }}>SCELTO DALL'LLM</span>}
+          {sceltoDaLlm && <span style={{ marginLeft: 6, color: '#3fb950', fontFamily: 'var(--font-mono)', fontSize: '0.58rem' }}>SCELTO DALL&apos;LLM</span>}
         </div>
-        {!perBlue && azioneProssima && onEvidenzia && (
-          <button
-            type="button"
-            className="btn-pixel"
-            style={{ padding: '2px 7px', fontSize: '0.6rem' }}
-            title="Evidenzia nella mano il prossimo passo di questo percorso"
-            onClick={() => onEvidenzia(azioneProssima)}
-          >
-            EVIDENZIA PASSO
-          </button>
+        {!perBlue && azioneProssima && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            {isHighlighted && (
+              <span style={{ fontSize: '0.58rem', fontFamily: 'var(--font-mono)', color: '#3fb950' }}>IN EVIDENZA</span>
+            )}
+            {onEvidenzia && !isHighlighted && (
+              <button
+                type="button"
+                className="btn-pixel"
+                style={{ padding: '2px 7px', fontSize: '0.6rem' }}
+                title="Evidenzia nella mano il prossimo passo di questo percorso"
+                onClick={() => onEvidenzia(azioneProssima)}
+              >
+                EVIDENZIA
+              </button>
+            )}
+            {onApplica && (
+              <button
+                type="button"
+                className="btn-pixel btn-green"
+                style={{ padding: '2px 7px', fontSize: '0.6rem' }}
+                title="Gioca subito il prossimo passo di questo percorso"
+                onClick={() => onApplica(azioneProssima)}
+              >
+                APPLICA
+              </button>
+            )}
+          </div>
         )}
       </div>
       <div style={{ fontSize: '0.66rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', margin: '2px 0 5px' }}>
@@ -125,41 +151,42 @@ export const PercorsiCoach: React.FC<{
   legal: GameAction[];
   /** Lettera del percorso scelto dall'LLM ('A' | 'B'), se c'è. */
   sceltaLlm?: 'A' | 'B' | null;
+  highlightedAction?: GameAction | null;
   onEvidenzia?: (a: GameAction) => void;
-}> = ({ vista, legal, sceltaLlm = null, onEvidenzia }) => {
+  onApplica?: (a: GameAction) => void;
+}> = ({ vista, legal, sceltaLlm = null, highlightedAction = null, onEvidenzia, onApplica }) => {
   const perBlue = vista.viewer === 'Blue';
   const { principale, alternativo } = useMemo(() => pianificaPercorsi(vista), [vista]);
-  const piano = useMemo(() => (perBlue ? pianoBlue(vista, principale) : null), [perBlue, vista, principale]);
+  const difeseConsigliate = useMemo(
+    () => (perBlue ? pianoDifesaMultiplo(vista, principale, alternativo) : []),
+    [perBlue, vista, principale, alternativo]
+  );
 
   if (!principale) {
     return (
       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-        Nessun percorso completo verso un'azione finale con le informazioni attuali: serve altra ricognizione.
+        Nessun percorso completo verso un&apos;azione finale con le informazioni attuali: serve altra ricognizione.
       </div>
     );
   }
-
-  const azioneBlue: GameAction | null = (() => {
-    if (!piano?.cartaConsigliata) return null;
-    const idx = (vista.blue.mano ?? []).indexOf(piano.cartaConsigliata);
-    return legal.find((a) => a.type === 'BLUE_GIOCA_CARTA' && a.handIndex === idx) ?? null;
-  })();
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
       <div style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
         {perBlue
-          ? 'Le Kill Chain più probabili del Red da qui in avanti, con le tue difese già schierate.'
-          : 'Due Kill Chain complete da qui a un\'azione finale. L\'alternativa entra da un\'altra parte: se la prima viene fermata, hai già il piano B.'}
+          ? 'Le Kill Chain più probabili del Red da qui in avanti e il path di difesa prioritario.'
+          : 'Due Kill Chain complete da qui a un\'azione finale. La mossa consigliata segue sempre il prossimo passo del Percorso A.'}
       </div>
       <PercorsoBox
         titolo={perBlue ? 'KILL CHAIN PIÙ PROBABILE DEL RED' : 'PERCORSO A'}
-        colore={perBlue ? '#ff7b72' : '#ff7b72'}
+        colore="#ff7b72"
         percorso={principale}
         perBlue={perBlue}
         sceltoDaLlm={sceltaLlm === 'A'}
         azioneProssima={azionePerPasso(principale, legal)}
+        highlightedAction={highlightedAction}
         onEvidenzia={onEvidenzia}
+        onApplica={onApplica}
       />
       {alternativo && (
         <PercorsoBox
@@ -169,31 +196,109 @@ export const PercorsiCoach: React.FC<{
           perBlue={perBlue}
           sceltoDaLlm={sceltaLlm === 'B'}
           azioneProssima={azionePerPasso(alternativo, legal)}
+          highlightedAction={highlightedAction}
           onEvidenzia={onEvidenzia}
+          onApplica={onApplica}
         />
       )}
-      {perBlue && piano && (
-        <div style={{ padding: '7px 10px', borderRadius: 5, background: 'rgba(15, 22, 34, 0.6)', borderLeft: '3px solid #2f6ea5', fontSize: '0.71rem', lineHeight: 1.4 }}>
-          {piano.passoDaFermare ? (
-            <>
-              <strong style={{ color: '#79c0ff' }}>Dove fermarlo: </strong>
-              {piano.passoDaFermare.nome} ({piano.passoDaFermare.categoria} {piano.passoDaFermare.forza}).{' '}
-              {piano.cartaConsigliata
-                ? `In mano hai ${BLUE_CARDS[piano.cartaConsigliata].name} (${BLUE_CARDS[piano.cartaConsigliata].categoria} ${BLUE_CARDS[piano.cartaConsigliata].score}).`
-                : `Non hai in mano una difesa ${piano.passoDaFermare.categoria} abbastanza forte: considera un supporto o una carta di risposta.`}
-              {azioneBlue && onEvidenzia && (
-                <button
-                  type="button"
-                  className="btn-pixel"
-                  style={{ padding: '2px 7px', fontSize: '0.6rem', marginLeft: 6 }}
-                  onClick={() => onEvidenzia(azioneBlue)}
-                >
-                  EVIDENZIA CARTA
-                </button>
-              )}
-            </>
+      {perBlue && (
+        <div
+          style={{
+            padding: '9px 10px',
+            borderRadius: 6,
+            background: 'rgba(20, 42, 72, 0.72)',
+            border: '1px solid #388bfd',
+            borderLeft: '4px solid #58a6ff',
+            fontSize: '0.71rem',
+            lineHeight: 1.4,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+            <strong style={{ color: '#79c0ff', fontSize: '0.72rem', letterSpacing: '0.04em' }}>
+              PATH DI DIFESA CONSIGLIATO ({difeseConsigliate.length})
+            </strong>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.58rem', color: '#a5d6ff' }}>
+              PRIORITÀ SOC
+            </span>
+          </div>
+          {difeseConsigliate.length === 0 ? (
+            <span style={{ color: '#c9d1d9' }}>
+              I percorsi previsti sono già coperti dalle tue difese in ogni passo d&apos;attacco.
+            </span>
           ) : (
-            <span>Il percorso previsto è già coperto dalle tue difese in ogni passo d'attacco.</span>
+            <ol style={{ margin: 0, paddingLeft: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 5 }}>
+              {difeseConsigliate.map((d, idx) => {
+                const handIdx = d.cartaInMano ? (vista.blue.mano ?? []).indexOf(d.cartaInMano) : -1;
+                const azione =
+                  handIdx >= 0
+                    ? legal.find((a) => a.type === 'BLUE_GIOCA_CARTA' && a.handIndex === handIdx) ?? null
+                    : null;
+                const cardInfo = d.cartaInMano ? BLUE_CARDS[d.cartaInMano] : null;
+                const isHl = Boolean(
+                  azione &&
+                    highlightedAction?.type === 'BLUE_GIOCA_CARTA' &&
+                    highlightedAction.handIndex === handIdx
+                );
+                return (
+                  <li
+                    key={`${d.passo.cardId}-${idx}`}
+                    style={{
+                      padding: '5px 7px',
+                      borderRadius: 4,
+                      background: 'rgba(13, 17, 23, 0.65)',
+                      border: '1px solid rgba(88, 166, 255, 0.25)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span>
+                        <strong style={{ color: '#79c0ff', fontFamily: 'var(--font-mono)', fontSize: '0.64rem', marginRight: 5 }}>
+                          #{idx + 1} · {d.passo.categoria} ≥{d.passo.forza}
+                        </strong>
+                        <span style={{ color: '#e6edf3' }}>ferma {d.passo.nome}</span>
+                        <span style={{ color: '#8b949e', fontSize: '0.62rem', marginLeft: 5 }}>(Path {d.percorso})</span>
+                      </span>
+                      {azione && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                          {isHl && (
+                            <span style={{ fontSize: '0.58rem', fontFamily: 'var(--font-mono)', color: '#3fb950' }}>
+                              IN EVIDENZA
+                            </span>
+                          )}
+                          {onEvidenzia && !isHl && (
+                            <button
+                              type="button"
+                              className="btn-pixel"
+                              style={{ padding: '2px 7px', fontSize: '0.6rem' }}
+                              onClick={() => onEvidenzia(azione)}
+                            >
+                              EVIDENZIA
+                            </button>
+                          )}
+                          {onApplica && (
+                            <button
+                              type="button"
+                              className="btn-pixel btn-blue"
+                              style={{ padding: '2px 7px', fontSize: '0.6rem' }}
+                              onClick={() => onApplica(azione)}
+                            >
+                              APPLICA
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '0.65rem', color: cardInfo ? '#a5d6ff' : 'var(--text-muted)', marginTop: 2 }}>
+                      {cardInfo
+                        ? `In mano: ${cardInfo.id} ${cardInfo.name} (${cardInfo.categoria} ${cardInfo.score} · costo ${cardInfo.cost})`
+                        : `Manca in mano una difesa ${d.passo.categoria} ≥${d.passo.forza}: valuta supporti o carte risposta.`}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
           )}
         </div>
       )}

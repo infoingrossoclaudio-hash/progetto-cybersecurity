@@ -88,7 +88,7 @@ sequenceDiagram
 ```
 
 - Lo stato completo (`GameState`) vive solo in `App.tsx` (o nell'host, in partita online). L'interfaccia riceve esclusivamente `GameVista`.
-- `recommendedAction` è calcolata con la stessa politica dell'IA (`scegliAzioneRedNormale` / `scegliAzioneBlueNormale`) sulla vista del giocatore umano. L'AI Coach può sovrascriverla localmente in `GameBoard` (`llmRecAction`), azzerata a ogni cambio di round, fase, giocatore attivo o numero di mosse legali.
+- `recommendedAction` è calcolata con la stessa politica dell'IA (`scegliAzioneRedNormale` / `scegliAzioneBlueNormale`) sulla vista del giocatore umano. In `GameBoard`, per il Red viene allineata al prossimo passo di `pianificaPercorsi(vista).principale` (`path1AlignedRec`) e l'AI Coach può sovrascriverla localmente (`llmRecAction`), azzerata a ogni cambio di round, fase, giocatore attivo o numero di mosse legali.
 - Lo storico delle azioni (`actionsHistory`) insieme a seed e livello basta a ricostruire l'intera partita (`replay.ts`); il report PDF rigioca la partita con `creaStato` + `applica`.
 
 ## Build e deploy

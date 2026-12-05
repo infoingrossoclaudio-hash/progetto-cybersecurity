@@ -285,14 +285,27 @@ def build_context(side: str, state: dict) -> str:
 
 def build_prompt(side: str, state: dict, question: str, options: list[str], hex_intel: dict | None = None) -> tuple[str, str]:
     avversario = "Blue" if side == "Red" else "Red"
-    system = (
-        f"Sei il coach {side} Team del gioco di cybersecurity BREACH (ospedale Clinica Santa Venera). "
-        "Ragiona sulla Cyber Kill Chain e scegli tra le opzioni date usando SOLO la loro lettera. "
-        "Rispondi in italiano conciso con esattamente queste righe, niente altro:\n"
-        "PRINCIPALE: <lettera> - <perché tattico, max 22 parole>\n"
-        "ALTERNATIVA: <altra lettera> - <perché, max 22 parole>\n"
-        f"CONTROMOSSA: <cosa farà {avversario}, max 22 parole>"
-    )
+    if side == "Blue":
+        system = (
+            "Sei un Senior SOC & Blue Team Architect per l'ospedale Clinica Santa Venera. "
+            "Fornisci consigli concreti di cybersecurity difensiva e remediation reale (cosa migliorare e come intervenire: "
+            "es. regole iptables/ban-red, WAF, query parametrizzate contro SQLi, MFA, segmentazione rete, patching Apache/PHP, analisi log soc-http/soc-net), "
+            "INDIPENDENTEMENTE dalle meccaniche del gioco di carte. NON consigliare MAI di 'terminare il turno' o 'passare il turno'. "
+            "Se tra le opzioni c'è una difesa utile scegli la lettera, ma nella spiegazione indica sempre l'intervento tecnico reale da eseguire. "
+            "Rispondi ESCLUSIVAMENTE in italiano corretto (mai portoghese, spagnolo o inglese) e conciso, con esattamente queste righe, niente altro:\n"
+            "PRINCIPALE: <lettera> - <cosa migliorare e come intervenire tecnicamente, max 24 parole>\n"
+            "ALTERNATIVA: <altra lettera> - <secondo intervento di hardening/monitoraggio, max 24 parole>\n"
+            f"CONTROMOSSA: <vettore d'attacco più probabile di {avversario} e come bloccarlo, max 24 parole>"
+        )
+    else:
+        system = (
+            f"Sei il coach {side} Team del gioco di cybersecurity BREACH (ospedale Clinica Santa Venera). "
+            "Ragiona sulla Cyber Kill Chain e scegli tra le opzioni date usando SOLO la loro lettera. "
+            "Rispondi ESCLUSIVAMENTE in italiano corretto (mai portoghese, spagnolo o inglese) e conciso, con esattamente queste righe, niente altro:\n"
+            "PRINCIPALE: <lettera> - <perché tattico, max 22 parole>\n"
+            "ALTERNATIVA: <altra lettera> - <perché, max 22 parole>\n"
+            f"CONTROMOSSA: <cosa farà {avversario}, max 22 parole>"
+        )
     pa = str(state.get("percorsoA") or "").strip()
     pb = str(state.get("percorsoB") or "").strip()
     if pa:
@@ -391,11 +404,34 @@ def parse_three_lines(text: str, options: list[str], side: str, has_paths: bool 
     if a_idx is None or a_idx == p_idx:
         a_idx = next((i for i in range(n) if i != p_idx), p_idx)
 
+    PT_IT = (
+        ("detecção", "rilevamento"),
+        ("detecções", "rilevamenti"),
+        ("intercepção", "intercettazione"),
+        ("responderà", "risponderà"),
+        ("responderá", "risponderà"),
+        ("proteção", "protezione"),
+        ("invasão", "intrusione"),
+        ("conexão", "connessione"),
+        ("ação", "azione"),
+        ("ações", "azioni"),
+        ("informação", "informazione"),
+        ("informações", "informazioni"),
+        ("prevenção", "prevenzione"),
+        ("mitigação", "mitigazione"),
+        ("vulnerabilidade", "vulnerabilità"),
+        ("atacante", "attaccante"),
+        ("defesa", "difesa"),
+    )
+
     def clean_exp(exp: str, fallback: str) -> str:
         low = exp.lower()
         if not exp or len(exp) < 12 or "opzioni:" in low or "stato:" in low or "domanda del giocatore" in low:
             return fallback
-        return exp[:240]
+        fixed = exp
+        for pt, it in PT_IT:
+            fixed = re.sub(rf"\b{re.escape(pt)}\b", it, fixed, flags=re.IGNORECASE)
+        return fixed[:240]
 
     fb_p = (
         "Avanza nella Cyber Kill Chain massimizzando l'efficacia con il minimo rischio di rilevamento."

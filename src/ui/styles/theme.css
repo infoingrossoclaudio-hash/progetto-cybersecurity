@@ -2913,11 +2913,252 @@ body,
 .scr-sev-low { background: #2f7d4a; }
 .scr-sev-info { background: #6e7781; }
 
-.scr-doc { background: #e8eaed; }
-.scr-doc-bar { background: #fff3c4; border-bottom: 1px solid #e2c766; padding: 5px 8px; font-size: 0.68rem; color: #5c4400; font-weight: 600; }
-.scr-doc-page { background: #fff; margin: 8px; padding: 12px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
-.scr-doc-page p { margin: 0 0 6px; filter: blur(0.4px); color: #555; }
-.scr-doc-page .scr-doc-head { filter: none; font-weight: 700; color: #1f2328; }
+.scr-doc { background: #dce1e8; display: flex; flex-direction: column; min-height: 100%; }
+.scr-doc-ribbon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #185abd;
+  color: #fff;
+  padding: 5px 10px;
+  font-size: 0.68rem;
+}
+.scr-doc-app {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  background: #fff;
+  color: #185abd;
+  font-weight: 800;
+  border-radius: 2px;
+  font-size: 0.7rem;
+}
+.scr-doc-filename { font-weight: 600; flex: 1; }
+.scr-doc-ext {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  background: rgba(255, 255, 255, 0.18);
+  padding: 1px 6px;
+  border-radius: 2px;
+}
+.scr-doc-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #fff4ce;
+  border-bottom: 1px solid #e0be53;
+  padding: 6px 10px;
+  font-size: 0.68rem;
+  color: #6b4e00;
+  font-weight: 600;
+}
+.scr-doc-warn-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #d97706;
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.64rem;
+  flex-shrink: 0;
+}
+.scr-doc-canvas { padding: 10px; background: #e5e9f0; flex: 1; }
+.scr-doc-page {
+  background: #fff;
+  padding: 14px 16px;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+  border-radius: 2px;
+}
+.scr-doc-letterhead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.scr-doc-org { font-size: 0.72rem; font-weight: 800; color: #0f3c73; letter-spacing: 0.04em; }
+.scr-doc-suborg { font-size: 0.62rem; color: #64748b; }
+.scr-doc-stamp {
+  border: 1.5px solid #dc2626;
+  color: #dc2626;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 1px 6px;
+  border-radius: 2px;
+}
+.scr-doc-divider { height: 2px; background: linear-gradient(90deg, #0f3c73, #cbd5e1); margin: 8px 0 10px; }
+.scr-doc-page p { margin: 0 0 7px; font-size: 0.72rem; line-height: 1.45; }
+.scr-doc-page .scr-doc-head { font-weight: 700; color: #0f172a; font-size: 0.78rem; }
+.scr-doc-page .scr-doc-line { color: #334155; }
+.scr-doc-macrobox {
+  margin-top: 10px;
+  padding: 6px 8px;
+  background: #fef2f2;
+  border: 1px dashed #ef4444;
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.scr-doc-macro-tag {
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: #b91c1c;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.scr-doc-macrobox code {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: #7f1d1d;
+  word-break: break-all;
+}
+
+/* Shodan facsimile */
+.scr-shodan { background: #0f1419; color: #e2e8f0; min-height: 100%; font-size: 0.72rem; }
+.scr-shodan-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  background: #171e26;
+  border-bottom: 1px solid #26303d;
+}
+.scr-shodan-brand { display: flex; align-items: baseline; gap: 8px; }
+.scr-shodan-logo { color: #d62828; font-weight: 900; font-size: 0.9rem; letter-spacing: 0.08em; }
+.scr-shodan-tag { color: #8b9bb0; font-size: 0.58rem; }
+.scr-shodan-navlinks { display: flex; gap: 10px; color: #9fb0c5; font-size: 0.62rem; }
+.scr-shodan-searchbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 10px 6px;
+  padding: 4px 6px;
+  background: #1b2430;
+  border: 1px solid #303c4d;
+  border-radius: 3px;
+}
+.scr-shodan-prompt { color: #64748b; font-family: var(--font-mono); font-size: 0.64rem; }
+.scr-shodan-query { flex: 1; font-family: var(--font-mono); color: #f8fafc; font-size: 0.68rem; }
+.scr-shodan-btn {
+  background: #d62828;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.62rem;
+  padding: 2px 8px;
+  border-radius: 2px;
+}
+.scr-shodan-meta {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 10px 6px;
+  color: #94a3b8;
+  font-size: 0.64rem;
+}
+.scr-shodan-list { display: flex; flex-direction: column; gap: 6px; padding: 0 10px 10px; }
+.scr-shodan-host {
+  background: #161d26;
+  border: 1px solid #283342;
+  border-radius: 3px;
+  padding: 7px 9px;
+  transition: border-color 0.12s ease;
+}
+.scr-shodan-host:hover { border-color: #d62828; }
+.scr-shodan-host.is-highlighted { border-left: 3px solid #d62828; }
+.scr-shodan-host-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.scr-shodan-ip { color: #f8fafc; font-weight: 700; font-family: var(--font-mono); margin-right: 8px; }
+.scr-shodan-hostname { color: #60a5fa; font-size: 0.66rem; }
+.scr-shodan-port {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  background: #233042;
+  color: #93c5fd;
+  border: 1px solid #354761;
+  padding: 0 5px;
+  border-radius: 2px;
+}
+.scr-shodan-banner {
+  margin: 4px 0;
+  padding: 5px 7px;
+  background: #0b0f14;
+  border: 1px solid #202936;
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  white-space: pre-wrap;
+}
+.scr-shodan-vuln {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  background: rgba(214, 40, 40, 0.18);
+  color: #fca5a5;
+  border: 1px solid rgba(214, 40, 40, 0.45);
+  padding: 0 5px;
+  border-radius: 2px;
+}
+
+/* Have I Been Pwned facsimile */
+.scr-hibp { background: #14181f; color: #e2e8f0; min-height: 100%; font-size: 0.72rem; }
+.scr-hibp-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  background: #0d1117;
+  border-bottom: 1px solid #222a36;
+}
+.scr-hibp-logo {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  color: #38bdf8;
+  font-size: 0.76rem;
+}
+.scr-hibp-links { display: flex; gap: 9px; color: #94a3b8; font-size: 0.6rem; }
+.scr-hibp-hero {
+  padding: 12px 12px;
+  text-align: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.scr-hibp-hero.is-pwned { background: linear-gradient(135deg, #69141a, #991b1b); color: #fff; }
+.scr-hibp-hero.is-safe { background: linear-gradient(135deg, #14532d, #15803d); color: #fff; }
+.scr-hibp-title { font-size: 1rem; font-weight: 800; letter-spacing: -0.01em; }
+.scr-hibp-sub { font-size: 0.68rem; opacity: 0.92; margin-top: 2px; }
+.scr-hibp-body { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.scr-hibp-card {
+  background: #1b222c;
+  border: 1px solid #2d3748;
+  border-left: 3px solid #ef4444;
+  border-radius: 3px;
+  padding: 7px 9px;
+}
+.scr-hibp-card:hover { border-color: #ef4444; }
+.scr-hibp-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+.scr-hibp-email { font-family: var(--font-mono); font-weight: 700; color: #f8fafc; }
+.scr-hibp-badge {
+  font-size: 0.56rem;
+  font-weight: 800;
+  background: #ef4444;
+  color: #fff;
+  padding: 1px 5px;
+  border-radius: 2px;
+}
+.scr-hibp-pass { font-size: 0.66rem; color: #fca5a5; margin-bottom: 4px; }
+.scr-hibp-pass code { font-family: var(--font-mono); background: #2c1417; padding: 1px 4px; border-radius: 2px; }
+.scr-hibp-sources { display: flex; flex-wrap: wrap; gap: 4px; }
+.scr-hibp-source {
+  font-size: 0.58rem;
+  background: #273140;
+  color: #cbd5e1;
+  padding: 1px 6px;
+  border-radius: 2px;
+}
+.scr-hibp-cta { margin-top: 5px; font-size: 0.64rem; color: #38bdf8; text-decoration: underline; }
 
 .scr-mail-banner { background: #fff1c7; color: #7a4b00; padding: 4px 9px; font-size: 0.68rem; font-weight: 600; border-bottom: 1px solid #ecd38a; }
 .scr-mail-head { padding: 6px 9px; border-bottom: 1px solid #dde1e6; background: #fff; display: flex; flex-direction: column; gap: 2px; }
@@ -3598,6 +3839,8 @@ body,
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3655,6 +3898,7 @@ body,
   align-items: center;
   gap: 8px;
   min-width: 0;
+  min-height: 28px;
   max-width: 58%;
   font-size: 0.78rem;
   color: #dce3ea;
@@ -4378,4 +4622,21 @@ body,
   background: #102a3d !important;
   color: #93c5fd !important;
   border-color: #2f557e !important;
+}
+
+/* =================================================================== */
+/*  Path 1 (Red) & Path 2 (Orange) Dock Bookmarks & Card Accents       */
+/* =================================================================== */
+.dock-bookmark-orange {
+  background: #c25e00;
+  border-color: #fb923c;
+  color: #ffffff;
+}
+
+.path-slot-p1 .ygo-card.dossier-card {
+  box-shadow: 0 0 0 1.5px rgba(248, 113, 113, 0.75);
+}
+
+.path-slot-p2 .ygo-card.dossier-card {
+  box-shadow: 0 0 0 1.5px rgba(251, 146, 60, 0.75);
 }

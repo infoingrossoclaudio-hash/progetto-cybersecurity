@@ -68,69 +68,124 @@ export function Corpo({
 
     case 'shodan':
       return (
-        <div className="scr-pad">
-          <div className="scr-searchbox">{s.query}</div>
-          <div className="scr-muted">Risultati totali: {s.totale}</div>
-          {s.hosts.map((h, i) => (
-            <div
-              key={i}
-              className={`scr-card ${h.evid ? 'scr-evid' : ''}`}
-              onClick={() => onNavigate?.(h.host)}
-              style={onNavigate ? { cursor: 'pointer' } : undefined}
-              title={onNavigate ? `Apri ${h.host}` : undefined}
-            >
-              <div className="scr-row">
-                <strong>{h.ip}</strong>
-                <span className="scr-muted">{h.host}</span>
-              </div>
-              <div className="scr-ports">
-                {h.porte.map((p) => (
-                  <span key={p} className="scr-chip">
-                    {p}
-                  </span>
-                ))}
-              </div>
-              <div className="scr-mono">{h.banner}</div>
-              {h.vulns.length > 0 && (
-                <div className="scr-vulns">
-                  {h.vulns.map((v) => (
-                    <span key={v} className="scr-chip scr-chip-red">
-                      {v}
-                    </span>
-                  ))}
-                </div>
-              )}
+        <div className="scr-shodan">
+          <div className="scr-shodan-nav">
+            <div className="scr-shodan-brand">
+              <span className="scr-shodan-logo">SHODAN</span>
+              <span className="scr-shodan-tag">Search Engine for the Internet of Everything</span>
             </div>
-          ))}
+            <div className="scr-shodan-navlinks">
+              <span>Explore</span>
+              <span>Pricing</span>
+              <span>Docs</span>
+            </div>
+          </div>
+          <div className="scr-shodan-searchbar">
+            <span className="scr-shodan-prompt">query:</span>
+            <code className="scr-shodan-query">{s.query}</code>
+            <span className="scr-shodan-btn">Search</span>
+          </div>
+          <div className="scr-shodan-meta">
+            <span>
+              Total Results: <strong>{s.totale}</strong>
+            </span>
+            <span>Facets: Port · Organization · Vulnerability</span>
+          </div>
+          <div className="scr-shodan-list">
+            {s.hosts.map((h, i) => (
+              <div
+                key={i}
+                className={`scr-shodan-host ${h.evid ? 'is-highlighted' : ''}`}
+                onClick={() => onNavigate?.(h.host)}
+                style={onNavigate ? { cursor: 'pointer' } : undefined}
+                title={onNavigate ? `Apri ${h.host}` : undefined}
+              >
+                <div className="scr-shodan-host-top">
+                  <div>
+                    <span className="scr-shodan-ip">{h.ip}</span>
+                    <span className="scr-shodan-hostname">{h.host}</span>
+                  </div>
+                  <div className="scr-ports">
+                    {h.porte.map((p) => (
+                      <span key={p} className="scr-shodan-port">
+                        {p}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <pre className="scr-shodan-banner">{h.banner}</pre>
+                {h.vulns.length > 0 && (
+                  <div className="scr-vulns">
+                    {h.vulns.map((v) => (
+                      <span key={v} className="scr-shodan-vuln">
+                        {v}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       );
 
-    case 'breach':
+    case 'breach': {
+      const pwned = s.righe.length > 0;
       return (
-        <div className="scr-pad">
-          <div className="scr-big">
-            {s.righe.length ? `${s.righe.length} account di ${s.dominio} compromessi` : `Nessun account di ${s.dominio} trovato`}
-          </div>
-          {s.righe.map((r, i) => (
-            <div
-              key={i}
-              className="scr-card scr-evid"
-              onClick={() => onNavigate?.('https://www.santavenera.lab/admin')}
-              style={onNavigate ? { cursor: 'pointer' } : undefined}
-              title={onNavigate ? 'Prova accesso sul portale Clinica' : undefined}
-            >
-              <div className="scr-mono">{r.email}</div>
-              {r.password && <div className="scr-mono scr-red">password: {r.password}</div>}
-              <div className="scr-muted">{r.fonti.join(' · ')}</div>
-              {onNavigate && (
-                <div style={{ marginTop: 4, fontSize: '0.68rem', color: '#0969da', textDecoration: 'underline' }}>
-                  Apri Area Dipendenti per verificare credenziali →
-                </div>
-              )}
+        <div className="scr-hibp">
+          <div className="scr-hibp-nav">
+            <span className="scr-hibp-logo">&apos;;--have i been pwned?</span>
+            <div className="scr-hibp-links">
+              <span>Home</span>
+              <span>Notify me</span>
+              <span>Domain search</span>
+              <span>Who&apos;s been pwned</span>
             </div>
-          ))}
+          </div>
+          <div className={`scr-hibp-hero ${pwned ? 'is-pwned' : 'is-safe'}`}>
+            <div className="scr-hibp-title">
+              {pwned ? 'Oh no — pwned!' : 'Good news — no pwnage found!'}
+            </div>
+            <div className="scr-hibp-sub">
+              {pwned
+                ? `Trovati ${s.righe.length} account compromessi sul dominio ${s.dominio} in data breach noti.`
+                : `Nessun account del dominio ${s.dominio} risulta esposto nei data breach indicizzati.`}
+            </div>
+          </div>
+          <div className="scr-hibp-body">
+            {s.righe.map((r, i) => (
+              <div
+                key={i}
+                className="scr-hibp-card"
+                onClick={() => onNavigate?.('https://www.santavenera.lab/admin')}
+                style={onNavigate ? { cursor: 'pointer' } : undefined}
+                title={onNavigate ? 'Prova accesso sul portale Clinica' : undefined}
+              >
+                <div className="scr-hibp-card-head">
+                  <span className="scr-hibp-email">{r.email}</span>
+                  <span className="scr-hibp-badge">EXPOSED</span>
+                </div>
+                {r.password && (
+                  <div className="scr-hibp-pass">
+                    <span>Password in chiaro / leak:</span> <code>{r.password}</code>
+                  </div>
+                )}
+                <div className="scr-hibp-sources">
+                  {r.fonti.map((f) => (
+                    <span key={f} className="scr-hibp-source">
+                      {f}
+                    </span>
+                  ))}
+                </div>
+                {onNavigate && (
+                  <div className="scr-hibp-cta">Verifica credenziali su Area Dipendenti →</div>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       );
+    }
 
     case 'social':
       return <SocialOsint s={s} note={note} onNavigate={onNavigate} />;
@@ -209,13 +264,35 @@ export function Corpo({
     case 'documento':
       return (
         <div className="scr-doc">
-          <div className="scr-doc-bar">{s.barra}</div>
-          <div className="scr-doc-page">
-            {s.corpo.map((c, i) => (
-              <p key={i} className={i === 0 ? 'scr-doc-head' : ''}>
-                {c}
-              </p>
-            ))}
+          <div className="scr-doc-ribbon">
+            <span className="scr-doc-app">W</span>
+            <span className="scr-doc-filename">Referto_Clinico_Riservato.docm</span>
+            <span className="scr-doc-ext">DOCM · MACRO ENABLED</span>
+          </div>
+          <div className="scr-doc-bar">
+            <span className="scr-doc-warn-ico">!</span>
+            <span>{s.barra}</span>
+          </div>
+          <div className="scr-doc-canvas">
+            <div className="scr-doc-page">
+              <div className="scr-doc-letterhead">
+                <div>
+                  <div className="scr-doc-org">CLINICA SANTA VENERA · S.R.L.</div>
+                  <div className="scr-doc-suborg">U.O. Diagnostica &amp; Refertazione Digitale</div>
+                </div>
+                <span className="scr-doc-stamp">CONFIDENZIALE</span>
+              </div>
+              <div className="scr-doc-divider" />
+              {s.corpo.map((c, i) => (
+                <p key={i} className={i === 0 ? 'scr-doc-head' : 'scr-doc-line'}>
+                  {c}
+                </p>
+              ))}
+              <div className="scr-doc-macrobox">
+                <span className="scr-doc-macro-tag">VBA AutoOpen()</span>
+                <code>Shell &quot;powershell -nop -w hidden -enc ...&quot;</code>
+              </div>
+            </div>
           </div>
         </div>
       );

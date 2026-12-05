@@ -69,6 +69,32 @@ function sameAction(a: GameAction | null | undefined, b: GameAction | null | und
   return Boolean(a && b && JSON.stringify(a) === JSON.stringify(b));
 }
 
+const PT_TO_IT: Array<[RegExp, string]> = [
+  [/\bdetec[çc][ãa]o\b/gi, 'rilevamento'],
+  [/\bdetec[çc][õo]es\b/gi, 'rilevamenti'],
+  [/\bintercep[çc][ãa]o\b/gi, 'intercettazione'],
+  [/\bresponder[àá]\b/gi, 'risponderà'],
+  [/\bprote[çc][ãa]o\b/gi, 'protezione'],
+  [/\binvas[ãa]o\b/gi, 'intrusione'],
+  [/\bconex[ãa]o\b/gi, 'connessione'],
+  [/\ba[çc][ãa]o\b/gi, 'azione'],
+  [/\ba[çc][õo]es\b/gi, 'azioni'],
+  [/\binforma[çc][ãa]o\b/gi, 'informazione'],
+  [/\binforma[çc][õo]es\b/gi, 'informazioni'],
+  [/\bpreven[çc][ãa]o\b/gi, 'prevenzione'],
+  [/\bmitiga[çc][ãa]o\b/gi, 'mitigazione'],
+  [/\bvulnerabilidade\b/gi, 'vulnerabilità'],
+  [/\batacante\b/gi, 'attaccante'],
+  [/\bdefesa\b/gi, 'difesa'],
+];
+
+function sanitizeItalian(text?: string | null): string {
+  if (!text) return '';
+  let out = text;
+  for (const [re, rep] of PT_TO_IT) out = out.replace(re, rep);
+  return out;
+}
+
 const DEFAULT_LAB_BASE = 'https://breach-lab.taila808af.ts.net';
 
 function mitreTag(cardId: string, side: PlayerSide): string {
@@ -114,15 +140,44 @@ function buildLocalFallback(
   recommendedAction: GameAction | null
 ): AiAdvice {
   const nonEnd = legal.filter((a) => a.type !== 'RED_TERMINA_TURNO' && a.type !== 'BLUE_TERMINA_TURNO');
-  const mainAct = recommendedAction ?? nonEnd[0] ?? legal[0];
-  const altAct = nonEnd.find((a) => a !== mainAct) ?? legal[legal.length - 1];
+  const mainAct =
+    recommendedAction && recommendedAction.type !== 'BLUE_TERMINA_TURNO' && recommendedAction.type !== 'RED_TERMINA_TURNO'
+      ? recommendedAction
+      : nonEnd[0] ?? null;
+  const altAct = nonEnd.find((a) => a !== mainAct) ?? null;
   const mainSp = mainAct ? spiegaMossa(vista, mainAct) : null;
   const altSp = altAct ? spiegaMossa(vista, altAct) : null;
+
+  if (viewerSide === 'Blue') {
+    return {
+      strategia_principale: {
+        titolo: mainSp?.titolo ?? 'Hardening & Contenimento SOC immediato',
+        mossa: mainAct
+          ? formatActionLabel(mainAct, vista)
+          : 'Intervento SOC: ispeziona soc-http / soc-net e blocca sorgenti ostili con ban-red',
+        spiegazione:
+          mainSp?.perche[0] ??
+          'Rafforza perimetro Web e Rete: verifica richieste sospette su DVWA (soc-http), applica regole iptables/WAF e chiudi servizi esposti non necessari.',
+      },
+      strategia_alternativa: {
+        titolo: altSp?.titolo ?? 'Miglioramento postura (MFA, Patch & Segmentazione)',
+        mossa: altAct
+          ? formatActionLabel(altAct, vista)
+          : 'Hardening applicativo: query parametrizzate, MFA sugli accessi e segmentazione VLAN',
+        spiegazione:
+          altSp?.perche[0] ??
+          'Riduci la superficie d’attacco abilitando MFA per il personale sanitario, isolando la rete dei referti dal web pubblico e aggiornando Apache/PHP.',
+      },
+      rischio_avversario:
+        'Red tenterà ricognizione su servizi esposti, SQLi sul portale referti o phishing/macro verso il personale; monitora i log e isola subito gli IP anomali.',
+      mitre: 'M1030 Network Segmentation · M1047 Audit · M1051 Update Software',
+    };
+  }
 
   return {
     strategia_principale: {
       titolo: mainSp?.titolo ?? 'Consiglio principale',
-      mossa: mainAct ? formatActionLabel(mainAct, vista) : 'Passa il turno',
+      mossa: mainAct ? formatActionLabel(mainAct, vista) : 'Avanza nella ricognizione',
       spiegazione: mainSp?.perche[0] ?? 'Ottimizza risorse e avanzamento nella fase attuale.',
     },
     strategia_alternativa: {
@@ -130,15 +185,11 @@ function buildLocalFallback(
       mossa: altAct ? formatActionLabel(altAct, vista) : 'Conserva risorse per il prossimo round',
       spiegazione:
         altSp?.perche[0] ??
-        (viewerSide === 'Red'
-          ? 'In alternativa conserva risorse per concatenare più fasi della Kill Chain al turno successivo.'
-          : 'In alternativa risparmia budget per una risposta rapida o una patch mirata sull’area più esposta.'),
+        'In alternativa conserva risorse per concatenare più fasi della Kill Chain al turno successivo.',
     },
     rischio_avversario:
-      viewerSide === 'Red'
-        ? 'Blue può schierare difese preventive o attivare una carta di rilevamento/contenimento sulle aree scoperte.'
-        : 'Red cercherà di avanzare nella Cyber Kill Chain sfruttando le aree con falle non ancora chiuse.',
-    mitre: viewerSide === 'Red' ? 'TA0043 / TA0001 (Kill Chain K1–K7)' : 'M1030 / M1051 (Difesa in profondità)',
+      'Blue può schierare difese preventive o attivare una carta di rilevamento/contenimento sulle aree scoperte.',
+    mitre: 'TA0043 / TA0001 (Kill Chain K1–K7)',
   };
 }
 
@@ -183,6 +234,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
   highlightedAction = null,
 }) => {
   const isRed = viewerSide === 'Red';
+  const [aiSubTab, setAiSubTab] = useState<'ask' | 'hexstrike'>('ask');
   const [onlineModel, setOnlineModel] = useState<string | null>(null);
   const [hexStatus, setHexStatus] = useState<HexStrikeStatus | null>(null);
   const [hexIntel, setHexIntel] = useState<HexStrikeIntel | null>(null);
@@ -358,7 +410,11 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       if (json.hexstrike?.ok) setHexIntel(json.hexstrike);
       setAdvice(json.advice);
       const matched = matchAdviceToLegal(json.advice.strategia_principale?.mossa, legal, vista);
-      onLlmRecommendation?.(matched ?? recommendedAction);
+      // Per il Red la mossa consigliata resta sempre allineata al prossimo passo del Percorso A
+      // (l'utente può comunque evidenziare manualmente qualsiasi alternativa con EVIDENZIA).
+      if (!isRed && matched) {
+        onLlmRecommendation?.(matched);
+      }
       onAiCoachEvent?.({
         model: json.model ?? 'qwen2.5:3b',
         elapsedSec: json.elapsedSec ?? 0,
@@ -434,27 +490,52 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
 
       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
         {isRed
-          ? `Round ${vista.round} (Risorse ${vista.red.risorse}): Qwen pianifica la Kill Chain; HexStrike AI ti affianca con telemetria e sonde reali su bersaglio.`
-          : `Round ${vista.round} (Budget ${vista.blue.budget}): Qwen pianifica le difese SOC sulla Kill Chain del Red.`}
+          ? `Round ${vista.round} (Risorse ${vista.red.risorse}): usa "Chiedi all'IA" per Qwen + Percorsi o "HexStrike" per sonde reali su bersaglio.`
+          : `Round ${vista.round} (Budget ${vista.blue.budget}): usa "Chiedi all'IA" per strategie SOC o "HexStrike" per monitorare l'attaccante.`}
       </div>
 
-      {!isRed && playMode === 'vs_ai' && hexStatus?.ok && (
+      {/* SYMMETRIC 2-COLUMN SUB-TABS: CHIEDI ALL'IA | HEXSTRIKE */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+        <button
+          type="button"
+          className={`btn-pixel ${aiSubTab === 'ask' ? (isRed ? 'btn-red' : 'btn-blue') : ''}`}
+          style={{ padding: '6px 8px', fontSize: '0.74rem', justifyContent: 'center' }}
+          onClick={() => setAiSubTab('ask')}
+        >
+          CHIEDI ALL&apos;IA
+        </button>
+        <button
+          type="button"
+          className={`btn-pixel ${aiSubTab === 'hexstrike' ? (isRed ? 'btn-red' : 'btn-blue') : ''}`}
+          style={{ padding: '6px 8px', fontSize: '0.74rem', justifyContent: 'center' }}
+          onClick={() => setAiSubTab('hexstrike')}
+        >
+          HEXSTRIKE {hexProbe?.ok ? '●' : ''}
+        </button>
+      </div>
+
+      {aiSubTab === 'hexstrike' && !isRed && (
         <div
           style={{
-            padding: '7px 9px',
+            padding: '9px 10px',
             borderRadius: 5,
             background: 'rgba(218, 54, 51, 0.1)',
             border: '1px solid rgba(218, 54, 51, 0.4)',
-            fontSize: '0.7rem',
-            lineHeight: 1.4,
+            fontSize: '0.74rem',
+            lineHeight: 1.45,
             color: '#e6edf3',
           }}
         >
-          <strong style={{ color: '#ff7b72' }}>ATTACCANTE REALE: HEXSTRIKE AI</strong> — Le carte Red dell&apos;IA lanciano sonde reali su <code>bersaglio</code>. Usa <code>soc-status</code> nel terminale Blue e carte di contenimento (<code>ban-red</code>) per bloccarlo davvero.
+          <strong style={{ color: '#ff7b72' }}>ATTACCANTE REALE: HEXSTRIKE AI</strong>
+          <p style={{ margin: '6px 0 0' }}>
+            {playMode === 'vs_ai' && hexStatus?.ok
+              ? 'Le carte Red dell’IA lanciano sonde reali su bersaglio. Usa soc-status nel terminale Blue e carte di contenimento (ban-red) per bloccarlo davvero.'
+              : 'HexStrike AI opera sul laboratorio isolato per simulare traffico offensivo reale contro bersaglio.'}
+          </p>
         </div>
       )}
 
-      {isRed && (
+      {aiSubTab === 'hexstrike' && isRed && (
         <div
           style={{
             padding: '8px 10px',
@@ -541,16 +622,43 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
         </div>
       )}
 
-      <ProfiloClinica vista={vista} />
+      {aiSubTab === 'ask' && (
+        <>
+          <ProfiloClinica vista={vista} />
 
-      <PercorsiCoach
-        vista={vista}
-        legal={legal}
-        sceltaLlm={advice?.percorso?.scelta ?? null}
-        onEvidenzia={onLlmRecommendation ? (a) => onLlmRecommendation(a) : undefined}
-      />
+          <PercorsiCoach
+            vista={vista}
+            legal={legal}
+            sceltaLlm={advice?.percorso?.scelta ?? null}
+            highlightedAction={highlightedAction}
+            onEvidenzia={onLlmRecommendation ? (a) => onLlmRecommendation(a) : undefined}
+            onApplica={onApplyAction}
+          />
 
-      <form
+          {isRed && hexIntel?.ok && hexIntel.steps && hexIntel.steps.length > 0 && (
+            <div
+              style={{
+                padding: '7px 10px',
+                borderRadius: 5,
+                background: 'rgba(35, 16, 20, 0.72)',
+                borderLeft: '3px solid #f85149',
+                fontSize: '0.7rem',
+                lineHeight: 1.4,
+              }}
+            >
+              <div style={{ fontSize: '0.66rem', fontWeight: 800, color: '#ff7b72', letterSpacing: '0.04em', marginBottom: 3 }}>
+                ADATTAMENTO DINAMICO QWEN + HEXSTRIKE (CATENA: {vista.red.catena.length ? vista.red.catena.join(' → ') : 'inizio'})
+              </div>
+              <div style={{ color: '#c9d1d9' }}>
+                Superficie live: rischio <strong>{hexIntel.riskLevel ?? 'alto'}</strong> ({hexIntel.attackSurfaceScore ?? '?'}/10) · Prossimo vettore consigliato:{' '}
+                <span style={{ color: '#e6edf3' }}>
+                  {hexIntel.steps[0].tool} — {hexIntel.steps[0].outcome} ({Math.round(hexIntel.steps[0].prob * 100)}%)
+                </span>
+              </div>
+            </div>
+          )}
+
+          <form
         onSubmit={(ev) => {
           ev.preventDefault();
           void askLlm();
@@ -621,7 +729,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
               </div>
             )}
             <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-              {advice.strategia_principale?.spiegazione}
+              {sanitizeItalian(advice.strategia_principale?.spiegazione)}
             </div>
           </div>
 
@@ -666,7 +774,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
               </div>
             )}
             <div style={{ fontSize: '0.73rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-              {advice.strategia_alternativa?.spiegazione}
+              {sanitizeItalian(advice.strategia_alternativa?.spiegazione)}
             </div>
           </div>
 
@@ -675,12 +783,12 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
               <strong style={{ color: '#c9d1d9' }}>
                 {isRed ? `Kill Chain consigliata: percorso ${advice.percorso.scelta}` : `Kill Chain da presidiare: ${advice.percorso.scelta === 'A' ? 'la più probabile' : "l'alternativa"}`}
               </strong>{' '}
-              — {advice.percorso.spiegazione}
+              — {sanitizeItalian(advice.percorso.spiegazione)}
             </div>
           )}
 
           <div style={{ padding: '7px 10px', borderRadius: 5, background: 'rgba(15, 22, 34, 0.5)', border: '1px solid var(--border-subtle)', fontSize: '0.72rem', lineHeight: 1.4 }}>
-            <strong style={{ color: '#c9d1d9' }}>Contromossa avversario:</strong> {advice.rischio_avversario}
+            <strong style={{ color: '#c9d1d9' }}>Contromossa avversario:</strong> {sanitizeItalian(advice.rischio_avversario)}
             {advice.mitre && (
               <div style={{ marginTop: 4, fontFamily: 'var(--font-mono)', fontSize: '0.66rem', color: '#8b949e' }}>
                 MITRE ATT&amp;CK: {advice.mitre}
@@ -696,6 +804,8 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
             </div>
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

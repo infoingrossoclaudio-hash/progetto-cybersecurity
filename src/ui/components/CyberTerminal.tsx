@@ -9,6 +9,39 @@ import { FakeClinicBrowser } from './FakeClinicBrowser';
 
 type Win = Finestra | 'terminale';
 
+/** Carte Red che rappresentano effettivamente comandi da eseguire su terminale Kali Linux. */
+const KALI_CLI_RED_CARDS = new Set([
+  'K1-02', // theHarvester
+  'K1-08', // whois + dig
+  'K1-09', // Nmap
+  'K1-10', // Dirb
+  'K1-11', // WPScan
+  'K1-12', // Nikto
+  'K1-13', // OpenVAS / Nessus
+  'K2-04', // Exploit pubblico
+  'K4-02', // Exploit VPN
+  'K4-03', // Exploit WordPress
+  'K4-04', // SQL injection (sqlmap)
+  'K4-05', // Credential stuffing (hydra)
+  'K4-06', // Credenziali default
+  'K4-07', // RDP brute/check
+  'K4-08', // Accesso remoto fornitore
+  'K5-01', // Web shell
+  'K5-02', // Backdoor persistente
+  'K5-03', // Escalation privilegi
+  'K5-04', // Movimento laterale
+  'K5-05', // Living off the land
+  'K6-01', // Beacon HTTPS
+  'K6-02', // DNS tunneling
+  'K6-03', // Botnet IoT
+  'K7-01', // Consultazione cartelle (SSH/DB)
+  'K7-02', // Esfiltrazione
+  'K7-03', // Download dump
+  'K7-04', // Alterazione cartelle
+  'K7-05', // Ransomware
+  'K7-06', // DDoS
+]);
+
 /** Cornice di una finestra del desktop didattico. */
 const WinFrame: React.FC<{
   w: Win;
@@ -205,7 +238,6 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     output?: string;
     elapsedSec?: number;
   } | null>(null);
-  const [showHexOut, setShowHexOut] = useState(false);
   const [showChallenges, setShowChallenges] = useState(false);
   const [reconAnswer, setReconAnswer] = useState('');
   const [sqliAnswer, setSqliAnswer] = useState('');
@@ -363,6 +395,11 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     triggerClear('all');
   }, [triggerClear]);
 
+  // Azzeriamo l'ultima spiegazione terminale quando cambia lato visualizzato (evita leak Red -> Blue)
+  useEffect(() => {
+    setLastTriggered(null);
+  }, [viewerSide]);
+
   // Ogni nuova carta giocata invia il comando reale al bridge tmux sulla VM
   const lastBridgedIdRef = useRef<number>(entries.reduce((m, e) => Math.max(m, e.id), 0));
   useEffect(() => {
@@ -370,7 +407,6 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
       lastBridgedIdRef.current = 0;
       setLastTriggered(null);
       setHexAttack(null);
-      setShowHexOut(false);
       triggerClear('all');
       return;
     }
@@ -386,12 +422,20 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
       const isBlueCard = e.side === 'Blue' && /^(BP|BD|BR)-/.test(e.cardId);
       if (!isRedCard && !isBlueCard) continue;
 
-      setLastTriggered({ cardId: e.cardId, side: e.side, spiega: e.spiega });
+      // Non mostrare MAI al giocatore Red i dettagli delle carte difensive segrete del Blue (BP/BD/BR)
+      if (e.side === viewerSide) {
+        setLastTriggered({ cardId: e.cardId, side: e.side, spiega: e.spiega });
+      }
+
+      // Sul terminale Kali reale vanno solo le carte Red che usano davvero la CLI
+      if (isRedCard && !KALI_CLI_RED_CARDS.has(e.cardId)) {
+        continue;
+      }
 
       // Quando il giocatore è Blue contro l'AI, le carte Red dell'AI vengono eseguite davvero da HexStrike AI
       if (isRedCard && playMode === 'vs_ai' && viewerSide === 'Blue') {
         const cid = e.cardId;
-        setLiveStatus(`HexStrike AI → ${cid}...`);
+        setLiveStatus('Sensore IDS · Attività offensiva rilevata...');
         setHexAttack({ cardId: cid, status: 'running' });
         fetch(aiApiUrl, {
           method: 'POST',
@@ -426,12 +470,12 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                 elapsedSec: j.elapsedSec ?? 0,
                 source: 'ai_attacker',
               });
-              setLiveStatus(j.blocked ? `HexStrike BLOCCATO (${cid})` : `HexStrike ✓ ${cid}`);
+              setLiveStatus(j.blocked ? 'Firewall Blue · Sonda bloccata' : 'Alert IDS/SOC · Traffico sospetto');
             }
           )
           .catch(() => {
             // Fallback sul bridge Kali se HexStrike non è attivo
-            setHexAttack({ cardId: cid, status: 'fallback', summary: 'HexStrike non raggiungibile, fallback Kali' });
+            setHexAttack({ cardId: cid, status: 'fallback', summary: 'Traffico offensivo simulato sul bersaglio' });
             fetch(redApiUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -442,13 +486,14 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
       }
 
       const endpoint = isRedCard ? redApiUrl : blueApiUrl;
-      setLiveStatus(`Invio ${e.cardId}...`);
+      if (e.side === viewerSide) setLiveStatus(`Invio ${e.cardId}...`);
       fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ cardId: e.cardId, token: 'breach' }),
       })
         .then((r) => {
+          if (e.side !== viewerSide) return;
           if (r.ok) {
             setLiveStatus(`${isRedCard ? 'RED' : 'BLUE'} ✓ ${e.cardId}`);
           } else {
@@ -456,7 +501,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
           }
         })
         .catch(() => {
-          setLiveStatus('Lab offline');
+          if (e.side === viewerSide) setLiveStatus('Lab offline');
         });
     }
   }, [entries, playMode, viewerSide, redApiUrl, blueApiUrl, aiApiUrl, triggerClear]);
@@ -1255,67 +1300,34 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                     <strong style={{ color: hexAttack.status === 'blocked' ? '#3fb950' : '#ff7b72' }}>
                       {hexAttack.status === 'running'
-                        ? `HEXSTRIKE AI ATTACCA BERSAGLIO · ${hexAttack.cardId}...`
+                        ? 'SENSORE IDS · Rilevata attività offensiva sul bersaglio...'
                         : hexAttack.status === 'blocked'
-                          ? `HEXSTRIKE AI BLOCCATO DA FIREWALL · ${hexAttack.cardId}`
-                          : `HEXSTRIKE AI · ${hexAttack.cardId}${hexAttack.tool ? ` (${hexAttack.tool})` : ''}`}
+                          ? 'FIREWALL BLU · Traffico ostile bloccato da iptables'
+                          : 'ALERT IDS/SOC · Rilevato traffico sospetto sul bersaglio'}
                     </strong>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {hexAttack.elapsedSec !== undefined && (
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: '#8b949e' }}>
-                          {hexAttack.elapsedSec}s
-                        </span>
-                      )}
-                      {hexAttack.output && (
-                        <button
-                          type="button"
-                          onClick={() => setShowHexOut((v) => !v)}
-                          style={{
-                            background: 'rgba(255,255,255,0.08)',
-                            border: '1px solid rgba(255,255,255,0.2)',
-                            borderRadius: 3,
-                            color: '#e6edf3',
-                            fontSize: '0.6rem',
-                            padding: '1px 6px',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {showHexOut ? 'Nascondi output' : 'Output reale'}
-                        </button>
-                      )}
-                    </div>
+                    {hexAttack.elapsedSec !== undefined && (
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.62rem', color: '#8b949e' }}>
+                        {hexAttack.elapsedSec}s
+                      </span>
+                    )}
                   </div>
-                  {hexAttack.summary && <div style={{ color: '#c9d1d9', marginTop: 2 }}>{hexAttack.summary}</div>}
-                  {showHexOut && hexAttack.output && (
-                    <pre
-                      style={{
-                        margin: '5px 0 0',
-                        padding: '5px 7px',
-                        maxHeight: 96,
-                        overflow: 'auto',
-                        background: '#090d12',
-                        border: '1px solid #30363d',
-                        borderRadius: 4,
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.62rem',
-                        color: '#b1bac4',
-                        whiteSpace: 'pre-wrap',
-                      }}
-                    >
-                      {hexAttack.output}
-                    </pre>
-                  )}
+                  <div style={{ color: '#c9d1d9', marginTop: 2 }}>
+                    {hexAttack.status === 'blocked'
+                      ? 'Le regole iptables del Blue Team hanno respinto la sonda dell\'attaccante.'
+                      : 'Verifica le connessioni e i log HTTP dal terminale SOC con soc-http, soc-net oppure ban-red.'}
+                  </div>
                 </div>
               )}
 
-              {/* Box didattico che spiega l'output reale del terminale (attivabile/nascondibile con NOTE) */}
+              {/* Box didattico che spiega l'output reale del terminale (solo per il lato del giocatore attivo) */}
               {noteOn && (() => {
-                const info = lastTriggered ? guidaOutputReale(lastTriggered.cardId, lastTriggered.side) : null;
-                const mitreLabel = lastTriggered
-                  ? (MITRE_RED[lastTriggered.cardId]?.tecniche ?? []).map((t) => `${t.id} ${t.nome}`).join(' · ') ||
-                    (MITRE_BLUE[lastTriggered.cardId]?.mitigazioni ?? []).map((m) => `${m.id} ${m.nome}`).join(' · ')
+                const visibleTriggered = lastTriggered && lastTriggered.side === viewerSide ? lastTriggered : null;
+                const info = visibleTriggered ? guidaOutputReale(visibleTriggered.cardId, visibleTriggered.side) : null;
+                const mitreLabel = visibleTriggered
+                  ? (MITRE_RED[visibleTriggered.cardId]?.tecniche ?? []).map((t) => `${t.id} ${t.nome}`).join(' · ') ||
+                    (MITRE_BLUE[visibleTriggered.cardId]?.mitigazioni ?? []).map((m) => `${m.id} ${m.nome}`).join(' · ')
                   : '';
-                const isRedBox = (lastTriggered?.side ?? liveSide) === 'Red';
+                const isRedBox = (visibleTriggered?.side ?? viewerSide) === 'Red';
                 return (
                   <div
                     style={{
@@ -1331,11 +1343,11 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                       lineHeight: 1.4,
                     }}
                   >
-                    {info && lastTriggered ? (
+                    {info && visibleTriggered ? (
                       <>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 3 }}>
                           <strong style={{ color: isRedBox ? '#ff7b72' : '#79c0ff', fontSize: '0.68rem', letterSpacing: '0.03em' }}>
-                            {isRedBox ? `COME LEGGERE L'OUTPUT · ${lastTriggered.cardId}` : `COSA FA QUESTA DIFESA · ${lastTriggered.cardId}`}
+                            {isRedBox ? `COME LEGGERE L'OUTPUT · ${visibleTriggered.cardId}` : `COSA FA QUESTA DIFESA · ${visibleTriggered.cardId}`}
                           </strong>
                           <code style={{ fontFamily: 'var(--font-mono)', fontSize: '0.64rem', color: '#9aa4af' }}>
                             $ {info.cmd}

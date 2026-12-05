@@ -114,7 +114,7 @@ Corpo ≤ 4 KiB, `cardId` troncato a 16 caratteri, token = `TTYD_PASS`. L'id del
 
 ### Integrazione nel client
 
-`CyberTerminal.tsx` incorpora i terminali in iframe e, a ogni carta giocata, invia `POST {cardId}` al bridge del proprio lato. Indirizzi:
+`CyberTerminal.tsx` incorpora i terminali in iframe e invia `POST {cardId}` al bridge del proprio lato solo per le carte effettivamente eseguibili da riga di comando (`KALI_CLI_RED_CARDS` per il Red: es. `nmap`, `curl`, `sqlmap`, `nikto`, `wpscan`, `dirb`, `whois`); le carte non-CLI (documenti con macro, phishing, OSINT su browser, attacchi fisici) aggiornano lo stato di gioco e aprono la relativa schermata simulata in `AppScreens.tsx` (inclusi i facsimili **Shodan**, **Have I Been Pwned** e **Referto `.docm`**) senza sporcare il terminale Kali. I riquadri di stato/spiegazione in calce al terminale (`lastTriggered`, `liveStatus`) sono filtrati per `viewerSide` (con reset automatico al cambio lato) e il banner `hexAttack` mostrato al Blue in `vs_ai` segnala solo alert IDS/SOC generici (`SENSORE IDS` / `FIREWALL BLU`), così da non esporre né le difese nascoste del Blue né i dettagli/output delle carte d'attacco del Red. Indirizzi:
 
 | Configurazione | Terminale Red / Blue | Bridge Red / Blue |
 |---|---|---|

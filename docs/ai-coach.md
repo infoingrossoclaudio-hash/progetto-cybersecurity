@@ -90,9 +90,11 @@ roundStimati = max(1, ⌈max(0, costoRestante − risorse) / resources_per_round
   2. nessun attacco in comune;
   3. obiettivo K7 diverso.
 
-### Vista Blue
+### Vista Blue e Path di Difesa Multiplo
 
-Il pianificatore gira sulla vista del Blue (difese proprie note, catena del Red pubblica, falle viste dal Blue, profilo completo) e restituisce la catena più probabile del Red. `pianoBlue` individua il primo passo d'attacco non coperto e, se esiste, la difesa in mano della stessa categoria con forza ≥ forza prevista e costo minimo.
+Il pianificatore gira sulla vista del Blue (difese proprie note, catena del Red pubblica, falle viste dal Blue, profilo completo) e restituisce la catena più probabile del Red. Oltre a `pianoBlue` (singolo passo prioritario), `pianoDifesaMultiplo` calcola fino a 4 priorità difensive sui percorsi A e B, mostrate nel riquadro **PATH DI DIFESA CONSIGLIATO** con pulsanti `EVIDENZIA` e `APPLICA`.
+
+Lato LLM (`ai_advisor.py` e fallback in `AiAdvisorPanel.tsx`), per il Blue Team il prompt istruisce il modello come *Senior SOC & Blue Team Architect* a suggerire interventi tecnici reali di hardening e contenimento (`iptables`/`ban-red`, WAF, query parametrizzate, MFA, segmentazione, `soc-http`/`soc-net`), vietando risposte legate al gioco di carte come `"Termina turno"`.
 
 ### Prestazioni
 
@@ -221,13 +223,15 @@ Timeout: 60 s lato server verso Ollama, 90 s lato client, 3 s per il controllo d
 2. Riconoscimento delle chiavi `PRINCIPALE`, `ALTERNATIVA`, `CONTROMOSSA`/`RISCHIO`, `PERCORSO`; le righe senza chiave si accodano alla chiave precedente (motivazione su riga successiva).
 3. Mossa: lettera A-D (`_letter_index`); in mancanza, ricerca del codice carta (`K\d-\d\d`) o del nome nelle opzioni (`_match_option`); in ultima istanza la prima opzione (già permutata). Se l'alternativa coincide con la principale si prende un'altra opzione.
 4. Il campo `mossa` restituito è **il testo esatto dell'opzione**, non quello del modello: il client lo aggancia all'azione legale tramite il codice carta (`matchAdviceToLegal`).
-5. Motivazione (`_explanation`): testo dopo il separatore (`-`, `–`, `—`, `:`), oppure da "perché"/"poiché" in poi; se più corta di 12 caratteri o se ripete il prompt, viene sostituita da un testo di riserva.
+5. Motivazione (`_explanation`): testo dopo il separatore (`-`, `–`, `—`, `:`), oppure da "perché"/"poiché" in poi; ripulito da `clean_exp()` (con mappa `PT_IT` per prevenire residui in portoghese); se più corta di 12 caratteri o se ripete il prompt, viene sostituita da un testo di riserva.
 6. Percorso: `1`/`2` (o `A`/`B`) → `A`/`B`; `B` declassato ad `A` se il percorso alternativo non esiste.
 
 ### Integrazione nel client
 
-- `AiAdvisorPanel` invia la richiesta, applica `matchAdviceToLegal` alla mossa principale e chiama `onLlmRecommendation(action)`; `GameBoard` imposta `llmRecAction`, che prevale su `recommendedAction` per l'evidenziazione della mano.
-- Pulsanti: `APPLICA` (dispatch dell'azione), `EVIDENZIA` (cambia la carta evidenziata), `EVIDENZIA PASSO` / `EVIDENZIA CARTA` dai percorsi.
+- `AiAdvisorPanel` è diviso in due sotto-schede (`CHIEDI ALL'IA` e `HEXSTRIKE`) e resta montato in `GameBoard` (`display: none` quando si cambia tab laterale) per preservare lo stato di sonde (`hexProbe`), telemetria HexStrike e consigli Qwen.
+- `AiAdvisorPanel` applica `sanitizeItalian()` ai testi dell'LLM e associa la mossa principale tramite `matchAdviceToLegal`; per il Red, la mossa evidenziata in mano resta sempre allineata al prossimo passo di `pianificaPercorsi(vista).principale` (`path1AlignedRec`), salvo clic manuale su `EVIDENZIA`.
+- `PercorsiCoach` espone `EVIDENZIA` e `APPLICA` direttamente nei percorsi normali della Kill Chain e nel Path di Difesa Blue; il dock inferiore Red raggruppa le carte in **PERCORSO 1** (rosso), **PERCORSO 2** (arancione) e **ALTRE CARTE** (grigio).
+- Quando Qwen + HexStrike sono attivi lato Red, `AiAdvisorPanel` mostra l'adattamento dinamico sulla catena già giocata con rischio live del bersaglio e prossimo vettore suggerito.
 - URL: `https://<lab>/api/ai`, oppure `http://localhost:7685` se il lab configurato è locale.
 
 ### Limiti noti
