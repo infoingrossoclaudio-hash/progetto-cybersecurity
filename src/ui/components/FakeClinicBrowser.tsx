@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 export interface BrowserNetEvent {
   id: number;
@@ -555,6 +555,13 @@ export const FakeClinicBrowser: React.FC<FakeBrowserProps> = ({ url, onNavigate,
   // Stato ricerca / Google Dorks (Nuova scheda)
   const [dorkInput, setDorkInput] = useState(initialQuery || '');
   const [dorkSubmitted, setDorkSubmitted] = useState(initialQuery || '');
+
+  useEffect(() => {
+    if (route === 'newtab') {
+      setDorkInput(initialQuery || '');
+      setDorkSubmitted(initialQuery || '');
+    }
+  }, [route, initialQuery]);
 
   // Stato interattivo Area Referti
   const [refertoQuery, setRefertoQuery] = useState('101');

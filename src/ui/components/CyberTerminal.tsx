@@ -590,12 +590,20 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   const [activeWin, setActiveWin] = useState<Win>('terminale');
   const [chiusaFino, setChiusaFino] = useState<Partial<Record<Win, number>>>({});
   const [tabChiuse, setTabChiuse] = useState<Set<number>>(new Set());
-  // Cronologia unificata del browser: include sia le pagine del fake sito sia le schede aperte dalle carte (motore di ricerca, Shodan, OSINT...)
-  type BrowserHistItem = { kind: 'site'; url: string } | { kind: 'card'; entryId: number };
-  const [browserHistory, setBrowserHistory] = useState<BrowserHistItem[]>([
-    { kind: 'site', url: 'https://www.santavenera.lab/' },
+  // Multi-scheda reale per il browser Firefox ESR: ogni scheda utente mantiene cronologia e stato indipendenti
+  interface UserBrowserTab {
+    id: number;
+    history: string[];
+    histIdx: number;
+    reloadKey: number;
+  }
+  type ActiveBrowserTarget = { kind: 'user'; tabId: number } | { kind: 'card'; entryId: number };
+  const nextTabIdRef = useRef<number>(2);
+  const [userTabs, setUserTabs] = useState<UserBrowserTab[]>([
+    { id: 1, history: ['https://www.santavenera.lab/'], histIdx: 0, reloadKey: 0 },
   ]);
-  const [browserHistIdx, setBrowserHistIdx] = useState<number>(0);
+  const [activeBrowserTarget, setActiveBrowserTarget] = useState<ActiveBrowserTarget>({ kind: 'user', tabId: 1 });
+  const [lastUserTabId, setLastUserTabId] = useState<number>(1);
   const [browserReloadKey, setBrowserReloadKey] = useState<number>(0);
   const [urlDraft, setUrlDraft] = useState<string>('https://www.santavenera.lab/');
   const [storico, setStorico] = useState<Partial<Record<Finestra, number>>>({});
@@ -637,44 +645,26 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     window.setTimeout(() => setBrowserLoading(false), 240);
   }, []);
 
-  const currentHistItem = browserHistory[browserHistIdx] ?? browserHistory[0];
-  const browserTab = currentHistItem?.kind === 'card' ? currentHistItem.entryId : null;
-  const currentFakeUrl =
-    currentHistItem?.kind === 'site'
-      ? currentHistItem.url
-      : ([...browserHistory.slice(0, browserHistIdx + 1)].reverse().find((x): x is { kind: 'site'; url: string } => x.kind === 'site')?.url ??
-          'https://www.santavenera.lab/');
+  const activeUserTab =
+    activeBrowserTarget.kind === 'user'
+      ? userTabs.find((t) => t.id === activeBrowserTarget.tabId) ?? userTabs[0]
+      : userTabs.find((t) => t.id === lastUserTabId) ?? userTabs[0];
+  const browserTab = activeBrowserTarget.kind === 'card' ? activeBrowserTarget.entryId : null;
+  const currentFakeUrl = activeUserTab.history[activeUserTab.histIdx] ?? 'https://www.santavenera.lab/';
 
-  const pushBrowserItem = useCallback((item: BrowserHistItem) => {
-    setBrowserHistory((hist) => {
-      const idx = Math.min(browserHistIdx, hist.length - 1);
-      const cur = hist[idx];
-      const same =
-        cur &&
-        cur.kind === item.kind &&
-        (cur.kind === 'site' && item.kind === 'site'
-          ? cur.url === item.url
-          : cur.kind === 'card' && item.kind === 'card' && cur.entryId === item.entryId);
-      if (same) return hist;
-      const sliced = hist.slice(0, idx + 1);
-      const next = [...sliced, item];
-      setBrowserHistIdx(next.length - 1);
-      return next;
-    });
-  }, [browserHistIdx]);
+  const normalizeBrowserUrl = useCallback((nextUrl: string) => {
+    const clean = nextUrl.trim() || 'https://www.santavenera.lab/';
+    const looksLikeSearch =
+      /\s/.test(clean) || (!clean.includes('.') && !/^about:/i.test(clean) && !/^https?:\/\//i.test(clean));
+    return looksLikeSearch
+      ? `https://search.kali.local/search?q=${encodeURIComponent(clean)}`
+      : /^https?:\/\/|^about:/i.test(clean)
+        ? clean
+        : `https://${clean}`;
+  }, []);
 
-  const navigateFakeBrowser = useCallback(
-    (nextUrl: string) => {
-      const clean = nextUrl.trim() || 'https://www.santavenera.lab/';
-      const looksLikeSearch = /\s/.test(clean) || (!clean.includes('.') && !/^about:/i.test(clean) && !/^https?:\/\//i.test(clean));
-      const full = looksLikeSearch
-        ? `https://search.kali.local/search?q=${encodeURIComponent(clean)}`
-        : /^https?:\/\/|^about:/i.test(clean)
-          ? clean
-          : `https://${clean}`;
-      pushBrowserItem({ kind: 'site', url: full });
-      setUrlDraft(full);
-      setShowCertInfo(false);
+  const logBrowserNavigation = useCallback(
+    (full: string) => {
       flashBrowserLoading();
       const parsed = parseRoute(full);
       const meta = getPageMeta(full);
@@ -696,41 +686,129 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
         });
       }
     },
-    [pushBrowserItem, flashBrowserLoading, appendNetEvent]
+    [flashBrowserLoading, appendNetEvent]
   );
 
-  const openCardBrowserTab = useCallback(
-    (entryId: number, entryUrl?: string) => {
-      pushBrowserItem({ kind: 'card', entryId });
-      if (entryUrl) setUrlDraft(entryUrl);
+  const openNewBrowserTab = useCallback(
+    (initialUrl = 'about:newtab') => {
+      const full = normalizeBrowserUrl(initialUrl);
+      const newId = nextTabIdRef.current++;
+      setUserTabs((prev) => [...prev.slice(-11), { id: newId, history: [full], histIdx: 0, reloadKey: 0 }]);
+      setActiveBrowserTarget({ kind: 'user', tabId: newId });
+      setLastUserTabId(newId);
+      setUrlDraft(full);
+      setShowCertInfo(false);
+      setBrowserCookiesOverride(null);
+      if (parseRoute(full).key !== 'newtab') {
+        logBrowserNavigation(full);
+      }
     },
-    [pushBrowserItem]
+    [normalizeBrowserUrl, logBrowserNavigation]
   );
+
+  const selectUserTab = useCallback(
+    (tabId: number) => {
+      const tab = userTabs.find((t) => t.id === tabId);
+      if (!tab) return;
+      const u = tab.history[tab.histIdx] ?? 'https://www.santavenera.lab/';
+      setActiveBrowserTarget({ kind: 'user', tabId });
+      setLastUserTabId(tabId);
+      setUrlDraft(u);
+      setShowCertInfo(false);
+      setBrowserCookiesOverride(null);
+    },
+    [userTabs]
+  );
+
+  const closeUserTab = useCallback(
+    (tabId: number) => {
+      if (userTabs.length <= 1) {
+        setUserTabs((prev) =>
+          prev.map((t) =>
+            t.id === tabId ? { ...t, history: ['about:newtab'], histIdx: 0, reloadKey: t.reloadKey + 1 } : t
+          )
+        );
+        setActiveBrowserTarget({ kind: 'user', tabId });
+        setLastUserTabId(tabId);
+        setUrlDraft('about:newtab');
+        setShowCertInfo(false);
+        setBrowserCookiesOverride(null);
+        return;
+      }
+      const idx = userTabs.findIndex((t) => t.id === tabId);
+      const nextTabs = userTabs.filter((t) => t.id !== tabId);
+      const fallback = nextTabs[Math.max(0, idx - 1)] ?? nextTabs[0];
+      setUserTabs(nextTabs);
+      if (activeBrowserTarget.kind === 'user' && activeBrowserTarget.tabId === tabId) {
+        setActiveBrowserTarget({ kind: 'user', tabId: fallback.id });
+        setLastUserTabId(fallback.id);
+        setUrlDraft(fallback.history[fallback.histIdx] ?? 'https://www.santavenera.lab/');
+        setShowCertInfo(false);
+        setBrowserCookiesOverride(null);
+      } else if (lastUserTabId === tabId) {
+        setLastUserTabId(fallback.id);
+      }
+    },
+    [userTabs, activeBrowserTarget, lastUserTabId]
+  );
+
+  const navigateFakeBrowser = useCallback(
+    (nextUrl: string, opts?: { newTab?: boolean }) => {
+      if (opts?.newTab) {
+        openNewBrowserTab(nextUrl);
+        return;
+      }
+      const full = normalizeBrowserUrl(nextUrl);
+      const targetId = activeUserTab.id;
+      setUserTabs((prev) =>
+        prev.map((t) => {
+          if (t.id !== targetId) return t;
+          const cur = t.history[t.histIdx];
+          if (cur === full) return t;
+          const nextHist = [...t.history.slice(0, t.histIdx + 1), full];
+          return { ...t, history: nextHist, histIdx: nextHist.length - 1 };
+        })
+      );
+      setActiveBrowserTarget({ kind: 'user', tabId: targetId });
+      setLastUserTabId(targetId);
+      setUrlDraft(full);
+      setShowCertInfo(false);
+      setBrowserCookiesOverride(null);
+      logBrowserNavigation(full);
+    },
+    [openNewBrowserTab, normalizeBrowserUrl, activeUserTab.id, logBrowserNavigation]
+  );
+
+  const openCardBrowserTab = useCallback((entryId: number, entryUrl?: string) => {
+    setActiveBrowserTarget({ kind: 'card', entryId });
+    setShowCertInfo(false);
+    setBrowserCookiesOverride(null);
+    if (entryUrl) setUrlDraft(entryUrl);
+  }, []);
 
   const browserBack = () => {
-    if (browserHistIdx <= 0) return;
-    const ni = browserHistIdx - 1;
-    const target = browserHistory[ni];
-    setBrowserHistIdx(ni);
-    if (target?.kind === 'site') {
-      setUrlDraft(target.url);
-    } else if (target?.kind === 'card') {
-      const found = screens.find((s) => s.id === target.entryId);
-      if (found?.schermo?.url) setUrlDraft(found.schermo.url);
+    if (activeBrowserTarget.kind === 'card') {
+      selectUserTab(activeUserTab.id);
+      return;
     }
+    if (activeUserTab.histIdx <= 0) return;
+    const ni = activeUserTab.histIdx - 1;
+    const targetUrl = activeUserTab.history[ni];
+    setUserTabs((prev) => prev.map((t) => (t.id === activeUserTab.id ? { ...t, histIdx: ni } : t)));
+    setUrlDraft(targetUrl);
+    setShowCertInfo(false);
+    setBrowserCookiesOverride(null);
   };
 
   const browserForward = () => {
-    if (browserHistIdx >= browserHistory.length - 1) return;
-    const ni = browserHistIdx + 1;
-    const target = browserHistory[ni];
-    setBrowserHistIdx(ni);
-    if (target?.kind === 'site') {
-      setUrlDraft(target.url);
-    } else if (target?.kind === 'card') {
-      const found = screens.find((s) => s.id === target.entryId);
-      if (found?.schermo?.url) setUrlDraft(found.schermo.url);
-    }
+    if (activeBrowserTarget.kind === 'card') return;
+    if (activeUserTab.histIdx >= activeUserTab.history.length - 1) return;
+    const ni = activeUserTab.histIdx + 1;
+    const targetUrl = activeUserTab.history[ni];
+    setUserTabs((prev) => prev.map((t) => (t.id === activeUserTab.id ? { ...t, histIdx: ni } : t)));
+    setUrlDraft(targetUrl);
+    setShowCertInfo(false);
+    setBrowserCookiesOverride(null);
   };
 
   const perFinestra = useMemo(() => {
@@ -799,12 +877,12 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   if (activeWin === 'browser') {
     const tabs = (perFinestra.get('browser') ?? []).slice(-5);
     const attiva = browserTab !== null ? tabs.find((t) => t.id === browserTab) ?? null : null;
-    const shownUrl = attiva ? (attiva.schermo?.url ?? urlDraft) : urlDraft;
+    const shownUrl = urlDraft;
     const pageMeta: BrowserPageMeta = getPageMeta(attiva ? (attiva.schermo?.url ?? currentFakeUrl) : currentFakeUrl);
     const activeCookies = browserCookiesOverride ?? pageMeta.cookies;
     const insicuro = shownUrl.startsWith('http://') || Boolean(pageMeta.cert.suspicious);
-    const canBack = browserHistIdx > 0;
-    const canForward = browserHistIdx < browserHistory.length - 1;
+    const canBack = attiva !== null || activeUserTab.histIdx > 0;
+    const canForward = attiva === null && activeUserTab.histIdx < activeUserTab.history.length - 1;
     const favBadge = (kind: BrowserPageMeta['favicon']) => {
       const cfg: Record<BrowserPageMeta['favicon'], { bg: string; txt: string }> = {
         clinic: { bg: '#0284c7', txt: '✚' },
@@ -828,6 +906,10 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
       );
     };
     const selectedNet = browserNetLog.find((n) => n.id === selectedNetId) ?? browserNetLog[browserNetLog.length - 1] ?? null;
+    const openBookmark = (bmUrl: string, ev: React.MouseEvent) => {
+      const inNewTab = ev.metaKey || ev.ctrlKey || ev.button === 1;
+      navigateFakeBrowser(bmUrl, { newTab: inNewTab });
+    };
 
     appOverlay = (
       <WinFrame
@@ -840,18 +922,53 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
         style={{ position: 'absolute', inset: 0, zIndex: 3 }}
         toolbar={
           <>
-            <div className="br-tabs">
-              <div
-                className={`br-tab ${attiva === null ? 'br-tab-on' : ''}`}
-                onClick={() => navigateFakeBrowser(currentFakeUrl)}
-              >
-                {favBadge(pageMeta.favicon)}
-                <span className="br-tab-title">{pageMeta.title}</span>
-              </div>
+            <div className="br-tabs" role="tablist" aria-label="Schede browser">
+              {userTabs.map((ut) => {
+                const utUrl = ut.history[ut.histIdx] ?? 'about:newtab';
+                const utMeta = getPageMeta(utUrl);
+                const isOn = attiva === null && activeUserTab.id === ut.id;
+                const canClose = userTabs.length > 1 || parseRoute(utUrl).key !== 'newtab';
+                return (
+                  <div
+                    key={ut.id}
+                    role="tab"
+                    aria-selected={isOn}
+                    className={`br-tab ${isOn ? 'br-tab-on' : ''}`}
+                    title={utMeta.title}
+                    onClick={() => selectUserTab(ut.id)}
+                    onAuxClick={(ev) => {
+                      if (ev.button === 1) {
+                        ev.preventDefault();
+                        closeUserTab(ut.id);
+                      }
+                    }}
+                  >
+                    {favBadge(utMeta.favicon)}
+                    <span className="br-tab-title">{utMeta.title}</span>
+                    {canClose && (
+                      <button
+                        type="button"
+                        className="br-tab-x"
+                        title="Chiudi scheda"
+                        aria-label={`Chiudi scheda ${utMeta.title}`}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          closeUserTab(ut.id);
+                        }}
+                      >
+                        <DIcon name="chiudi" size={8} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
               {tabs.map((t) => (
                 <div
-                  key={t.id}
+                  key={`card-${t.id}`}
+                  role="tab"
+                  aria-selected={t.id === attiva?.id}
                   className={`br-tab ${t.id === attiva?.id ? 'br-tab-on' : ''}`}
+                  title={t.schermo!.titolo.replace(/^Browser — /, '')}
                   onClick={() => openCardBrowserTab(t.id, t.schermo?.url)}
                 >
                   {favBadge(t.schermo?.app === 'shodan' ? 'warn' : t.schermo?.app === 'breach' ? 'mitre' : 'search')}
@@ -859,11 +976,12 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                   <button
                     type="button"
                     className="br-tab-x"
+                    title="Chiudi scheda"
                     aria-label="Chiudi scheda"
                     onClick={(ev) => {
                       ev.stopPropagation();
                       setTabChiuse((s2) => new Set(s2).add(t.id));
-                      if (browserTab === t.id) navigateFakeBrowser(currentFakeUrl);
+                      if (browserTab === t.id) selectUserTab(activeUserTab.id);
                     }}
                   >
                     <DIcon name="chiudi" size={8} />
@@ -874,8 +992,8 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                 type="button"
                 className="br-newtab"
                 title="Nuova scheda (Ricerca OSINT & Google Dorks)"
-                onClick={() => navigateFakeBrowser('about:newtab')}
-                style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer' }}
+                aria-label="Apri nuova scheda"
+                onClick={() => openNewBrowserTab('about:newtab')}
               >
                 +
               </button>
@@ -926,7 +1044,13 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                 className="br-btn"
                 onClick={() => {
                   flashBrowserLoading();
-                  setBrowserReloadKey((k) => k + 1);
+                  if (attiva) {
+                    setBrowserReloadKey((k) => k + 1);
+                  } else {
+                    setUserTabs((prev) =>
+                      prev.map((t) => (t.id === activeUserTab.id ? { ...t, reloadKey: t.reloadKey + 1 } : t))
+                    );
+                  }
                 }}
                 title="Ricarica pagina"
                 aria-label="Ricarica"
@@ -960,10 +1084,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                 </button>
                 <input
                   value={shownUrl}
-                  onChange={(ev) => {
-                    if (attiva) pushBrowserItem({ kind: 'site', url: ev.target.value });
-                    setUrlDraft(ev.target.value);
-                  }}
+                  onChange={(ev) => setUrlDraft(ev.target.value)}
                   aria-label="Barra indirizzi browser"
                   placeholder="Inserisci URL o Google Dork..."
                   style={{
@@ -1014,25 +1135,67 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
               )}
             </div>
             <div className="br-bookmarks">
-              <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/')} style={bmBtnStyle}>
+              <button
+                type="button"
+                title="Apri Clinica (Ctrl+Click per nuova scheda)"
+                onClick={(ev) => openBookmark('https://www.santavenera.lab/', ev)}
+                onAuxClick={(ev) => { if (ev.button === 1) openNewBrowserTab('https://www.santavenera.lab/'); }}
+                style={bmBtnStyle}
+              >
                 ✚ Clinica
               </button>
-              <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/referti')} style={bmBtnStyle}>
+              <button
+                type="button"
+                title="Apri Area Referti (Ctrl+Click per nuova scheda)"
+                onClick={(ev) => openBookmark('https://www.santavenera.lab/referti', ev)}
+                onAuxClick={(ev) => { if (ev.button === 1) openNewBrowserTab('https://www.santavenera.lab/referti'); }}
+                style={bmBtnStyle}
+              >
                 Referti
               </button>
-              <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/wp-login.php')} style={bmBtnStyle}>
+              <button
+                type="button"
+                title="Apri WordPress CMS (Ctrl+Click per nuova scheda)"
+                onClick={(ev) => openBookmark('https://www.santavenera.lab/wp-login.php', ev)}
+                onAuxClick={(ev) => { if (ev.button === 1) openNewBrowserTab('https://www.santavenera.lab/wp-login.php'); }}
+                style={bmBtnStyle}
+              >
                 WordPress
               </button>
-              <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/admin')} style={bmBtnStyle}>
+              <button
+                type="button"
+                title="Apri SSO Area Staff (Ctrl+Click per nuova scheda)"
+                onClick={(ev) => openBookmark('https://www.santavenera.lab/admin', ev)}
+                onAuxClick={(ev) => { if (ev.button === 1) openNewBrowserTab('https://www.santavenera.lab/admin'); }}
+                style={bmBtnStyle}
+              >
                 Area Staff
               </button>
-              <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/api/v1/status')} style={bmBtnStyle}>
+              <button
+                type="button"
+                title="Apri API JSON (Ctrl+Click per nuova scheda)"
+                onClick={(ev) => openBookmark('https://www.santavenera.lab/api/v1/status', ev)}
+                onAuxClick={(ev) => { if (ev.button === 1) openNewBrowserTab('https://www.santavenera.lab/api/v1/status'); }}
+                style={bmBtnStyle}
+              >
                 API JSON
               </button>
-              <button type="button" onClick={() => navigateFakeBrowser('about:newtab')} style={bmBtnStyle}>
+              <button
+                type="button"
+                title="Apri Nuova scheda OSINT / Dorks"
+                onClick={(ev) => openBookmark('about:newtab', ev)}
+                onAuxClick={(ev) => { if (ev.button === 1) openNewBrowserTab('about:newtab'); }}
+                style={bmBtnStyle}
+              >
                 🔍 Dorks
               </button>
-              <button type="button" onClick={() => navigateFakeBrowser('https://attack.mitre.org/')} style={bmBtnStyle}>
+              <button
+                type="button"
+                title="Apri MITRE ATT&CK (Ctrl+Click per nuova scheda)"
+                onClick={(ev) => openBookmark('https://attack.mitre.org/', ev)}
+                onAuxClick={(ev) => { if (ev.button === 1) openNewBrowserTab('https://attack.mitre.org/'); }}
+                style={bmBtnStyle}
+              >
                 MITRE
               </button>
             </div>
@@ -1042,23 +1205,30 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
       >
         <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
           <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-            {attiva?.schermo ? (
+            {attiva?.schermo && (
               <React.Fragment key={`card-${attiva.id}-${browserReloadKey}`}>
                 <div className="scr-window scr-window-flat">
                   <Corpo s={attiva.schermo} note={noteOn} onNavigate={navigateFakeBrowser} />
                 </div>
                 {notaSchermo(attiva)}
               </React.Fragment>
-            ) : (
-              <FakeClinicBrowser
-                key={`site-${currentFakeUrl}-${browserReloadKey}`}
-                url={currentFakeUrl}
-                onNavigate={navigateFakeBrowser}
-                noteOn={noteOn}
-                onNetEvent={appendNetEvent}
-                onCookiesChange={setBrowserCookiesOverride}
-              />
             )}
+            {userTabs.map((ut) => {
+              const utUrl = ut.history[ut.histIdx] ?? 'https://www.santavenera.lab/';
+              const isVisible = !attiva?.schermo && activeUserTab.id === ut.id;
+              return (
+                <div key={`tab-wrap-${ut.id}`} style={{ display: isVisible ? 'block' : 'none', height: '100%' }}>
+                  <FakeClinicBrowser
+                    key={`tab-${ut.id}-${ut.reloadKey}`}
+                    url={utUrl}
+                    onNavigate={navigateFakeBrowser}
+                    noteOn={noteOn}
+                    onNetEvent={appendNetEvent}
+                    onCookiesChange={isVisible ? setBrowserCookiesOverride : undefined}
+                  />
+                </div>
+              );
+            })}
           </div>
 
           {devToolsOpen && (
