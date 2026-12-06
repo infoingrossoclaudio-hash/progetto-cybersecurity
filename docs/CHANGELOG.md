@@ -4,6 +4,10 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ## 2026-12-06
 
+### Documentazione ufficiale di progetto in stile SERLAB (`docs/documentazione-serlab.md` + PDF locale)
+- Aggiunta in [documentazione-serlab.md](documentazione-serlab.md) la documentazione completa di BREACH nel formato ufficiale SERLAB (Università degli Studi di Bari): **Product Backlog** (introduzione, contesto di business, stakeholder, 24 item funzionali `IF-1..IF-24`, item non funzionali), **Sprint Report** (Sprint Backlog su 4 sprint, Casi d'uso con diagramma e tabelle, Architettura Componenti e Interfacce, Detailed Design con Classi e Diagrammi di Sequenza, Data Modeling ER), **Prompt Engineering** (`Qwen 2.5 3B` + benchmark e verifica automatica) e **Glossario**.
+- Escluso il PDF locale con i dati del frontespizio da Git tramite `.gitignore` per tutela privacy.
+
 ### Browser Firefox ESR iper-realistico con DevTools F12, Certificati TLS, Google Dorks & Portale Clinica 2.0
 - **Chrome Firefox ESR + `</> DevTools` interattivi (`CyberTerminal.tsx`, `theme.css`):** aggiunti favicon dinamiche per scheda, barra di caricamento animata, omnibox che supporta anche ricerche dirette/Google Dorks, **lucchetto TLS cliccabile** (mostra CN, emittente, validità, protocollo e avviso sul dominio clone phishing) e pannello **`</> DevTools`** con 4 tab vivi: *Elements* (sorgente HTML con commenti dimenticati dai dev), *Network* (log live di navigazioni/POST con Response Headers cliccabili), *Cookies* (`PHPSESSID`, `oauth_token`, flag `HttpOnly`/`Secure`) e *Console*.
 - **Portale Clinica Santa Venera & nuove rotte pentest (`FakeClinicBrowser.tsx`):** restyling grafico da vero portale sanitario (hero clinico, KPI, prenotazione interattiva, cookie banner GDPR, directory medici, errori SQLi realistici `mysqli_sql_exception`), aggiunte la pagina **Nuova Scheda (`about:newtab`) con Google Dorks funzionanti**, `/wp-login.php` (WordPress 6.4.1 con plugin `clinic-booking-pro 1.4.2`), `/api/v1/status` (JSON viewer) e una **dashboard Admin EHR multi-tab** dopo il login (inclusi token OAuth per `K5-06`).
