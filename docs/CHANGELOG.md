@@ -2,6 +2,13 @@
 
 Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia per chi gioca; i dettagli tecnici sono nei documenti collegati.
 
+## 2026-12-06
+
+### Browser Firefox ESR iper-realistico con DevTools F12, Certificati TLS, Google Dorks & Portale Clinica 2.0
+- **Chrome Firefox ESR + `</> DevTools` interattivi (`CyberTerminal.tsx`, `theme.css`):** aggiunti favicon dinamiche per scheda, barra di caricamento animata, omnibox che supporta anche ricerche dirette/Google Dorks, **lucchetto TLS cliccabile** (mostra CN, emittente, validità, protocollo e avviso sul dominio clone phishing) e pannello **`</> DevTools`** con 4 tab vivi: *Elements* (sorgente HTML con commenti dimenticati dai dev), *Network* (log live di navigazioni/POST con Response Headers cliccabili), *Cookies* (`PHPSESSID`, `oauth_token`, flag `HttpOnly`/`Secure`) e *Console*.
+- **Portale Clinica Santa Venera & nuove rotte pentest (`FakeClinicBrowser.tsx`):** restyling grafico da vero portale sanitario (hero clinico, KPI, prenotazione interattiva, cookie banner GDPR, directory medici, errori SQLi realistici `mysqli_sql_exception`), aggiunte la pagina **Nuova Scheda (`about:newtab`) con Google Dorks funzionanti**, `/wp-login.php` (WordPress 6.4.1 con plugin `clinic-booking-pro 1.4.2`), `/api/v1/status` (JSON viewer) e una **dashboard Admin EHR multi-tab** dopo il login (inclusi token OAuth per `K5-06`).
+- **Clone Phishing senza spoiler (`login.santavenera-portal.org`):** grafica identica al portale staff autentico; gli indizi prima dell'invio sono solo URL, certificato SSL cliccabile e `DevTools → Elements` (`action="https://drop.red-ops.net/harvest.php"`), con svelamento educativo dopo il submit.
+
 ## 2026-12-05
 
 ### Allineamento consigli mano ↔ Percorsi A/B, stop insistenza su vettori blindati & filtro Qwen

@@ -3547,35 +3547,181 @@ body,
   font-size: 0.62rem;
   cursor: pointer;
 }
-.br-tab-on { background: #f1f3f5; color: #1f2328; }
+.br-tab-on { background: #f1f3f5; color: #1f2328; font-weight: 600; }
 .br-fav { width: 9px; height: 9px; flex-shrink: 0; background: #6b7c93; border-radius: 2px; }
+.br-fav-glyph {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  font-size: 0.52rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+}
 .br-tab-title { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .br-tab-x { background: none; border: none; color: inherit; display: flex; padding: 1px; cursor: pointer; opacity: 0.7; }
 .br-tab-x:hover { opacity: 1; background: rgba(0, 0, 0, 0.1); }
-.br-newtab { color: #8b949e; padding: 0 6px 4px; font-size: 0.8rem; }
+.br-newtab { color: #8b949e; padding: 0 6px 4px; font-size: 0.85rem; }
+.br-newtab:hover { color: #e2e8f0; }
 
 .br-nav { display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: #f1f3f5; border-bottom: 1px solid #d0d5dc; flex-shrink: 0; }
-.br-btn { color: #6b7380; font-size: 0.8rem; width: 16px; text-align: center; }
+.br-btn { color: #6b7380; font-size: 0.8rem; width: 20px; height: 22px; text-align: center; }
 .br-url {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   background: #fff;
-  border: 1px solid #d0d5dc;
-  border-radius: 12px;
-  padding: 2px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 2px 8px;
   font-family: var(--font-mono);
   font-size: 0.62rem;
-  color: #3a4048;
+  color: #1e293b;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.br-url-warn { border-color: #e2a3a3; }
+.br-url:focus-within { border-color: #0284c7; box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.16); }
+.br-url-warn { border-color: #ef4444; background: #fff5f5; }
 .br-notsafe { color: #b42318; font-family: system-ui, sans-serif; font-weight: 600; font-size: 0.58rem; flex-shrink: 0; }
-.br-bookmarks { display: flex; gap: 10px; padding: 2px 8px; background: #f1f3f5; border-bottom: 1px solid #d0d5dc; font-family: system-ui, sans-serif; font-size: 0.6rem; color: #4b535d; flex-shrink: 0; }
+.br-cert-btn {
+  background: none;
+  border: 0;
+  padding: 1px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.6rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  line-height: 1.2;
+}
+.br-cert-btn.is-ok { color: #15803d; }
+.br-cert-btn.is-ok:hover { background: #dcfce7; }
+.br-cert-btn.is-warn,
+.br-cert-btn.is-http { color: #b91c1c; background: #fee2e2; }
+.br-devtools-btn {
+  background: #e2e8f0;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.br-devtools-btn:hover { background: #cbd5e1; }
+.br-devtools-btn.is-on { background: #0f172a; color: #38bdf8; border-color: #38bdf8; }
+.br-cert-popover {
+  position: absolute;
+  top: 100%;
+  left: 6px;
+  z-index: 20;
+  width: min(320px, calc(100% - 12px));
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 9px 11px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  font-family: system-ui, sans-serif;
+}
+.br-cert-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 8px;
+  font-size: 0.63rem;
+  color: #cbd5e1;
+}
+.br-cert-grid > span:nth-child(odd) { color: #94a3b8; }
+.br-cert-grid code { color: #7dd3fc; font-family: var(--font-mono); word-break: break-all; }
+.br-bookmarks {
+  display: flex;
+  gap: 6px;
+  padding: 2px 8px;
+  background: #f1f3f5;
+  border-bottom: 1px solid #d0d5dc;
+  font-family: system-ui, sans-serif;
+  font-size: 0.6rem;
+  color: #334155;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.br-bookmarks button:hover { background: rgba(15, 23, 42, 0.08) !important; color: #0f172a; }
+.br-progress-bar {
+  height: 2px;
+  background: linear-gradient(90deg, #0284c7, #38bdf8, #0284c7);
+  animation: brLoadSweep 0.24s ease-out forwards;
+  flex-shrink: 0;
+}
+@keyframes brLoadSweep {
+  from { width: 12%; opacity: 1; }
+  to { width: 100%; opacity: 0.4; }
+}
+
+.br-devtools {
+  height: 175px;
+  flex-shrink: 0;
+  background: #0b1120;
+  border-top: 2px solid #38bdf8;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-mono);
+  font-size: 0.63rem;
+  color: #cbd5e1;
+}
+.br-devtools-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #111827;
+  border-bottom: 1px solid #1e293b;
+  padding: 2px 6px;
+  flex-shrink: 0;
+}
+.br-dt-tab {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: #94a3b8;
+  font-family: system-ui, sans-serif;
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.br-dt-tab:hover { color: #e2e8f0; }
+.br-dt-tab.is-on { color: #38bdf8; border-bottom-color: #38bdf8; }
+.br-devtools-body { flex: 1; min-height: 0; overflow: auto; padding: 6px 8px; }
+.br-dt-code { margin: 0; white-space: pre-wrap; line-height: 1.45; color: #93c5fd; font-size: 0.62rem; }
+.br-dt-net { display: grid; grid-template-columns: 1.15fr 1fr; gap: 8px; height: 100%; }
+.br-dt-net-list { display: flex; flex-direction: column; gap: 2px; overflow: auto; border-right: 1px solid #1e293b; padding-right: 6px; }
+.br-dt-net-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  padding: 3px 5px;
+  font-family: var(--font-mono);
+  font-size: 0.61rem;
+  text-align: left;
+  cursor: pointer;
+}
+.br-dt-net-row:hover { background: rgba(148, 163, 184, 0.12); }
+.br-dt-net-row.is-on { background: rgba(56, 189, 248, 0.16); }
+.br-dt-status { font-weight: 700; width: 26px; }
+.br-dt-status.is-ok { color: #4ade80; }
+.br-dt-status.is-warn { color: #fbbf24; }
+.br-dt-status.is-err { color: #f87171; }
+.br-dt-headers { overflow: auto; font-size: 0.6rem; }
 
 /* ---------------- Analizzatore di rete ---------------- */
 .pk { display: flex; flex-direction: column; background: #fff; font-family: var(--font-mono); font-size: 0.62rem; }

@@ -5,7 +5,14 @@ import { TerminalEntry } from '../terminalCommands';
 import type { HexStrikeProbeEvent } from '../telemetryExport';
 import { Corpo, Finestra, finestraDi } from './AppScreens';
 import { DIcon, NOME_FINESTRA } from './DesktopIcons';
-import { FakeClinicBrowser } from './FakeClinicBrowser';
+import {
+  BrowserCookie,
+  BrowserNetEvent,
+  BrowserPageMeta,
+  FakeClinicBrowser,
+  getPageMeta,
+  parseRoute,
+} from './FakeClinicBrowser';
 
 type Win = Finestra | 'terminale';
 
@@ -592,6 +599,43 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   const [browserReloadKey, setBrowserReloadKey] = useState<number>(0);
   const [urlDraft, setUrlDraft] = useState<string>('https://www.santavenera.lab/');
   const [storico, setStorico] = useState<Partial<Record<Finestra, number>>>({});
+  const [browserLoading, setBrowserLoading] = useState<boolean>(false);
+  const [showCertInfo, setShowCertInfo] = useState<boolean>(false);
+  const [devToolsOpen, setDevToolsOpen] = useState<boolean>(false);
+  const [devToolsTab, setDevToolsTab] = useState<'elements' | 'network' | 'storage' | 'console'>('elements');
+  const [selectedNetId, setSelectedNetId] = useState<number | null>(null);
+  const [browserCookiesOverride, setBrowserCookiesOverride] = useState<BrowserCookie[] | null>(null);
+  const netIdRef = useRef<number>(2);
+  const [browserNetLog, setBrowserNetLog] = useState<BrowserNetEvent[]>(() => [
+    {
+      id: 1,
+      time: new Date().toLocaleTimeString('it-IT', { hour12: false }),
+      method: 'GET',
+      host: 'www.santavenera.lab',
+      path: '/',
+      status: 200,
+      type: 'document',
+      size: '18.9 KB',
+      durationMs: 42,
+      resHeaders: {
+        Server: 'Apache/2.4.69 (Debian)',
+        'X-Powered-By': 'PHP/8.2.18',
+        'Content-Type': 'text/html; charset=UTF-8',
+        'Set-Cookie': 'PHPSESSID=sv9f4a21c8e0b37d1a9c2e; path=/',
+      },
+    },
+  ]);
+
+  const appendNetEvent = useCallback((ev: Omit<BrowserNetEvent, 'id' | 'time'>) => {
+    const id = netIdRef.current++;
+    const time = new Date().toLocaleTimeString('it-IT', { hour12: false });
+    setBrowserNetLog((prev) => [...prev.slice(-24), { ...ev, id, time }]);
+  }, []);
+
+  const flashBrowserLoading = useCallback(() => {
+    setBrowserLoading(true);
+    window.setTimeout(() => setBrowserLoading(false), 240);
+  }, []);
 
   const currentHistItem = browserHistory[browserHistIdx] ?? browserHistory[0];
   const browserTab = currentHistItem?.kind === 'card' ? currentHistItem.entryId : null;
@@ -622,11 +666,37 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   const navigateFakeBrowser = useCallback(
     (nextUrl: string) => {
       const clean = nextUrl.trim() || 'https://www.santavenera.lab/';
-      const full = /^https?:\/\//i.test(clean) ? clean : `https://${clean}`;
+      const looksLikeSearch = /\s/.test(clean) || (!clean.includes('.') && !/^about:/i.test(clean) && !/^https?:\/\//i.test(clean));
+      const full = looksLikeSearch
+        ? `https://search.kali.local/search?q=${encodeURIComponent(clean)}`
+        : /^https?:\/\/|^about:/i.test(clean)
+          ? clean
+          : `https://${clean}`;
       pushBrowserItem({ kind: 'site', url: full });
       setUrlDraft(full);
+      setShowCertInfo(false);
+      flashBrowserLoading();
+      const parsed = parseRoute(full);
+      const meta = getPageMeta(full);
+      if (parsed.key !== 'newtab') {
+        appendNetEvent({
+          method: 'GET',
+          host: parsed.host,
+          path: parsed.path,
+          status: meta.status,
+          type: meta.contentType.includes('json') ? 'json' : meta.contentType.includes('pdf') ? 'pdf' : 'document',
+          size: meta.size,
+          durationMs: 28 + ((full.length * 7) % 65),
+          resHeaders: {
+            Server: parsed.key === 'phish' ? 'nginx/1.24' : 'Apache/2.4.69 (Debian)',
+            ...(parsed.key !== 'phish' && parsed.key !== 'mitre' ? { 'X-Powered-By': 'PHP/8.2.18' } : {}),
+            'Content-Type': meta.contentType,
+            ...(meta.cookies[0] ? { 'Set-Cookie': `${meta.cookies[0].name}=${meta.cookies[0].value}; path=/` } : {}),
+          },
+        });
+      }
     },
-    [pushBrowserItem]
+    [pushBrowserItem, flashBrowserLoading, appendNetEvent]
   );
 
   const openCardBrowserTab = useCallback(
@@ -730,9 +800,35 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     const tabs = (perFinestra.get('browser') ?? []).slice(-5);
     const attiva = browserTab !== null ? tabs.find((t) => t.id === browserTab) ?? null : null;
     const shownUrl = attiva ? (attiva.schermo?.url ?? urlDraft) : urlDraft;
-    const insicuro = shownUrl.startsWith('http://');
+    const pageMeta: BrowserPageMeta = getPageMeta(attiva ? (attiva.schermo?.url ?? currentFakeUrl) : currentFakeUrl);
+    const activeCookies = browserCookiesOverride ?? pageMeta.cookies;
+    const insicuro = shownUrl.startsWith('http://') || Boolean(pageMeta.cert.suspicious);
     const canBack = browserHistIdx > 0;
     const canForward = browserHistIdx < browserHistory.length - 1;
+    const favBadge = (kind: BrowserPageMeta['favicon']) => {
+      const cfg: Record<BrowserPageMeta['favicon'], { bg: string; txt: string }> = {
+        clinic: { bg: '#0284c7', txt: '✚' },
+        search: { bg: '#2563eb', txt: 'G' },
+        wp: { bg: '#2271b1', txt: 'W' },
+        api: { bg: '#7c3aed', txt: '{}' },
+        mitre: { bg: '#c63628', txt: 'M' },
+        pdf: { bg: '#dc2626', txt: 'P' },
+        warn: { bg: '#d97706', txt: '!' },
+        phish: { bg: '#0284c7', txt: '✚' },
+      };
+      const c = cfg[kind];
+      return (
+        <span
+          className="br-fav-glyph"
+          style={{ background: c.bg, color: '#fff' }}
+          aria-hidden="true"
+        >
+          {c.txt}
+        </span>
+      );
+    };
+    const selectedNet = browserNetLog.find((n) => n.id === selectedNetId) ?? browserNetLog[browserNetLog.length - 1] ?? null;
+
     appOverlay = (
       <WinFrame
         maximized={maximized}
@@ -740,7 +836,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
         onMax={() => setMaximized((m) => !m)}
         onClose={() => setActiveWin('terminale')}
         w="browser"
-        title={attiva ? `${attiva.schermo!.titolo.replace(/^Browser — /, '')} — Browser` : 'Clinica Santa Venera — Browser'}
+        title={attiva ? `${attiva.schermo!.titolo.replace(/^Browser — /, '')} — Firefox ESR` : `${pageMeta.title} — Firefox ESR`}
         style={{ position: 'absolute', inset: 0, zIndex: 3 }}
         toolbar={
           <>
@@ -749,8 +845,8 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                 className={`br-tab ${attiva === null ? 'br-tab-on' : ''}`}
                 onClick={() => navigateFakeBrowser(currentFakeUrl)}
               >
-                <span className="br-fav" />
-                <span className="br-tab-title">Clinica Santa Venera</span>
+                {favBadge(pageMeta.favicon)}
+                <span className="br-tab-title">{pageMeta.title}</span>
               </div>
               {tabs.map((t) => (
                 <div
@@ -758,7 +854,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                   className={`br-tab ${t.id === attiva?.id ? 'br-tab-on' : ''}`}
                   onClick={() => openCardBrowserTab(t.id, t.schermo?.url)}
                 >
-                  <span className="br-fav" />
+                  {favBadge(t.schermo?.app === 'shodan' ? 'warn' : t.schermo?.app === 'breach' ? 'mitre' : 'search')}
                   <span className="br-tab-title">{t.schermo!.titolo.replace(/^Browser — /, '')}</span>
                   <button
                     type="button"
@@ -777,14 +873,14 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
               <button
                 type="button"
                 className="br-newtab"
-                title="Torna alla home della Clinica"
-                onClick={() => navigateFakeBrowser('https://www.santavenera.lab/')}
+                title="Nuova scheda (Ricerca OSINT & Google Dorks)"
+                onClick={() => navigateFakeBrowser('about:newtab')}
                 style={{ background: 'none', border: 0, color: 'inherit', cursor: 'pointer' }}
               >
                 +
               </button>
             </div>
-            <div className="br-nav">
+            <div className="br-nav" style={{ position: 'relative' }}>
               <button
                 type="button"
                 className="br-btn"
@@ -828,7 +924,10 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
               <button
                 type="button"
                 className="br-btn"
-                onClick={() => setBrowserReloadKey((k) => k + 1)}
+                onClick={() => {
+                  flashBrowserLoading();
+                  setBrowserReloadKey((k) => k + 1);
+                }}
                 title="Ricarica pagina"
                 aria-label="Ricarica"
                 style={{
@@ -851,7 +950,14 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                 }}
                 style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 4 }}
               >
-                {insicuro ? <span className="br-notsafe">Non sicuro</span> : <span className="scr-lock" aria-hidden="true" />}
+                <button
+                  type="button"
+                  className={`br-cert-btn ${!pageMeta.cert.secure ? 'is-http' : pageMeta.cert.suspicious ? 'is-warn' : 'is-ok'}`}
+                  onClick={() => setShowCertInfo((v) => !v)}
+                  title="Ispeziona certificato TLS / sicurezza sito"
+                >
+                  {!pageMeta.cert.secure ? '⚠ Non sicuro' : pageMeta.cert.suspicious ? '🔒 !' : '🔒'}
+                </button>
                 <input
                   value={shownUrl}
                   onChange={(ev) => {
@@ -859,49 +965,214 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                     setUrlDraft(ev.target.value);
                   }}
                   aria-label="Barra indirizzi browser"
+                  placeholder="Inserisci URL o Google Dork..."
                   style={{
                     flex: 1,
                     background: 'transparent',
                     border: 0,
                     outline: 'none',
-                    color: shownUrl.includes('santavenera-') ? '#cf222e' : 'inherit',
+                    color: shownUrl.includes('santavenera-') ? '#b91c1c' : 'inherit',
                     fontFamily: 'inherit',
                     fontSize: 'inherit',
                     minWidth: 0,
                   }}
                 />
               </form>
+              <button
+                type="button"
+                className={`br-devtools-btn ${devToolsOpen ? 'is-on' : ''}`}
+                onClick={() => setDevToolsOpen((v) => !v)}
+                title="Apri/Chiudi DevTools (F12 — Elements, Network, Cookies, Console)"
+              >
+                &lt;/&gt;
+              </button>
+
+              {showCertInfo && (
+                <div className="br-cert-popover">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <strong style={{ color: !pageMeta.cert.secure || pageMeta.cert.suspicious ? '#f87171' : '#4ade80', fontSize: '0.72rem' }}>
+                      {!pageMeta.cert.secure
+                        ? '⚠ Connessione non cifrata (HTTP)'
+                        : pageMeta.cert.suspicious
+                          ? '⚠ Dominio sospetto (certificato DV esterno)'
+                          : '🔒 Connessione sicura verificata'}
+                    </strong>
+                    <button type="button" onClick={() => setShowCertInfo(false)} style={{ background: 'none', border: 0, color: '#94a3b8', cursor: 'pointer', fontSize: '0.75rem' }}>
+                      ✕
+                    </button>
+                  </div>
+                  <div className="br-cert-grid">
+                    <span>Soggetto (CN):</span><code>{pageMeta.cert.cn}</code>
+                    <span>Emittente:</span><span>{pageMeta.cert.issuer}</span>
+                    <span>Validità:</span><span>{pageMeta.cert.validFrom} → {pageMeta.cert.validTo}</span>
+                    <span>Protocollo:</span><code>{pageMeta.cert.protocol}</code>
+                  </div>
+                  <div style={{ marginTop: 7, padding: '5px 7px', borderRadius: 4, background: 'rgba(15,23,42,0.7)', fontSize: '0.64rem', color: '#cbd5e1', lineHeight: 1.4 }}>
+                    {pageMeta.cert.note}
+                  </div>
+                </div>
+              )}
             </div>
             <div className="br-bookmarks">
               <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/')} style={bmBtnStyle}>
-                Clinica
+                ✚ Clinica
               </button>
               <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/referti')} style={bmBtnStyle}>
-                Referti (SQLi)
+                Referti
+              </button>
+              <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/wp-login.php')} style={bmBtnStyle}>
+                WordPress
               </button>
               <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/admin')} style={bmBtnStyle}>
                 Area Staff
               </button>
-              <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/robots.txt')} style={bmBtnStyle}>
-                robots.txt
+              <button type="button" onClick={() => navigateFakeBrowser('https://www.santavenera.lab/api/v1/status')} style={bmBtnStyle}>
+                API JSON
+              </button>
+              <button type="button" onClick={() => navigateFakeBrowser('about:newtab')} style={bmBtnStyle}>
+                🔍 Dorks
               </button>
               <button type="button" onClick={() => navigateFakeBrowser('https://attack.mitre.org/')} style={bmBtnStyle}>
-                MITRE ATT&amp;CK
+                MITRE
               </button>
             </div>
+            {browserLoading && <div className="br-progress-bar" aria-hidden="true" />}
           </>
         }
       >
-        {attiva?.schermo ? (
-          <React.Fragment key={`card-${attiva.id}-${browserReloadKey}`}>
-            <div className="scr-window scr-window-flat">
-              <Corpo s={attiva.schermo} note={noteOn} onNavigate={navigateFakeBrowser} />
+        <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+          <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+            {attiva?.schermo ? (
+              <React.Fragment key={`card-${attiva.id}-${browserReloadKey}`}>
+                <div className="scr-window scr-window-flat">
+                  <Corpo s={attiva.schermo} note={noteOn} onNavigate={navigateFakeBrowser} />
+                </div>
+                {notaSchermo(attiva)}
+              </React.Fragment>
+            ) : (
+              <FakeClinicBrowser
+                key={`site-${currentFakeUrl}-${browserReloadKey}`}
+                url={currentFakeUrl}
+                onNavigate={navigateFakeBrowser}
+                noteOn={noteOn}
+                onNetEvent={appendNetEvent}
+                onCookiesChange={setBrowserCookiesOverride}
+              />
+            )}
+          </div>
+
+          {devToolsOpen && (
+            <div className="br-devtools">
+              <div className="br-devtools-bar">
+                <div style={{ display: 'flex', gap: 2 }}>
+                  {([
+                    ['elements', 'Elements'],
+                    ['network', `Network (${browserNetLog.length})`],
+                    ['storage', `Cookies (${activeCookies.length})`],
+                    ['console', `Console (${pageMeta.consoleLogs.length})`],
+                  ] as const).map(([k, lbl]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className={`br-dt-tab ${devToolsTab === k ? 'is-on' : ''}`}
+                      onClick={() => setDevToolsTab(k)}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDevToolsOpen(false)}
+                  style={{ background: 'none', border: 0, color: '#94a3b8', cursor: 'pointer', fontSize: '0.68rem', padding: '0 4px' }}
+                  title="Chiudi DevTools"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="br-devtools-body">
+                {devToolsTab === 'elements' && (
+                  <pre className="br-dt-code">{pageMeta.htmlSource}</pre>
+                )}
+
+                {devToolsTab === 'network' && (
+                  <div className="br-dt-net">
+                    <div className="br-dt-net-list">
+                      {browserNetLog.slice().reverse().map((ev) => (
+                        <button
+                          key={ev.id}
+                          type="button"
+                          className={`br-dt-net-row ${selectedNet?.id === ev.id ? 'is-on' : ''}`}
+                          onClick={() => setSelectedNetId(ev.id)}
+                        >
+                          <span className={`br-dt-status ${ev.status >= 400 || ev.status === 0 ? 'is-err' : ev.status >= 300 ? 'is-warn' : 'is-ok'}`}>
+                            {ev.status || 'ERR'}
+                          </span>
+                          <span style={{ color: '#94a3b8', width: 32 }}>{ev.method}</span>
+                          <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#e2e8f0' }}>
+                            {ev.path}
+                          </span>
+                          <span style={{ color: '#64748b' }}>{ev.size}</span>
+                          <span style={{ color: '#64748b', width: 34, textAlign: 'right' }}>{ev.durationMs}ms</span>
+                        </button>
+                      ))}
+                    </div>
+                    {selectedNet && (
+                      <div className="br-dt-headers">
+                        <div style={{ fontWeight: 700, color: '#7dd3fc', marginBottom: 4 }}>
+                          Response Headers · {selectedNet.method} {selectedNet.host}{selectedNet.path}
+                        </div>
+                        {Object.entries(selectedNet.resHeaders).map(([k, v]) => (
+                          <div key={k} style={{ lineHeight: 1.4 }}>
+                            <span style={{ color: '#94a3b8' }}>{k}:</span> <span style={{ color: '#e2e8f0' }}>{v}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {devToolsTab === 'storage' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {activeCookies.length === 0 ? (
+                      <div style={{ color: '#64748b' }}>Nessun cookie impostato su questa origine.</div>
+                    ) : (
+                      activeCookies.map((c) => (
+                        <div key={c.name} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '4px 6px', background: 'rgba(15,23,42,0.65)', borderRadius: 3 }}>
+                          <strong style={{ color: '#7dd3fc' }}>{c.name}</strong>
+                          <code style={{ color: '#e2e8f0', wordBreak: 'break-all' }}>{c.value}</code>
+                          <span style={{ color: c.httpOnly ? '#4ade80' : '#f87171', marginLeft: 'auto' }}>
+                            HttpOnly: {String(c.httpOnly)} · Secure: {String(c.secure)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {devToolsTab === 'console' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    {pageMeta.consoleLogs.map((l, i) => (
+                      <div
+                        key={i}
+                        style={{
+                          padding: '3px 6px',
+                          borderRadius: 3,
+                          background: l.level === 'error' ? 'rgba(239,68,68,0.16)' : l.level === 'warn' ? 'rgba(245,158,11,0.14)' : 'transparent',
+                          color: l.level === 'error' ? '#fca5a5' : l.level === 'warn' ? '#fcd34d' : '#cbd5e1',
+                        }}
+                      >
+                        {l.level === 'error' ? '✖ ' : l.level === 'warn' ? '▲ ' : '› '}
+                        {l.text}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-            {notaSchermo(attiva)}
-          </React.Fragment>
-        ) : (
-          <FakeClinicBrowser key={`site-${currentFakeUrl}-${browserReloadKey}`} url={currentFakeUrl} onNavigate={navigateFakeBrowser} noteOn={noteOn} />
-        )}
+          )}
+        </div>
       </WinFrame>
     );
   } else if (activeWin !== 'terminale') {
