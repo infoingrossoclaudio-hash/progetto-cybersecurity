@@ -18,7 +18,7 @@ import { KillChainGuide } from './KillChainGuide';
 import { MitrePanel } from './MitrePanel';
 import { EventLog } from './EventLog';
 import { PlagueClinicMap } from './TelemetryWidgets';
-import { KILL_CHAIN, realeCarta, spiegaMossa } from '../didattica';
+import { KILL_CHAIN, realeCarta, spiegaCartaSemplice, spiegaMossa } from '../didattica';
 import { calcolaGuida, motivoBloccoRed } from '../killChainGuide';
 import { CoachPanel } from './Didattica';
 import { CreditsModal } from './CreditsModal';
@@ -152,7 +152,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const [showCoach, setShowCoach] = useState(false);
   const [showPauseMenu, setShowPauseMenu] = useState(false);
   const [showCredits, setShowCredits] = useState(false);
-  const [showRealWorld, setShowRealWorld] = useState(false);
+  const [showRealWorld, setShowRealWorld] = useState(true);
   const [hoveredRec, setHoveredRec] = useState(false);
   const [popoverLeft, setPopoverLeft] = useState(12);
   const dockRef = useRef<HTMLDivElement | null>(null);
@@ -922,6 +922,81 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               </div>
             )}
 
+            {/* Barra "Lente Carta" sempre visibile: traduce in parole semplici la carta su cui passi il mouse */}
+            {(() => {
+              const recCardId =
+                effectiveRec?.type === 'RED_USA_K1' || effectiveRec?.type === 'RED_COMPRA'
+                  ? effectiveRec.cardId
+                  : effectiveRec?.type === 'BLUE_GIOCA_CARTA'
+                    ? vista.blue.mano?.[effectiveRec.handIndex] ?? null
+                    : null;
+              const lensCard =
+                inspectedCard && inspectedCard.side === viewerSide
+                  ? inspectedCard
+                  : recCardId
+                    ? { side: viewerSide, id: recCardId }
+                    : null;
+              const lensName = lensCard
+                ? lensCard.side === 'Red'
+                  ? RED_CARDS[lensCard.id]?.name ?? lensCard.id
+                  : BLUE_CARDS[lensCard.id]?.name ?? lensCard.id
+                : null;
+              const lensHelp = lensCard ? spiegaCartaSemplice(lensCard.side, lensCard.id) : null;
+              return (
+                <div className={`card-lens-bar ${viewerSide === 'Red' ? 'card-lens-red' : 'card-lens-blue'}`}>
+                  {lensCard && lensHelp && lensName ? (
+                    <>
+                      <div className="card-lens-main">
+                        <div className="card-lens-top">
+                          <span className="card-lens-badge">{lensCard.id}</span>
+                          <strong className="card-lens-name">{lensName}</strong>
+                          <span className="card-lens-short">— {lensHelp.breve}</span>
+                        </div>
+                        <div className="card-lens-detail">
+                          <strong>In partita:</strong> {lensHelp.inPartita}
+                          {lensHelp.reale ? (
+                            <>
+                              {' '}
+                              <span className="card-lens-real">· Nel mondo reale: {lensHelp.reale}</span>
+                            </>
+                          ) : null}
+                        </div>
+                      </div>
+                      <div className="card-lens-actions">
+                        <button
+                          type="button"
+                          className="card-lens-btn"
+                          onClick={() => {
+                            setInspectedCard(lensCard);
+                            setRightTab('card');
+                          }}
+                          title="Apri la scheda completa della carta a destra"
+                        >
+                          DETTAGLI
+                        </button>
+                        <button
+                          type="button"
+                          className="card-lens-btn card-lens-qwen"
+                          onClick={() =>
+                            openQwenChat(
+                              `Spiegami in parole semplicissime, come se non fossi un esperto di cybersecurity, cos'è la carta ${lensCard.id} "${lensName}", cosa succede nella vita reale e quando mi conviene usarla in BREACH.`
+                            )
+                          }
+                          title="Fatti spiegare questa carta in parole semplici da Qwen"
+                        >
+                          SPIEGA CON QWEN
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="card-lens-empty">
+                      Passa il mouse su una carta qui sotto per leggere <strong>in parole semplici</strong> cosa significa e cosa fa in partita.
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             {viewerSide === 'Blue' ? (() => {
               const blueItems = (vista.blue.mano ?? []).map((cid, idx) => {
                 const b = BLUE_CARDS[cid];
@@ -1417,30 +1492,70 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 {inspectedCard ? (
                   <>
                     <CardView side={inspectedCard.side} cardId={inspectedCard.id} size="large" playable />
-                    {realeCarta(inspectedCard.side, inspectedCard.id) && (
-                      <div style={{ marginTop: 6 }}>
-                        <button
-                          type="button"
-                          className="pp-accordion-btn"
-                          style={{ padding: '6px 8px', fontSize: '0.72rem' }}
-                          onClick={() => setShowRealWorld((v) => !v)}
-                        >
-                          <span>NEL MONDO REALE</span>
-                          <span>{showRealWorld ? '▲' : '▼'}</span>
-                        </button>
-                        {showRealWorld && (
-                          <div className="real-box" style={{ marginTop: 4 }}>
-                            {inspectedCard.side === 'Red' && RED_CARDS[inspectedCard.id] && (
-                              <div style={{ marginBottom: 4 }}>
-                                <span className="coach-label">FASE {RED_CARDS[inspectedCard.id].phase}</span>{' '}
-                                {KILL_CHAIN[RED_CARDS[inspectedCard.id].phase].nome}
-                              </div>
-                            )}
-                            {realeCarta(inspectedCard.side, inspectedCard.id)}
+                    {(() => {
+                      const help = spiegaCartaSemplice(inspectedCard.side, inspectedCard.id);
+                      const cName =
+                        inspectedCard.side === 'Red'
+                          ? RED_CARDS[inspectedCard.id]?.name ?? inspectedCard.id
+                          : BLUE_CARDS[inspectedCard.id]?.name ?? inspectedCard.id;
+                      return (
+                        <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          <div className="real-box" style={{ borderLeft: '3px solid #38bdf8' }}>
+                            <div style={{ fontWeight: 800, fontSize: '0.7rem', color: '#7dd3fc', marginBottom: 3 }}>
+                              IN PAROLE SEMPLICI
+                            </div>
+                            <div style={{ fontWeight: 700, marginBottom: 4 }}>{help.breve}</div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                              <strong>Come funziona in partita:</strong> {help.inPartita}
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    )}
+
+                          <button
+                            type="button"
+                            className="btn-pixel"
+                            style={{
+                              justifyContent: 'center',
+                              padding: '6px 10px',
+                              fontSize: '0.72rem',
+                              borderColor: '#7c3aed',
+                              color: '#c4b5fd',
+                            }}
+                            onClick={() =>
+                              openQwenChat(
+                                `Spiegami in parole semplicissime, come se non fossi un esperto di cybersecurity, cos'è la carta ${inspectedCard.id} "${cName}", un esempio reale concreto e quando conviene usarla.`
+                              )
+                            }
+                          >
+                            FATTELA SPIEGARE DA QWEN
+                          </button>
+
+                          {realeCarta(inspectedCard.side, inspectedCard.id) && (
+                            <div>
+                              <button
+                                type="button"
+                                className="pp-accordion-btn"
+                                style={{ padding: '6px 8px', fontSize: '0.72rem' }}
+                                onClick={() => setShowRealWorld((v) => !v)}
+                              >
+                                <span>NEL MONDO REALE</span>
+                                <span>{showRealWorld ? '▲' : '▼'}</span>
+                              </button>
+                              {showRealWorld && (
+                                <div className="real-box" style={{ marginTop: 4 }}>
+                                  {inspectedCard.side === 'Red' && RED_CARDS[inspectedCard.id] && (
+                                    <div style={{ marginBottom: 4 }}>
+                                      <span className="coach-label">FASE {RED_CARDS[inspectedCard.id].phase}</span>{' '}
+                                      {KILL_CHAIN[RED_CARDS[inspectedCard.id].phase].nome}
+                                    </div>
+                                  )}
+                                  {realeCarta(inspectedCard.side, inspectedCard.id)}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </>
                 ) : (
                   <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>

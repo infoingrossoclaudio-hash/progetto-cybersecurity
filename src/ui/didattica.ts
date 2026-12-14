@@ -131,6 +131,182 @@ export function realeCarta(side: 'Red' | 'Blue', id: string): string {
 }
 
 /* ------------------------------------------------------------------ */
+/*  IN PAROLE SEMPLICI — spiegazione immediata per non esperti          */
+/* ------------------------------------------------------------------ */
+const RED_SIMPLE: Record<string, string> = {
+  'K1-01': 'Cerchi file e backup lasciati pubblici su Google',
+  'K1-02': 'Raccogli gli indirizzi email dello staff da siti pubblici',
+  'K1-03': 'Spia ruoli, turni e badge sui profili social dello staff',
+  'K1-04': 'Cerchi telecamere e apparati esposti su Internet',
+  'K1-05': 'Controlli se le email staff sono finite in vecchi furti dati',
+  'K1-06': 'Analizzi il sito della clinica senza farti notare',
+  'K1-07': 'Cerchi falle già note online (+1 forza al prossimo attacco)',
+  'K1-08': 'Scopri sottodomini, provider e fornitori della clinica',
+  'K1-09': 'Scansioni porte e servizi aperti della rete (rumoroso)',
+  'K1-10': 'Cerchi pagine e cartelle nascoste sul sito (es. /backup)',
+  'K1-11': 'Cerchi plugin vecchi e bucabili sul sito WordPress',
+  'K1-12': 'Testi errori di configurazione del server web',
+  'K1-13': 'Scansione completa di tutte le falle (molto rumorosa)',
+  'K1-14': 'Entri come finto paziente per osservare porte e PC liberi',
+  'K1-15': 'Chiami l’help desk per capire se verifica chi chiama',
+  'K2-01': 'Prepari un documento Office con codice nascosto',
+  'K2-02': 'Prepari una copia falsa della pagina login della clinica',
+  'K2-03': 'Prepari chiavette USB trappola pronte all’uso',
+  'K2-04': 'Prepari un programma già pronto per sfruttare una falla',
+  'K2-05': 'Prepari una lista di password rubate altrove da riprovare',
+  'K2-06': 'Cloni con l’IA la voce di un dirigente della clinica',
+  'K3-01': 'Spedisci email trappola a tutto il personale',
+  'K3-02': 'Spedisci un’email falsa su misura a un dirigente',
+  'K3-03': 'Carichi un file infetto tramite il modulo del portale',
+  'K3-04': 'Lasci chiavette USB infette nel parcheggio o nei corridoi',
+  'K3-05': 'Fingi un’urgenza al telefono per farti cambiare password',
+  'K3-06': 'Entri in area riservata accodandoti a chi ha il badge',
+  'K3-07': 'Chiami l’IT con voce clonata chiedendo un account urgente',
+  'K4-01': 'Un dipendente apre l’allegato e attiva il virus sul PC',
+  'K4-02': 'Forzi la connessione VPN esterna non aggiornata',
+  'K4-03': 'Sfrutti un plugin WordPress vulnerabile per entrare nel sito',
+  'K4-04': 'Inganni il portale per fargli sputare i dati del database',
+  'K4-05': 'Provi in automatico password rubate da altri siti',
+  'K4-06': 'Entri usando password di fabbrica mai cambiate (admin/admin)',
+  'K4-07': 'Forzi il desktop remoto lasciato esposto con password debole',
+  'K4-08': 'Entri passando dall’accesso remoto di un fornitore esterno',
+  'K4-09': 'Usi un PC di reparto lasciato acceso e sbloccato',
+  'K4-10': 'La chiavetta USB infetta esegue il codice appena inserita',
+  'K5-01': 'Piazzi una pagina segreta sul server per controllarlo',
+  'K5-02': 'Installi un accesso nascosto che resta attivo anche al riavvio',
+  'K5-03': 'Ottieni i poteri massimi di amministratore del sistema',
+  'K5-04': 'Ti sposti da un PC debole fino ai server dei referti',
+  'K5-05': 'Usi comandi di sistema leciti per non farti notare',
+  'K5-06': 'Rubi il pass di sessione per entrare senza password né MFA',
+  'K5-07': 'Raccogli e comprimi i referti in segreto prima di rubarli',
+  'K5-08': 'Inondi di notifiche MFA finché qualcuno approva per errore',
+  'K6-01': 'Colleghi il malware al tuo server camuffato da traffico web',
+  'K6-02': 'Nascondi comandi segreti dentro richieste di indirizzi web',
+  'K6-03': 'Arruoli telecamere e sensori IoT per attaccare la clinica',
+  'K6-04': 'Nascondi i comandi dentro chiamate a servizi cloud normali',
+  'K6-05': 'Comandi il malware tramite un bot di messaggistica cifrata',
+  'K7-01': 'Leggi di nascosto le cartelle cliniche riservate',
+  'K7-02': 'Porti fuori dalla clinica i dati sensibili dei pazienti',
+  'K7-03': 'Scarichi l’intero archivio database lasciato esposto',
+  'K7-04': 'Modifichi referti e terapie mettendo a rischio i pazienti',
+  'K7-05': 'Blocchi tutti i sistemi clinici chiedendo un riscatto',
+  'K7-06': 'Sovraccarichi il sito finché non si apre più',
+  'K7-07': 'Minacci di pubblicare online i dati rubati se non pagano',
+  'K7-08': 'Pubblichi un sito falso per truffare i pazienti',
+  'K7-09': 'Diffondi un falso allarme dall’account social violato',
+};
+
+const BLUE_SIMPLE: Record<string, string> = {
+  'BP-01': 'Aggiorni i software per chiudere le falle già note',
+  'BP-02': 'Rimuovi password di default e cartelle lasciate aperte',
+  'BP-03': 'Chiedi un secondo codice (MFA) oltre alla password',
+  'BP-04': 'Scudo che blocca gli attacchi diretti al sito web',
+  'BP-05': 'Dividi le reti interne così l’intruso non si sposta',
+  'BP-06': 'Filtra e testa gli allegati email prima di consegnarli',
+  'BP-07': 'Alleni il personale a riconoscere email e truffe',
+  'BP-08': 'L’help desk richiama sempre prima di resettare password',
+  'BP-09': 'Badge, porte controllate e blocco delle chiavette USB',
+  'BP-10': 'Controlli e limiti gli accessi dei fornitori esterni',
+  'BP-11': 'Dai a ciascuno solo i permessi minimi indispensabili',
+  'BP-12': 'Cifri il database così i dati rubati sono illeggibili',
+  'BP-13': 'Salvi copie offline per ripartire anche dopo un ransomware',
+  'BP-14': 'Avvisi i pazienti sulle truffe per proteggere la fiducia',
+  'BD-01': 'Centrale d’allarme che incrocia tutti i log della clinica',
+  'BD-02': 'Sensore di rete che segnala scansioni e traffico strano',
+  'BD-03': 'Controlli i log del sito per scoprire attacchi web',
+  'BD-04': 'Antivirus avanzato che blocca programmi sospetti sui PC',
+  'BD-05': 'Allarme anti-furto se qualcuno scarica troppi referti',
+  'BD-06': 'Cerca siti sosia creati per imitare la clinica',
+  'BD-07': 'Telecamere e vigilanza contro intrusioni fisiche',
+  'BD-08': 'Tasto rapido per far segnalare email o chiamate sospette',
+  'BD-09': 'Ti informa sulle tecniche usate dagli attaccanti',
+  'BD-10': 'Controlla se password dello staff sono finite online',
+  'BD-11': 'Scansione interna per trovare falle prima dell’attaccante',
+  'BD-12': 'Simuli un attacco amico per scovare punti deboli',
+  'BD-13': 'Finta cartella esca: se qualcuno la apre scatta l’allarme',
+  'BR-01': 'Piano di emergenza coordinato (+2 a tutte le difese)',
+  'BR-02': 'Scolleghi subito un PC infetto per fermare l’attacco',
+  'BR-03': 'Dai la caccia all’intruso per ripulire i sistemi',
+  'BR-04': 'Cambi subito tutte le password compromesse',
+  'BR-05': 'Ripristini i sistemi dai backup puliti dopo un blocco',
+  'BR-06': 'Notifichi il Garante GDPR entro 72h per ridurre i danni',
+  'BR-07': 'Comunichi con trasparenza per salvare la fiducia pazienti',
+  'BR-08': 'Fai chiudere il dominio falso usato per il phishing',
+  'BR-09': 'Smentisci subito una notizia falsa dal canale ufficiale',
+};
+
+export interface CardSimpleHelp {
+  breve: string;
+  reale: string;
+  inPartita: string;
+}
+
+export function spiegaCartaSemplice(side: 'Red' | 'Blue', id: string): CardSimpleHelp {
+  if (side === 'Red') {
+    const c = RED_CARDS[id];
+    if (!c) return { breve: '', reale: '', inPartita: '' };
+    const breve = RED_SIMPLE[id] ?? c.effect ?? c.description ?? '';
+    const reale = realeCarta('Red', id);
+    const parti: string[] = [];
+    if (c.phase === 1) {
+      parti.push(
+        c.active
+          ? 'Fase 1 (Ricognizione attiva): scopri falle nascoste, ma il Blue può notarlo se sorveglia la rete.'
+          : 'Fase 1 (Ricognizione passiva): scopri falle senza lasciare alcuna traccia al Blue.'
+      );
+    } else if (c.phase === 2) {
+      parti.push('Fase 2 (Preparazione): non può essere bloccata dal Blue e ti prepara la fase successiva.');
+    } else if (c.score !== null && c.categoria) {
+      parti.push(
+        `Attacco di forza ${c.score} su ${CAT_LABEL[c.categoria]} (costo ${c.cost}): passa se supera la difesa del Blue su quella categoria.`
+      );
+    }
+    if (c.unlocks.length > 0) {
+      const nomi = c.unlocks
+        .slice(0, 2)
+        .map((u) => RED_CARDS[u]?.name ?? u)
+        .join(', ');
+      parti.push(`Sblocca: ${nomi}${c.unlocks.length > 2 ? ` (+${c.unlocks.length - 2})` : ''}.`);
+    }
+    if (c.phase === 7) {
+      parti.push('Carta finale (Fase 7): se riesce ti fa guadagnare punti vittoria o danneggia il fatturato della clinica!');
+    }
+    return { breve, reale, inPartita: parti.join(' ') };
+  }
+
+  const b = BLUE_CARDS[id];
+  if (!b) return { breve: '', reale: '', inPartita: '' };
+  const breve = BLUE_SIMPLE[id] ?? b.effettoV4;
+  const reale = realeCarta('Blue', id);
+  const parti: string[] = [];
+  if (b.ruolo === 'difesa' && b.categoria) {
+    parti.push(
+      `Difesa permanente di forza ${b.score ?? 0} su ${CAT_LABEL[b.categoria]} (costo ${b.cost}): resta in campo e blocca automaticamente gli attacchi fino a quella forza.`
+    );
+  } else if (b.ruolo === 'supporto') {
+    parti.push(
+      b.categoria
+        ? `Supporto permanente (costo ${b.cost}): aggiunge +1 forza a tutte le tue difese su ${CAT_LABEL[b.categoria]}.`
+        : `Supporto permanente (costo ${b.cost}): aggiunge +1 forza a TUTTE le tue difese in campo.`
+    );
+  } else if (b.ruolo === 'risposta') {
+    parti.push(
+      `Carta Trappola / Risposta (costo ${b.cost}): tienila in mano, potrai giocarla all’ultimo momento quando il Red lancia un attacco per fermarlo (+${b.score ?? 0}).`
+    );
+  } else {
+    parti.push(`${b.effettoV4} (costo ${b.cost}).`);
+  }
+  if (b.closes.length > 0) {
+    const chiude = b.closes
+      .slice(0, 2)
+      .map((v) => VULNS_BY_SIM_ID[v]?.name ?? v)
+      .join(', ');
+    parti.push(`Chiude la falla: ${chiude}.`);
+  }
+  return { breve, reale, inPartita: parti.join(' ') };
+}
+
+/* ------------------------------------------------------------------ */
 /*  EVENTI — racconto realistico                                        */
 /* ------------------------------------------------------------------ */
 /* ------------------------------------------------------------------ */

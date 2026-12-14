@@ -3,6 +3,7 @@ import { BLUE_CARDS, RED_CARDS, VULNS_BY_SIM_ID } from '../../engine/data';
 import { MITRE_BLUE, MITRE_RED } from '../../engine/mitre';
 import { CardArtwork } from './CardArtwork';
 import { CAT_LABEL, catTip } from '../glossary';
+import { spiegaCartaSemplice } from '../didattica';
 
 interface CardViewProps {
   side: 'Red' | 'Blue';
@@ -119,12 +120,19 @@ export const CardView: React.FC<CardViewProps> = ({
       .slice(0, 3);
 
     const targetBadge = inferRedTargetBadge(c);
+    const simpleHelp = spiegaCartaSemplice('Red', c.id);
     const actionLabel =
       c.score !== null
         ? `FORZA ${c.score}`
         : c.phase === 1
           ? (c.kind ? c.kind.toUpperCase() : 'INDAGINE')
           : 'PREPARA';
+    const actionTip =
+      c.score !== null
+        ? `Attacco di forza ${c.score}: passa se supera la difesa del Blue su questa categoria`
+        : c.phase === 1
+          ? 'Ricognizione: scopre falle nascoste della clinica'
+          : 'Preparazione: sblocca la fase successiva (non bloccabile dal Blue)';
 
     return (
       <button
@@ -134,7 +142,7 @@ export const CardView: React.FC<CardViewProps> = ({
         } ${recommended ? 'recommended-glow' : ''}`}
         onClick={playable ? onClick : () => onInspect?.(cardId)}
         onMouseEnter={() => onInspect?.(cardId)}
-        title={disabledReason ? `${c.name} — ${disabledReason}` : desc || c.name}
+        title={disabledReason ? `${c.name} (${simpleHelp.breve}) — ${disabledReason}` : `${c.name}: ${simpleHelp.breve}`}
       >
         {recommended && <div className="ygo-rec-ribbon">CONSIGLIATA</div>}
 
@@ -161,10 +169,15 @@ export const CardView: React.FC<CardViewProps> = ({
           <CardArtwork
             cardId={c.id}
             side="Red"
-            height={isLarge ? 114 : isCompact ? 46 : 68}
+            height={isLarge ? 114 : isCompact ? 34 : 52}
             tone={theme.artTone}
           />
         </div>
+
+        {/* Spiegazione in parole semplici subito leggibile anche sulla carta in mano */}
+        {!isLarge && simpleHelp.breve && (
+          <div className="card-neo-simple">{simpleHelp.breve}</div>
+        )}
 
         {/* Body esteso solo in Dettagli Carta (large) o stato bloccato */}
         {isLarge ? (
@@ -202,7 +215,9 @@ export const CardView: React.FC<CardViewProps> = ({
           >
             {targetBadge ?? `FASE ${c.phase}`}
           </span>
-          <span className="card-neo-pill card-neo-pill-muted">{actionLabel}</span>
+          <span className="card-neo-pill card-neo-pill-muted" title={actionTip}>
+            {actionLabel}
+          </span>
         </div>
       </button>
     );
@@ -220,6 +235,7 @@ export const CardView: React.FC<CardViewProps> = ({
     .slice(0, 3);
 
   const isResponseCond = b.ruolo === 'risposta';
+  const simpleHelp = spiegaCartaSemplice('Blue', b.id);
   const leftPillLabel = isResponseCond
     ? 'SOLO SE ATTACCO'
     : b.categoria
@@ -235,6 +251,14 @@ export const CardView: React.FC<CardViewProps> = ({
         : b.ruolo === 'supporto'
           ? '+1 DIF'
           : 'EFFETTO';
+  const rightPillTip =
+    b.ruolo === 'difesa'
+      ? `Difesa permanente di forza ${b.score}: ferma automaticamente gli attacchi fino a forza ${b.score}`
+      : b.ruolo === 'risposta'
+        ? `Carta Trappola (+${b.score ?? 0}): si gioca solo durante un attacco del Red per bloccarlo all'ultimo`
+        : b.ruolo === 'supporto'
+          ? 'Supporto permanente: potenzia di +1 le difese in campo'
+          : desc;
 
   return (
     <button
@@ -244,7 +268,7 @@ export const CardView: React.FC<CardViewProps> = ({
       } ${recommended ? 'recommended-glow' : ''}`}
       onClick={playable ? onClick : () => onInspect?.(cardId)}
       onMouseEnter={() => onInspect?.(cardId)}
-      title={disabledReason ? `${b.name} — ${disabledReason}` : desc}
+      title={disabledReason ? `${b.name} (${simpleHelp.breve}) — ${disabledReason}` : `${b.name}: ${simpleHelp.breve}`}
     >
       {recommended && <div className="ygo-rec-ribbon">CONSIGLIATA</div>}
 
@@ -269,10 +293,15 @@ export const CardView: React.FC<CardViewProps> = ({
         <CardArtwork
           cardId={b.id}
           side="Blue"
-          height={isLarge ? 114 : isCompact ? 46 : 68}
+          height={isLarge ? 114 : isCompact ? 34 : 52}
           tone={theme.artTone}
         />
       </div>
+
+      {/* Spiegazione in parole semplici subito leggibile anche sulla carta in mano */}
+      {!isLarge && simpleHelp.breve && (
+        <div className="card-neo-simple">{simpleHelp.breve}</div>
+      )}
 
       {/* Body esteso solo in Dettagli Carta (large) o stato bloccato */}
       {isLarge ? (
@@ -309,7 +338,9 @@ export const CardView: React.FC<CardViewProps> = ({
         >
           {leftPillLabel}
         </span>
-        <span className="card-neo-pill card-neo-pill-muted">{rightPillLabel}</span>
+        <span className="card-neo-pill card-neo-pill-muted" title={rightPillTip}>
+          {rightPillLabel}
+        </span>
       </div>
     </button>
   );

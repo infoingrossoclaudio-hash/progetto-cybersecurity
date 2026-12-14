@@ -5240,9 +5240,144 @@ body,
 }
 
 .scratch-cards-row .ygo-card.dossier-card {
-  flex: 0 0 144px !important;
-  height: 158px !important;
-  min-height: 158px !important;
+  flex: 0 0 156px !important;
+  height: 178px !important;
+  min-height: 178px !important;
+}
+
+.card-neo-simple {
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 9.8px;
+  line-height: 1.25;
+  color: #cbd5e1;
+  text-align: center;
+  padding: 2px 3px 1px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+/* Barra live "Lente Carta" sopra la mano del giocatore */
+.card-lens-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(13, 19, 31, 0.92);
+  border: 1px solid #334155;
+  border-left: 3px solid #38bdf8;
+  font-size: 0.72rem;
+  line-height: 1.38;
+  min-height: 46px;
+}
+
+.card-lens-red {
+  border-left-color: #f85149;
+  background: rgba(26, 15, 19, 0.92);
+}
+
+.card-lens-blue {
+  border-left-color: #38bdf8;
+  background: rgba(11, 20, 34, 0.92);
+}
+
+.card-lens-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.card-lens-top {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: #f1f5f9;
+}
+
+.card-lens-badge {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.16);
+  color: #93c5fd;
+  flex-shrink: 0;
+}
+
+.card-lens-red .card-lens-badge {
+  color: #fca5a5;
+}
+
+.card-lens-name {
+  font-size: 0.75rem;
+  color: #ffffff;
+}
+
+.card-lens-short {
+  color: #e2e8f0;
+  font-weight: 500;
+}
+
+.card-lens-detail {
+  font-size: 0.67rem;
+  color: #94a3b8;
+}
+
+.card-lens-detail strong {
+  color: #cbd5e1;
+}
+
+.card-lens-real {
+  color: #94a3b8;
+}
+
+.card-lens-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.card-lens-btn {
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid #475569;
+  border-radius: 4px;
+  color: #e2e8f0;
+  font-family: var(--font-mono);
+  font-size: 0.61rem;
+  font-weight: 700;
+  padding: 4px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.card-lens-btn:hover {
+  background: #334155;
+  color: #ffffff;
+}
+
+.card-lens-qwen {
+  background: rgba(124, 58, 237, 0.22);
+  border-color: #7c3aed;
+  color: #ddd6fe;
+}
+
+.card-lens-qwen:hover {
+  background: rgba(124, 58, 237, 0.4);
+  color: #ffffff;
+}
+
+.card-lens-empty {
+  color: #94a3b8;
+  font-size: 0.71rem;
 }
 
 .booth-tabs-primary .booth-tab-btn {
