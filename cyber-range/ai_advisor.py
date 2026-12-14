@@ -201,7 +201,7 @@ def run_hexstrike_probe(card_id: str) -> dict:
         label = "Ricognizione attiva del bersaglio"
 
     # Pulisce la cache interna di HexStrike così ogni sonda invia traffico reale su lab
-    # e rispetta in diretta eventuali regole ban-red (iptables DROP) del Blue Team.
+    # e rispetta in diretta eventuali regole iptables DROP del Blue Team.
     try:
         _http_json(f"{HEXSTRIKE_URL}/api/cache/clear", {}, timeout=3.0)
     except Exception:
@@ -217,7 +217,7 @@ def run_hexstrike_probe(card_id: str) -> dict:
     lines = [ln.rstrip() for ln in stdout.splitlines() if ln.strip()]
     trimmed = "\n".join(lines[:18])[:1400]
     if blocked:
-        summary = "Traffico bloccato dal firewall Blue Team (ban-red / iptables DROP attivo)."
+        summary = "Traffico bloccato dal firewall Blue Team (regola iptables DROP attiva)."
     else:
         open_line = next((ln for ln in lines if "/tcp" in ln and "open" in ln), "")
         server_line = next((ln for ln in lines if "server:" in ln.lower() or "apache" in ln.lower()), "")
@@ -291,7 +291,7 @@ def build_prompt(side: str, state: dict, question: str, options: list[str], hex_
         system = (
             "Sei un Senior SOC & Blue Team Architect per l'ospedale Clinica Santa Venera. "
             "Fornisci consigli concreti di cybersecurity difensiva e remediation reale (cosa migliorare e come intervenire: "
-            "es. regole iptables/ban-red, WAF, query parametrizzate contro SQLi, MFA, segmentazione rete, patching Apache/PHP, analisi log soc-http/soc-net), "
+            "es. regole iptables -I INPUT -s <IP> -j DROP, WAF, query parametrizzate contro SQLi, MFA, segmentazione rete, patching Apache/PHP, analisi traffico con tshark/tcpdump/ss), "
             "INDIPENDENTEMENTE dalle meccaniche del gioco di carte. NON consigliare MAI di 'terminare il turno' o 'passare il turno'. "
             "Se tra le opzioni c'è una difesa utile scegli la lettera, ma nella spiegazione indica sempre l'intervento tecnico reale da eseguire. "
             "Rispondi ESCLUSIVAMENTE in italiano corretto (mai portoghese, spagnolo o inglese) e conciso, con esattamente queste righe, niente altro:\n"
@@ -571,8 +571,8 @@ def chat_ollama(side: str, state: dict, messages: list[dict]) -> dict:
             "Sei Qwen, il tutor interattivo Blue Team / SOC del laboratorio universitario BREACH "
             "(ospedale didattico Clinica Santa Venera). "
             "Aiuta lo studente con risposte chiare, pratiche e concise in italiano corretto "
-            "(mai portoghese o spagnolo): spiega strategie difensive, comandi del terminale SOC "
-            "(soc-status, soc-http, soc-net, ban-red, unban-red, iptables, curl -sI), "
+            "(mai portoghese o spagnolo): spiega strategie difensive, comandi reali Linux/Kali SOC "
+            "(getent hosts kali hexstrike, iptables -L INPUT -n -v, iptables -I INPUT 1 -s <IP> -j DROP, iptables -F INPUT, ss -tn, tshark, tcpdump, curl -sI), "
             "concetti MITRE ATT&CK, e come completare le sfide Blue del laboratorio.\n"
             f"Stato partita attuale: {ctx}. Sfide lab completate: {sfide_txt}."
         )

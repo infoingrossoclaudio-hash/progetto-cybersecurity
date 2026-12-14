@@ -117,22 +117,22 @@ function guidaOutputReale(cardId: string, side: PlayerSide): { cmd: string; come
   if (side === 'Blue') {
     if (BLUE_BAN_IDS.has(cid)) {
       return {
-        cmd: 'ban-red (iptables -I INPUT -s <IP_KALI> -j DROP)',
+        cmd: 'iptables -I INPUT 1 -s <IP_KALI> -j DROP',
         comeLeggere:
-          'Contenimento reale: la regola DROP su iptables scarta subito ogni pacchetto dall’IP di Kali. Se Red prova nmap o ping ora andrà in timeout (100% packet loss).',
+          'Contenimento reale: la regola DROP su iptables scarta subito ogni pacchetto dall’IP di Kali/HexStrike. Se Red prova nmap o ping ora andrà in timeout (100% packet loss).',
       };
     }
     if (BLUE_UNBAN_IDS.has(cid)) {
       return {
-        cmd: 'unban-red (iptables -F INPUT)',
+        cmd: 'iptables -F INPUT',
         comeLeggere:
-          'Ripristino del firewall: rimuove le regole di blocco su INPUT così il traffico di laboratorio verso il bersaglio torna consentito.',
+          'Ripristino del firewall: svuota la chain INPUT di iptables così il traffico di laboratorio verso il bersaglio torna consentito.',
       };
     }
     return {
-      cmd: 'soc-status (IP Red + iptables + ss -tn)',
+      cmd: "getent hosts kali hexstrike && iptables -L INPUT -n -v && ss -tn '( sport = :80 )'",
       comeLeggere:
-        'Dashboard SOC sul bersaglio: leggi l’IP reale di Kali, le regole firewall attive (Chain INPUT) e le connessioni TCP aperte sulla porta 80. Puoi anche scrivere soc-http o soc-net per vedere gli attacchi in diretta.',
+        'Comandi reali SOC sul bersaglio: getent risolve gli IP attaccanti, iptables -L mostra le regole firewall attive (Chain INPUT) e ss -tn elenca le connessioni TCP sulla porta 80. Usa tshark o tcpdump per catturare il traffico HTTP/di rete in diretta.',
     };
   }
 
@@ -217,14 +217,14 @@ function guidaOutputReale(cardId: string, side: PlayerSide): { cmd: string; come
     return {
       cmd: 'curl -s -o /dev/null -w "C2 HTTP %{http_code} (%{time_total}s)\\n" http://bersaglio/',
       comeLeggere:
-        'Verifica canale C2 su HTTPS/API: HTTP 200/302 indica che il canale verso il bersaglio è aperto; errore o timeout significa che il firewall del Blue Team (ban-red) ha bloccato il traffico.',
+        'Verifica canale C2 su HTTPS/API: HTTP 200/302 indica che il canale verso il bersaglio è aperto; errore o timeout significa che il firewall del Blue Team (iptables DROP) ha bloccato il traffico.',
     };
   }
   if (cid.startsWith('K6-')) {
     return {
       cmd: 'ping -c 3 bersaglio',
       comeLeggere:
-        'Controllo raggiungibilità del canale: 0% packet loss = bersaglio raggiungibile; 100% packet loss = Blue Team ha bloccato il tuo IP con ban-red!',
+        'Controllo raggiungibilità del canale: 0% packet loss = bersaglio raggiungibile; 100% packet loss = Blue Team ha bloccato il tuo IP con iptables DROP!',
     };
   }
   return {
@@ -1659,7 +1659,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                             onOpenQwenChat(
                               isRed
                                 ? 'Spiegami come affrontare le 4 sfide Red del laboratorio BREACH passo dopo passo.'
-                                : 'Spiegami come completare le 3 sfide Blue SOC (Threat Hunting, ban-red e Audit HTTP).'
+                                : 'Spiegami come completare le 3 sfide Blue SOC (Threat Hunting con getent/tshark, blocco iptables DROP e Audit HTTP).'
                             )
                           }
                           style={{
@@ -1701,7 +1701,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                           {hasSocHuntDone && <span style={{ color: '#3fb950', fontWeight: 700 }}>COMPLETATA ✓</span>}
                         </div>
                         <div style={{ color: '#9aa4af', marginTop: 2 }}>
-                          Usa <code>soc-status</code> o <code>soc-http</code> nel terminale Blue per individuare l&apos;indirizzo IP reale di <code>kali</code> o <code>hexstrike</code>. Premio: <strong>+1 Budget</strong> e area <strong>WEB</strong> ispezionata.
+                          Usa <code>getent hosts kali hexstrike</code> oppure <code>tshark -i any -f &quot;tcp port 80&quot;</code> nel terminale Blue per individuare l&apos;indirizzo IP reale di <code>kali</code> o <code>hexstrike</code>. Premio: <strong>+1 Budget</strong> e area <strong>WEB</strong> ispezionata.
                         </div>
                         {!hasSocHuntDone && (
                           <form
@@ -1748,7 +1748,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                           )}
                         </div>
                         <div style={{ color: '#9aa4af', marginTop: 3 }}>
-                          Esegui <code>ban-red</code> (o <code>iptables -I INPUT -s &lt;IP&gt; -j DROP</code>) nel terminale Blue per bloccare davvero Kali/HexStrike. Premio: <strong>+1 Budget</strong>, rivela <strong>RETE</strong> e <strong>+1 Difesa permanente</strong> su RETE e WEB.
+                          Esegui <code>iptables -I INPUT 1 -s &lt;IP&gt; -j DROP</code> (usando l&apos;IP trovato con <code>getent hosts kali</code>) nel terminale Blue per bloccare davvero Kali/HexStrike. Premio: <strong>+1 Budget</strong>, rivela <strong>RETE</strong> e <strong>+1 Difesa permanente</strong> su RETE e WEB.
                         </div>
                       </div>
 
@@ -2056,7 +2056,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                   <div style={{ color: '#c9d1d9', marginTop: 2 }}>
                     {hexAttack.status === 'blocked'
                       ? 'Le regole iptables del Blue Team hanno respinto la sonda dell\'attaccante.'
-                      : 'Verifica le connessioni e i log HTTP dal terminale SOC con soc-http, soc-net oppure ban-red.'}
+                      : 'Verifica le connessioni e il traffico dal terminale SOC con ss -tn, tshark -i any -f "tcp port 80", tcpdump oppure iptables -I INPUT 1 -s <IP> -j DROP.'}
                   </div>
                 </div>
               )}

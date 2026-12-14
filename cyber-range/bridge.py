@@ -61,7 +61,11 @@ def clear_tmux() -> None:
     subprocess.run(["tmux", "send-keys", "-t", SESSION, "C-c"], check=False)
     if TEAM == "BLUE":
         subprocess.run(["iptables", "-F", "INPUT"], check=False, capture_output=True)
-        banner = "clear && echo '=== BREACH BLUE TEAM (SOC LIVE) — Nuova partita ===' && soc-status"
+        banner = (
+            "clear && echo '=== BREACH BLUE TEAM (SOC LIVE) — Nuova partita ===' "
+            "&& getent hosts kali hexstrike; iptables -L INPUT -n -v --line-numbers; "
+            "ss -tn '( sport = :80 or dport = :80 )'"
+        )
     else:
         banner = "clear && echo '=== BREACH RED TEAM (KALI + MSF) — Nuova partita ==='"
     subprocess.run(["tmux", "send-keys", "-t", SESSION, banner, "C-m"], check=False)
@@ -111,7 +115,11 @@ def verify_firewall() -> dict:
         "verified": verified,
         "blockedIps": blocked,
         "rulesCount": len(rules),
-        "detail": f"DROP attivo su {', '.join(blocked)}" if verified else "Nessuna regola DROP attiva per Kali/HexStrike (esegui ban-red).",
+        "detail": (
+            f"Regola iptables DROP attiva su {', '.join(blocked)}"
+            if verified
+            else "Nessuna regola iptables DROP attiva per Kali/HexStrike (usa: iptables -I INPUT 1 -s <IP> -j DROP)."
+        ),
     }
 
 
@@ -134,7 +142,7 @@ def verify_recon(answer: str) -> dict:
         return {
             "ok": True,
             "verified": False,
-            "detail": "Bersaglio non raggiungibile (controlla se Blue Team ha attivato ban-red!).",
+            "detail": "Bersaglio non raggiungibile (controlla se Blue Team ha attivato una regola iptables DROP!).",
         }
     ver_match = re.search(r"(\d+\.\d+\.\d+)", banner)
     ver = ver_match.group(1).lower() if ver_match else ""
@@ -215,7 +223,7 @@ def verify_sqli(answer: str) -> dict:
         return {
             "ok": True,
             "verified": False,
-            "detail": "Database DVWA non raggiungibile (verifica che breach-db sia attivo e non bloccato da ban-red).",
+            "detail": "Database DVWA non raggiungibile (verifica che breach-db sia attivo e non bloccato da iptables DROP).",
         }
     if ans in ("admin", "admin admin", "password"):
         return {
@@ -249,7 +257,7 @@ def verify_cmdi(answer: str) -> dict:
         return {
             "ok": True,
             "verified": False,
-            "detail": "Bersaglio non raggiungibile (controlla se Blue Team ha attivato ban-red!).",
+            "detail": "Bersaglio non raggiungibile (controlla se Blue Team ha attivato una regola iptables DROP!).",
         }
     expected = ("www-data", "uid=33", "bersaglio", "gid=33")
     verified = bool(ans) and any(tok in ans for tok in expected)
@@ -271,7 +279,7 @@ def verify_lfi(answer: str) -> dict:
         return {
             "ok": True,
             "verified": False,
-            "detail": "Bersaglio non raggiungibile (controlla se Blue Team ha attivato ban-red!).",
+            "detail": "Bersaglio non raggiungibile (controlla se Blue Team ha attivato una regola iptables DROP!).",
         }
     if ans in ("root", "admin", "password"):
         return {
@@ -333,7 +341,7 @@ def verify_soc_hunt(answer: str) -> dict:
         "detail": (
             f"IP sorgente ostile {ans} confermato nella subnet lab!"
             if verified
-            else "IP non corrispondente. Esegui 'soc-status' o 'soc-http' nel terminale Blue per leggere l'IP reale di kali o hexstrike."
+            else "IP non corrispondente. Esegui 'getent hosts kali hexstrike' o 'tshark -i any -f \"tcp port 80\"' nel terminale Blue per leggere l'IP reale."
         ),
     }
 
@@ -395,10 +403,22 @@ def resolve_command(card_id: str) -> str:
     cid = (card_id or "").strip().upper()
     if TEAM == "BLUE":
         if cid in BLUE_BAN_CARDS:
-            return f"echo '=== [BREACH BLUE] Carta {cid}: contenimento attivo ===' && ban-red"
+            return (
+                f"echo '=== [BREACH BLUE] Carta {cid}: contenimento attivo (iptables DROP) ===' && "
+                "for ip in $(getent hosts kali hexstrike | awk '{print $1}'); do "
+                "iptables -C INPUT -s \"$ip\" -j DROP 2>/dev/null || iptables -I INPUT 1 -s \"$ip\" -j DROP; "
+                "done && iptables -L INPUT -n -v --line-numbers"
+            )
         if cid in BLUE_UNBAN_CARDS:
-            return f"echo '=== [BREACH BLUE] Carta {cid}: ripristino servizi ===' && unban-red"
-        return f"echo '=== [BREACH BLUE] Carta {cid}: monitoraggio SOC ===' && soc-status"
+            return (
+                f"echo '=== [BREACH BLUE] Carta {cid}: ripristino firewall (iptables -F INPUT) ===' && "
+                "iptables -F INPUT && iptables -L INPUT -n --line-numbers"
+            )
+        return (
+            f"echo '=== [BREACH BLUE] Carta {cid}: monitoraggio SOC ===' && "
+            "getent hosts kali hexstrike; iptables -L INPUT -n -v --line-numbers; "
+            "ss -tn '( sport = :80 or dport = :80 )'"
+        )
 
     subnet = target_subnet()
     red_map = {

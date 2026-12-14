@@ -284,10 +284,10 @@ function buildLocalFallback(
         titolo: mainSp?.titolo ?? 'Hardening & Contenimento SOC immediato',
         mossa: mainAct
           ? formatActionLabel(mainAct, vista)
-          : 'Intervento SOC: ispeziona soc-http / soc-net e blocca sorgenti ostili con ban-red',
+          : 'Intervento SOC: ispeziona il traffico con tshark/tcpdump e blocca sorgenti ostili con iptables DROP',
         spiegazione:
           mainSp?.perche[0] ??
-          'Rafforza perimetro Web e Rete: verifica richieste sospette su DVWA (soc-http), applica regole iptables/WAF e chiudi servizi esposti non necessari.',
+          'Rafforza perimetro Web e Rete: verifica richieste sospette su DVWA con tshark -i any -f "tcp port 80", applica regole iptables/WAF e chiudi servizi esposti non necessari.',
       },
       strategia_alternativa: {
         titolo: altSp?.titolo ?? 'Miglioramento postura (MFA, Patch & Segmentazione)',
@@ -360,19 +360,19 @@ const CHAT_QUICK_PROMPTS_RED = [
 
 const CHAT_QUICK_PROMPTS_BLUE = [
   'Che difesa mi conviene schierare ora?',
-  'Come trovo l’IP sorgente dal terminale SOC?',
-  'Come uso ban-red e audit HTTP su porta 80?',
+  'Come trovo l’IP sorgente con getent / tshark?',
+  'Come blocco un IP con iptables e faccio audit HTTP?',
   'Quali aree della clinica sono più esposte?',
 ];
 
 function buildLocalChatFallback(text: string, vista: GameVista, side: PlayerSide, nextMoveLabel: string): string {
   const low = text.toLowerCase();
   if (side === 'Blue') {
-    if (low.includes('ip') || low.includes('hunt') || low.includes('soc')) {
-      return 'Nel terminale Blue esegui `soc-status` per leggere gli IP dei container nella rete isolata oppure `soc-http` per osservare le richieste in arrivo sulla porta 80.';
+    if (low.includes('ip') || low.includes('hunt') || low.includes('soc') || low.includes('tshark') || low.includes('getent')) {
+      return 'Nel terminale Blue esegui `getent hosts kali hexstrike` per risolvere gli IP dei container nella rete isolata oppure `tshark -l -i any -f "tcp port 80" -Y "http.request"` per osservare le richieste HTTP in arrivo.';
     }
     if (low.includes('ban') || low.includes('firewall') || low.includes('iptables')) {
-      return 'Esegui `ban-red` nel terminale Blue per applicare la regola `iptables DROP` contro la sorgente ostile, poi clicca VERIFICA FIREWALL nel pannello Sfide.';
+      return 'Esegui `iptables -I INPUT 1 -s <IP> -j DROP` nel terminale Blue contro l’IP trovato con `getent hosts kali`, poi clicca VERIFICA FIREWALL nel pannello Sfide (e `iptables -F INPUT` per ripristinare).';
     }
     if (low.includes('audit') || low.includes('http') || low.includes('cookie')) {
       return 'Esegui `curl -sI http://127.0.0.1/login.php` nel terminale SOC: controlla il banner `Server` e il cookie di sessione `PHPSESSID` (privo di flag HttpOnly/Secure).';
@@ -431,7 +431,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       role: 'assistant',
       text: isRed
         ? 'Ciao! Sono Qwen, il tuo tutor Red Team in BREACH. Chiedimi qualsiasi cosa su Kill Chain, carte, MITRE ATT&CK o sulle 4 sfide del laboratorio Kali.'
-        : 'Ciao! Sono Qwen, il tuo tutor Blue Team / SOC in BREACH. Chiedimi consigli su difese, comandi SOC (soc-status, ban-red, curl) o sulle 3 sfide difensive.',
+        : 'Ciao! Sono Qwen, il tuo tutor Blue Team / SOC in BREACH. Chiedimi consigli su difese, comandi reali Linux/SOC (iptables, ss, tshark, tcpdump, curl) o sulle 3 sfide difensive.',
     },
   ]);
 
@@ -707,7 +707,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
         role: 'assistant',
         text: isRed
           ? 'Ciao! Sono Qwen, il tuo tutor Red Team in BREACH. Chiedimi qualsiasi cosa su Kill Chain, carte, MITRE ATT&CK o sulle 4 sfide del laboratorio Kali.'
-          : 'Ciao! Sono Qwen, il tuo tutor Blue Team / SOC in BREACH. Chiedimi consigli su difese, comandi SOC (soc-status, ban-red, curl) o sulle 3 sfide difensive.',
+          : 'Ciao! Sono Qwen, il tuo tutor Blue Team / SOC in BREACH. Chiedimi consigli su difese, comandi reali Linux/SOC (iptables, ss, tshark, tcpdump, curl) o sulle 3 sfide difensive.',
       },
     ]);
   }, [isRed]);
@@ -904,7 +904,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
           <strong style={{ color: '#ff7b72' }}>ATTACCANTE REALE: HEXSTRIKE AI</strong>
           <p style={{ margin: '6px 0 0' }}>
             {playMode === 'vs_ai' && hexStatus?.ok
-              ? 'Le carte Red dell’IA lanciano sonde reali su bersaglio. Usa soc-status nel terminale Blue e carte di contenimento (ban-red) per bloccarlo davvero.'
+              ? 'Le carte Red dell’IA lanciano sonde reali su bersaglio. Usa getent/ss/tshark nel terminale Blue e regole iptables DROP per bloccarlo davvero.'
               : 'HexStrike AI opera sul laboratorio isolato per simulare traffico offensivo reale contro bersaglio.'}
           </p>
         </div>
@@ -1258,7 +1258,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
                   placeholder={
                     isRed
                       ? 'Scrivi a Qwen (es. Come completo la sfida LFI su DVWA?)...'
-                      : 'Scrivi a Qwen (es. Come leggo i log con soc-http?)...'
+                      : 'Scrivi a Qwen (es. Come leggo il traffico HTTP con tshark?)...'
                   }
                   style={{ flex: 1, fontSize: '0.74rem' }}
                 />

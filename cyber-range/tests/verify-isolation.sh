@@ -38,22 +38,22 @@ else
   fail "T2: breach-hexstrike non raggiunge bersaglio (HTTP ${HEX_DVWA})"
 fi
 
-# T3: Blue ban-red blocca sia Kali sia HexStrike, e unban-red ripristina entrambi
-sudo docker exec breach-blue ban-red >/dev/null
+# T3: Blue iptables DROP blocca sia Kali sia HexStrike, e iptables -F INPUT ripristina entrambi
+sudo docker exec breach-blue sh -c "for ip in \$(getent hosts kali hexstrike | awk '{print \$1}'); do iptables -I INPUT 1 -s \"\$ip\" -j DROP; done" >/dev/null
 KALI_BLOCKED=0
 sudo docker exec breach-kali ping -c 1 -W 2 bersaglio >/dev/null 2>&1 || KALI_BLOCKED=1
 HEX_BLOCKED="$(curl -s -X POST http://127.0.0.1:7685 -H 'Content-Type: application/json' \
   -d "{\"token\":\"${TOKEN}\",\"action\":\"hexstrike_probe\",\"cardId\":\"K1-09\"}" \
   | python3 -c 'import sys,json; d=json.load(sys.stdin); print("1" if d.get("blocked") else "0")' 2>/dev/null || echo 0)"
-sudo docker exec breach-blue unban-red >/dev/null
+sudo docker exec breach-blue iptables -F INPUT >/dev/null
 HEX_RESTORED="$(curl -s -X POST http://127.0.0.1:7685 -H 'Content-Type: application/json' \
   -d "{\"token\":\"${TOKEN}\",\"action\":\"hexstrike_probe\",\"cardId\":\"K1-09\"}" \
   | python3 -c 'import sys,json; d=json.load(sys.stdin); print("1" if (d.get("ok") and not d.get("blocked")) else "0")' 2>/dev/null || echo 0)"
 
 if [ "$KALI_BLOCKED" = "1" ] && [ "$HEX_BLOCKED" = "1" ] && [ "$HEX_RESTORED" = "1" ]; then
-  ok "T3: ban-red blocca realmente Kali e HexStrike (iptables DROP), unban-red ripristina"
+  ok "T3: iptables DROP blocca realmente Kali e HexStrike, iptables -F INPUT ripristina"
 else
-  fail "T3: ban-red/unban-red parziale (kali_blocked=${KALI_BLOCKED}, hex_blocked=${HEX_BLOCKED}, hex_restored=${HEX_RESTORED})"
+  fail "T3: blocco/ripristino iptables parziale (kali_blocked=${KALI_BLOCKED}, hex_blocked=${HEX_BLOCKED}, hex_restored=${HEX_RESTORED})"
 fi
 
 # T4: Enforcement token su /api/red, /api/blue, /api/ai (token errato -> 403)
