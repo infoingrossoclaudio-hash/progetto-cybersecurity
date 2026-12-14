@@ -349,12 +349,12 @@ def verify_http_audit(answer: str) -> dict:
         with urllib.request.urlopen(req, timeout=4.0) as resp:
             server_hdr = str(resp.headers.get("Server", ""))
             powered_hdr = str(resp.headers.get("X-Powered-By", ""))
-            cookie_hdr = str(resp.headers.get("Set-Cookie", ""))
+            cookie_hdr = " ".join(resp.headers.get_all("Set-Cookie") or [])
     except urllib.error.HTTPError as err:
         if err.headers:
             server_hdr = str(err.headers.get("Server", ""))
             powered_hdr = str(err.headers.get("X-Powered-By", ""))
-            cookie_hdr = str(err.headers.get("Set-Cookie", ""))
+            cookie_hdr = " ".join(err.headers.get_all("Set-Cookie") or [])
     except Exception:
         pass
 
@@ -365,6 +365,8 @@ def verify_http_audit(answer: str) -> dict:
     tokens = []
     if "phpsessid" in cookie_hdr.lower() or not cookie_hdr:
         tokens.append("phpsessid")
+    if "security=" in cookie_hdr.lower():
+        tokens.append("security")
     if server_hdr:
         tokens.append(server_hdr.lower())
         m = re.search(r"apache/\d+\.\d+(?:\.\d+)?", server_hdr.lower())
