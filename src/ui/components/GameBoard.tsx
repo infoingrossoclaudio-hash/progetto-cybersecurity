@@ -22,6 +22,7 @@ import { KILL_CHAIN, realeCarta, spiegaCartaSemplice, spiegaMossa } from '../did
 import { calcolaGuida, motivoBloccoRed } from '../killChainGuide';
 import { CoachPanel } from './Didattica';
 import { CreditsModal } from './CreditsModal';
+import { TurnRecapDelta, TurnRecapModal } from './TurnRecapModal';
 import type { TourStepId } from './FirstGameTour';
 import { TerminalEntry } from '../terminalCommands';
 import type { AiCoachQueryEvent, HexStrikeProbeEvent } from '../telemetryExport';
@@ -152,6 +153,35 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   const [showCoach, setShowCoach] = useState(false);
   const [showPauseMenu, setShowPauseMenu] = useState(false);
   const [showCredits, setShowCredits] = useState(false);
+  const [autoTurnRecap, setAutoTurnRecap] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('breach.turnRecap') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const [showTurnRecap, setShowTurnRecap] = useState(false);
+  const [turnRecapDelta, setTurnRecapDelta] = useState<TurnRecapDelta>({
+    fatturatoDelta: 0,
+    violatiDelta: 0,
+    uscitiDelta: 0,
+    recentEvents: [],
+  });
+  const lastRecapTurnKeyRef = useRef<string>('');
+  const recapSnapRef = useRef<{ fatturato: number; violati: number; usciti: number; lastLogId: number }>({
+    fatturato: 25,
+    violati: 0,
+    usciti: 0,
+    lastLogId: 0,
+  });
+  const toggleAutoTurnRecap = (next: boolean) => {
+    setAutoTurnRecap(next);
+    try {
+      localStorage.setItem('breach.turnRecap', next ? 'on' : 'off');
+    } catch {
+      /* ignore */
+    }
+  };
   const [showRealWorld, setShowRealWorld] = useState(true);
   const [hoveredRec, setHoveredRec] = useState(false);
   const [popoverLeft, setPopoverLeft] = useState(12);
@@ -262,6 +292,44 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   );
 
   const isMyTurn = activeActor === viewerSide;
+
+  // Apre automaticamente il Recap di inizio turno quando tocca al giocatore (e calcola delta + eventi dall'ultimo turno)
+  useEffect(() => {
+    const isTurnStartPhase =
+      (viewerSide === 'Blue' && vista.fase === 'TURNO_BLUE') ||
+      (viewerSide === 'Red' && vista.fase === 'TURNO_RED');
+    if (!isMyTurn || !isTurnStartPhase || vista.fase === 'FINE_PARTITA') return;
+    if (tourStepId !== null) return;
+
+    const turnKey = `${vista.round}-${viewerSide}-${vista.threatAgent}-${vista.registro[0]?.id ?? 0}`;
+    if (lastRecapTurnKeyRef.current === turnKey) return;
+    lastRecapTurnKeyRef.current = turnKey;
+
+    const violatiNow = vista.pazienti.filter((p) => p.violato).length;
+    const uscitiNow = vista.pazienti.filter((p) => p.uscito).length;
+    const maxLogId = vista.registro.reduce((m, e) => Math.max(m, e.id), 0);
+    const prev = recapSnapRef.current;
+    const isFreshGame = vista.round === 1 && prev.lastLogId > maxLogId;
+    const baseSnap = isFreshGame ? { fatturato: 25, violati: 0, usciti: 0, lastLogId: 0 } : prev;
+
+    const recentEvents = vista.registro.filter((e) => e.id > baseSnap.lastLogId && e.actor !== 'Sistema');
+    setTurnRecapDelta({
+      fatturatoDelta: vista.fatturato - baseSnap.fatturato,
+      violatiDelta: violatiNow - baseSnap.violati,
+      uscitiDelta: uscitiNow - baseSnap.usciti,
+      recentEvents,
+    });
+    recapSnapRef.current = {
+      fatturato: vista.fatturato,
+      violati: violatiNow,
+      usciti: uscitiNow,
+      lastLogId: maxLogId,
+    };
+
+    if (autoTurnRecap) {
+      setShowTurnRecap(true);
+    }
+  }, [isMyTurn, viewerSide, vista, tourStepId, autoTurnRecap]);
   const lastEntry = vista.registro.length ? vista.registro[vista.registro.length - 1] : null;
   const k1Cards = useMemo(() => RED_CARDS_LIST.filter((c) => c.phase === 1), []);
   const agentCfg = THREAT_AGENTS_CONFIG[vista.threatAgent];
@@ -648,6 +716,18 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               )}
             </svg>
             <span>{isFullscreen ? 'RIMPICCIOLISCI' : 'SCHERMO INTERO'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn-pixel hud-uniform-btn"
+            onClick={() => {
+              soundEngine.playClick();
+              setShowTurnRecap(true);
+            }}
+            title="Apri il recap della situazione (pazienti, fatturato, Kill Chain e ultimi eventi)"
+          >
+            RECAP
           </button>
 
           <button
@@ -1743,6 +1823,20 @@ export const GameBoard: React.FC<GameBoardProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {showTurnRecap && vista.fase !== 'FINE_PARTITA' && vista.fase !== 'RISPOSTA_BLUE' && (
+        <TurnRecapModal
+          vista={vista}
+          viewerSide={viewerSide}
+          delta={turnRecapDelta}
+          autoShow={autoTurnRecap}
+          onToggleAutoShow={toggleAutoTurnRecap}
+          onClose={() => {
+            soundEngine.playClick();
+            setShowTurnRecap(false);
+          }}
+        />
       )}
 
       {showCredits && <CreditsModal onClose={() => setShowCredits(false)} />}

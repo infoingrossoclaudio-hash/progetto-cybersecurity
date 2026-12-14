@@ -5404,3 +5404,337 @@ body,
   color: #ffffff;
   border-color: #60a5fa;
 }
+
+/* ==================== TURN RECAP MODAL ==================== */
+.recap-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 8600;
+  background: rgba(5, 10, 18, 0.78);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.recap-card {
+  width: 100%;
+  max-width: 640px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #0d1421;
+  border: 1px solid #334155;
+  border-top: 3px solid #38bdf8;
+  border-radius: 10px;
+  padding: 16px 18px;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: #e2e8f0;
+}
+
+.recap-card-red {
+  border-top-color: #ef4444;
+}
+
+.recap-card-blue {
+  border-top-color: #38bdf8;
+}
+
+.recap-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #1e293b;
+}
+
+.recap-title {
+  font-family: var(--font-pixel);
+  font-size: 0.9rem;
+  letter-spacing: 0.03em;
+  color: #f8fafc;
+}
+
+.recap-round-meta {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: #94a3b8;
+  background: rgba(30, 41, 59, 0.8);
+  border: 1px solid #334155;
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+
+.recap-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .recap-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.recap-kpi {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.recap-kpi-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.67rem;
+  color: #94a3b8;
+}
+
+.recap-kpi-top strong {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: #f8fafc;
+}
+
+.recap-kpi-sub {
+  font-size: 0.68rem;
+  color: #94a3b8;
+  line-height: 1.35;
+}
+
+.recap-kpi-sub strong {
+  color: #e2e8f0;
+}
+
+.recap-delta-bad {
+  color: #f87171;
+}
+
+.recap-delta-ok {
+  color: #4ade80;
+}
+
+.recap-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.recap-section-title {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+}
+
+.recap-patients-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+@media (max-width: 520px) {
+  .recap-patients-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.recap-patient-chip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid #1e293b;
+  font-size: 0.7rem;
+}
+
+.recap-patient-chip.is-ok {
+  border-left: 3px solid #22c55e;
+}
+
+.recap-patient-chip.is-risk {
+  border-left: 3px solid #f59e0b;
+  background: rgba(120, 53, 15, 0.22);
+}
+
+.recap-patient-chip.is-breached {
+  border-left: 3px solid #fb923c;
+  background: rgba(124, 45, 18, 0.28);
+}
+
+.recap-patient-chip.is-out {
+  border-left: 3px solid #ef4444;
+  background: rgba(127, 29, 29, 0.3);
+  opacity: 0.8;
+}
+
+.recap-patient-name {
+  font-weight: 600;
+  color: #f1f5f9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recap-patient-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.recap-trust {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #86efac;
+}
+
+.recap-patient-chip.is-risk .recap-trust {
+  color: #fcd34d;
+}
+
+.recap-tag-viol {
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(245, 158, 11, 0.22);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+.recap-tag-out {
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.5);
+}
+
+.recap-alert-note {
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: rgba(120, 53, 15, 0.28);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  font-size: 0.69rem;
+  line-height: 1.4;
+}
+
+.recap-vuln-pill {
+  font-size: 0.68rem;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fecaca;
+}
+
+.recap-events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.recap-event-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid #1e293b;
+  font-size: 0.7rem;
+  line-height: 1.38;
+}
+
+.recap-ev-actor {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.recap-ev-red .recap-ev-actor {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+}
+
+.recap-ev-blue .recap-ev-actor {
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+}
+
+.recap-ev-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.recap-ev-body strong {
+  color: #f1f5f9;
+  font-size: 0.71rem;
+}
+
+.recap-ev-body span {
+  color: #94a3b8;
+  font-size: 0.67rem;
+}
+
+.recap-objective-box {
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid #1e293b;
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+
+.recap-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid #1e293b;
+}
+
+.recap-auto-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.68rem;
+  color: #94a3b8;
+  cursor: pointer;
+}
