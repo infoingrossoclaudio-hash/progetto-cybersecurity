@@ -4,6 +4,10 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ## 2026-12-06
 
+### Kill Chain completa obbligatoria (1→7) per vincere & Carte "in parole semplici"
+- **Kill Chain rigorosamente sequenziale (`data/red_cards.json`, `rules.ts`, `reducer.ts`, `GameBoard.tsx`):** rimosse tutte le scorciatoie che saltavano fasi (es. `K1-10 Dirb -> K7-03`, `K2 -> K7`, `K4 -> K7`, `K5 -> K7`). Ora il Red Team deve attraversare e completare **tutte e 7 le fasi in sequenza (`1 → 2 → 3 → 4 → 5 → 6 → 7`)** sia per sbloccare le carte successive (`motivoCartaRed`) sia per ottenere la vittoria (`hasCompletedKillChain` in `checkVictory`). Aggiunto il contatore visivo `KILL CHAIN [1..7]` nella barra superiore della plancia e ricalibrati i Threat Agent su 4.500 partite simulate.
+- **Spiegazioni "in parole semplici" su tutte le 96 carte (`didattica.ts`, `CardView.tsx`, `GameBoard.tsx`, `theme.css`):** ogni carta Red (60) e Blue (36) mostra subito sotto l'icona una traduzione in linguaggio quotidiano, affiancata dalla barra live **Lente Carta** sempre visibile sopra la mano con effetto in partita, contesto reale e pulsante **`SPIEGA CON QWEN`** per chiedere al chatbot una spiegazione da principiante.
+
 ### Chatbot multi-turno con Qwen, +4 nuove sfide CTF/SOC (7 totali) & browser multi-scheda
 - **Chatbot interattivo Qwen (`cyber-range/ai_advisor.py`, `AiAdvisorPanel.tsx`, `GameBoard.tsx`):** aggiunta la modalità `action: "chat"` su Ollama locale (`qwen2.5:3b`) con conversazione multi-turno consapevole dello stato live della partita (nel pieno rispetto dell'isolamento Black-Box Red), quick-prompt contestuali Red/Blue, fallback didattico locale e doppio punto d'accesso: sub-tab **`CHAT QWEN`** in `IA · CHAT QWEN` e pulsante rapido **`CHAT QWEN` / `Chiedi a Qwen`** direttamente dalla barra del terminale e dalle sfide.
 - **Sfide Lab Reale ampliate da 3 a 7 (`cyber-range/bridge.py`, `types.ts`, `rules.ts`, `reducer.ts`, `CyberTerminal.tsx`):**

@@ -12,7 +12,7 @@
     "traces": [],
     "unlocks": [
       "K2-01",
-      "K3-01"
+      "K2-02"
     ],
     "requires_clues": [],
     "requires_vuln": null,
@@ -36,8 +36,8 @@
     "traces": [],
     "unlocks": [
       "K2-01",
-      "K2-06",
-      "K3-01"
+      "K2-02",
+      "K2-06"
     ],
     "requires_clues": [],
     "requires_vuln": null,
@@ -175,7 +175,8 @@
     "score": null,
     "traces": [],
     "unlocks": [
-      "K4-08"
+      "K2-02",
+      "K2-04"
     ],
     "requires_clues": [],
     "requires_vuln": null,
@@ -228,7 +229,6 @@
       "WEB"
     ],
     "unlocks": [
-      "K7-03",
       "K2-04"
     ],
     "requires_clues": [],
@@ -254,8 +254,7 @@
       "WEB"
     ],
     "unlocks": [
-      "K2-04",
-      "K4-03"
+      "K2-04"
     ],
     "requires_clues": [],
     "requires_vuln": null,
@@ -283,8 +282,7 @@
       "WEB"
     ],
     "unlocks": [
-      "K2-04",
-      "K4-04"
+      "K2-04"
     ],
     "requires_clues": [],
     "requires_vuln": null,
@@ -336,8 +334,7 @@
       "FIS"
     ],
     "unlocks": [
-      "K2-03",
-      "K3-06"
+      "K2-03"
     ],
     "requires_clues": [],
     "requires_vuln": null,
@@ -408,8 +405,7 @@
     "traces": [],
     "unlocks": [
       "K3-01",
-      "K3-02",
-      "K7-08"
+      "K3-02"
     ],
     "requires_clues": [
       "I-PERS"
@@ -430,7 +426,8 @@
     "score": null,
     "traces": [],
     "unlocks": [
-      "K3-04"
+      "K3-04",
+      "K3-06"
     ],
     "requires_clues": [
       "I-FIS"
@@ -451,11 +448,8 @@
     "score": null,
     "traces": [],
     "unlocks": [
-      "K4-02",
-      "K4-03",
-      "K4-04",
-      "K4-06",
-      "K4-07"
+      "K3-03",
+      "K3-01"
     ],
     "requires_clues": [],
     "requires_vuln": "SEVERE",
@@ -474,8 +468,9 @@
     "score": null,
     "traces": [],
     "unlocks": [
-      "K4-05",
-      "K7-09"
+      "K3-01",
+      "K3-02",
+      "K3-05"
     ],
     "requires_clues": [],
     "requires_vuln": [
@@ -499,6 +494,7 @@
     "traces": [],
     "unlocks": [
       "K3-05",
+      "K3-06",
       "K3-07"
     ],
     "requires_clues": [
@@ -523,7 +519,8 @@
       "UMANO"
     ],
     "unlocks": [
-      "K4-01"
+      "K4-01",
+      "K4-05"
     ],
     "requires_clues": [
       "I-PERS"
@@ -546,7 +543,8 @@
       "MAIL"
     ],
     "unlocks": [
-      "K4-01"
+      "K4-01",
+      "K4-05"
     ],
     "requires_clues": [
       "I-PERS"
@@ -569,7 +567,13 @@
       "WEB"
     ],
     "unlocks": [
-      "K4-01"
+      "K4-01",
+      "K4-02",
+      "K4-03",
+      "K4-04",
+      "K4-06",
+      "K4-07",
+      "K4-08"
     ],
     "requires_clues": [],
     "requires_vuln": null,
@@ -613,7 +617,10 @@
       "AUTH"
     ],
     "unlocks": [
-      "K4-05"
+      "K4-05",
+      "K4-06",
+      "K4-07",
+      "K4-08"
     ],
     "requires_clues": [
       "I-PERS"
@@ -662,7 +669,8 @@
       "UMANO"
     ],
     "unlocks": [
-      "K5-03"
+      "K4-05",
+      "K4-08"
     ],
     "requires_clues": [
       "I-PERS"
@@ -761,7 +769,6 @@
     ],
     "unlocks": [
       "K5-01",
-      "K7-01",
       "K5-07"
     ],
     "requires_clues": [],
@@ -811,7 +818,6 @@
     ],
     "unlocks": [
       "K5-04",
-      "K6-03",
       "K5-08"
     ],
     "requires_clues": [],
@@ -889,7 +895,6 @@
     ],
     "unlocks": [
       "K5-02",
-      "K7-01",
       "K5-07"
     ],
     "requires_clues": [],
@@ -940,7 +945,6 @@
     ],
     "unlocks": [
       "K6-01",
-      "K7-01",
       "K6-04"
     ],
     "requires_clues": [],
@@ -987,9 +991,7 @@
     ],
     "unlocks": [
       "K6-01",
-      "K6-02",
-      "K7-04",
-      "K7-05"
+      "K6-02"
     ],
     "requires_clues": [],
     "requires_vuln": null,
@@ -1011,8 +1013,8 @@
       "AUTH"
     ],
     "unlocks": [
-      "K5-03",
-      "K6-01"
+      "K6-01",
+      "K6-03"
     ],
     "requires_clues": [],
     "requires_vuln": null,
@@ -1033,7 +1035,6 @@
       "END"
     ],
     "unlocks": [
-      "K5-03",
       "K6-02",
       "K6-05"
     ],
@@ -1059,8 +1060,7 @@
       "WEB"
     ],
     "unlocks": [
-      "K6-04",
-      "K7-01"
+      "K6-04"
     ],
     "requires_clues": [],
     "requires_vuln": null,
@@ -1086,9 +1086,7 @@
       "END"
     ],
     "unlocks": [
-      "K6-04",
-      "K7-02",
-      "K7-03"
+      "K6-04"
     ],
     "requires_clues": [],
     "requires_vuln": null,
@@ -1114,8 +1112,8 @@
       "AUTH"
     ],
     "unlocks": [
-      "K6-05",
-      "K7-04"
+      "K6-03",
+      "K6-05"
     ],
     "requires_clues": [],
     "requires_vuln": null,
@@ -1182,7 +1180,8 @@
       "NET"
     ],
     "unlocks": [
-      "K7-06"
+      "K7-06",
+      "K7-08"
     ],
     "requires_clues": [],
     "requires_vuln": null,
@@ -1236,7 +1235,8 @@
     ],
     "unlocks": [
       "K7-04",
-      "K7-05"
+      "K7-05",
+      "K7-09"
     ],
     "requires_clues": [],
     "requires_vuln": null,

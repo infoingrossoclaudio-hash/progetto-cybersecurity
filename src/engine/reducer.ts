@@ -227,7 +227,7 @@ export function creaStato(options: SetupOptions = {}): GameState {
     state,
     'Sistema',
     'Avvio simulazione BREACH — Clinica Santa Venera',
-    `Attaccante: ${agent} (livello ${cfg.livello}). Obiettivo del Red: ${cfg.winPts} punti attacco oppure Fatturato a zero. Il Blue vince se resiste 10 round.`,
+    `Attaccante: ${agent} (livello ${cfg.livello}). Obiettivo del Red: completare tutte e 7 le fasi della Kill Chain (1→7) e raggiungere ${cfg.winPts} punti attacco (oppure Fatturato a zero). Il Blue vince se resiste 10 round.`,
     'Ogni area della clinica nasconde una falla o una configurazione sicura: va scoperta prima di poterla sfruttare o chiudere.'
   );
 

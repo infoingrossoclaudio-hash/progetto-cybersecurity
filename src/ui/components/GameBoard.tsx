@@ -8,7 +8,7 @@ import {
   VULNS_BY_SIM_ID,
 } from '../../engine/data';
 import { attaccoGiaBloccato, pianificaPercorsi } from '../../engine/planner';
-import { getUnlockedSet } from '../../engine/rules';
+import { fasiCompletateRed, getUnlockedSet } from '../../engine/rules';
 import { AreaId, Categoria, GameAction, GameVista, PlayerSide, TraceId } from '../../engine/types';
 import { CardBackView, CardView } from './CardView';
 import { CyberTerminal } from './CyberTerminal';
@@ -529,17 +529,50 @@ export const GameBoard: React.FC<GameBoardProps> = ({
               <strong className="slim-meter-val">{vista.fatturato}/25</strong>
             </div>
 
-            {/* Compact Attack Meter */}
-            <div className="slim-meter" title={`Obiettivo ${vista.threatAgent}: ${vista.puntiCartelle}/${agentCfg.winPts} attacchi riusciti`}>
-              <span className="slim-meter-lbl" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <IconSkull size={11} />
-                ATTACCHI RIUSCITI
-              </span>
-              <div className="slim-meter-track">
-                <div className="slim-meter-fill fill-red" style={{ width: `${atkPct}%` }} />
-              </div>
-              <strong className="slim-meter-val">{vista.puntiCartelle}/{agentCfg.winPts}</strong>
-            </div>
+            {/* Compact Attack Meter + Kill Chain 1-7 */}
+            {(() => {
+              const fasiDone = fasiCompletateRed(vista.red.catena);
+              return (
+                <div
+                  className="slim-meter"
+                  title={`Obiettivo ${vista.threatAgent}: completare tutte e 7 le fasi della Kill Chain (1→7) e fare ${agentCfg.winPts} pt attacco (${fasiDone.size}/7 fasi, ${vista.puntiCartelle}/${agentCfg.winPts} pt)`}
+                >
+                  <span className="slim-meter-lbl" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <IconSkull size={11} />
+                    KILL CHAIN
+                  </span>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                    {[1, 2, 3, 4, 5, 6, 7].map((p) => {
+                      const ok = fasiDone.has(p);
+                      return (
+                        <span
+                          key={p}
+                          style={{
+                            width: 14,
+                            height: 14,
+                            borderRadius: 3,
+                            fontSize: '0.58rem',
+                            fontFamily: 'var(--font-mono)',
+                            fontWeight: 800,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            background: ok ? '#dc2626' : 'rgba(148,163,184,0.16)',
+                            color: ok ? '#ffffff' : '#64748b',
+                            border: `1px solid ${ok ? '#f87171' : '#334155'}`,
+                          }}
+                        >
+                          {p}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <strong className="slim-meter-val" title={`Punti attacco: ${vista.puntiCartelle}/${agentCfg.winPts}`}>
+                    {fasiDone.size}/7 · {vista.puntiCartelle}/{agentCfg.winPts}pt
+                  </strong>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Active Player Resources (matching Fatturato / Attacchi Riusciti meter style) */}

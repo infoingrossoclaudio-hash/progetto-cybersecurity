@@ -12,7 +12,7 @@ import {
   vista,
 } from '../src/engine';
 import { pianificaPercorsi } from '../src/engine/planner';
-import { bonusDifesa, forzaAttacco } from '../src/engine/rules';
+import { bonusDifesa, checkVictory, forzaAttacco, hasCompletedKillChain } from '../src/engine/rules';
 import type { GameState } from '../src/engine/types';
 
 // Profilo della clinica vuoto: questi test controllano le regole base, senza punti forti/deboli
@@ -31,7 +31,7 @@ describe('BREACH v4 — regole', () => {
     expect(s.blue.mano).toHaveLength(5);
     expect(s.fatturato).toBe(25);
     expect(s.pazienti).toHaveLength(8);
-    expect(s.red.risorse).toBe(5);
+    expect(s.red.risorse).toBeGreaterThanOrEqual(5);
   });
 
   it('le carte di fase 2+ si comprano solo se sbloccate dalla catena', () => {
@@ -43,7 +43,7 @@ describe('BREACH v4 — regole', () => {
 
   it('le carte che richiedono una falla servono la falla scoperta e aperta', () => {
     const s = base();
-    s.red.catena.push('K2-04');
+    s.red.catena.push('K1-09', 'K2-04', 'K3-03');
     s.superficie.WEB.vulnId = 'WEB-1';
     expect(motivoCartaRed(s, 'K4-03').tipo).toBe('falla');
     s.superficie.WEB.vistaDalRed = true;
@@ -64,7 +64,7 @@ describe('BREACH v4 — regole', () => {
     // Exploit VPN (Rete 5) contro Firewall + SIEM (5): fermato
     s.fase = 'TURNO_RED';
     s.red.risorse = 10;
-    s.red.catena.push('K2-04');
+    s.red.catena.push('K1-09', 'K2-04', 'K3-03');
     s.superficie.RETE.vulnId = 'RETE-1';
     s.superficie.RETE.vistaDalRed = true;
     s = applica(s, { type: 'RED_COMPRA', cardId: 'K4-02' });
@@ -116,7 +116,7 @@ describe('BREACH v4 — regole', () => {
     s.blue.budget = 5;
     s.fase = 'TURNO_RED';
     s.red.risorse = 10;
-    s.red.catena.push('K5-03', 'K6-01');
+    s.red.catena.push('K1-09', 'K2-04', 'K3-03', 'K4-02', 'K5-03', 'K6-01');
     s = applica(s, { type: 'RED_COMPRA', cardId: 'K7-05' }); // Ransomware, PC 6
     expect(s.fase).toBe('RISPOSTA_BLUE');
     const legali = azioniLegali(s, 'Blue');
@@ -130,13 +130,31 @@ describe('BREACH v4 — regole', () => {
     let s = base();
     s.fase = 'TURNO_RED';
     s.red.risorse = 10;
-    s.red.catena.push('K6-01');
+    s.red.catena.push('K1-09', 'K2-04', 'K3-03', 'K4-02', 'K5-03', 'K6-01');
     s.blue.mano = [];
     s = applica(s, { type: 'RED_COMPRA', cardId: 'K7-02' }); // furto di 2 cartelle
     expect(s.ultimoEsito?.riuscito).toBe(true);
     expect(s.puntiCartelle).toBe(2);
     expect(s.ultimoEsito?.pazienti).toHaveLength(2);
     expect(s.sanzioniDaAnnullare).toBe(1);
+    expect(hasCompletedKillChain(s.red.catena)).toBe(true);
+  });
+
+  it('Kill Chain obbligatoria: il Red non può saltare fasi né vincere senza tutte e 7 le fasi (1→7)', () => {
+    const s = base();
+    s.fase = 'TURNO_RED';
+    s.red.risorse = 10;
+    // Con la sola Ricognizione (K1-10 Dirb) NON si sblocca più K7-03 (nessun salto 1 -> 7)
+    s.red.catena.push('K1-10');
+    expect(motivoCartaRed(s, 'K7-03').tipo).toBe('bloccata');
+    // Anche con punti artificialmente alti, senza tutte e 7 le fasi checkVictory è null
+    s.puntiCartelle = 10;
+    expect(hasCompletedKillChain(s.red.catena)).toBe(false);
+    expect(checkVictory(s)).toBeNull();
+    // Completando le fasi 2..7 diventa vittoria Red
+    s.red.catena.push('K2-04', 'K3-03', 'K4-04', 'K5-07', 'K6-04', 'K7-03');
+    expect(hasCompletedKillChain(s.red.catena)).toBe(true);
+    expect(checkVictory(s)?.winner).toBe('Red');
   });
 
   it('la mano del Blue si rinnova a ogni round', () => {

@@ -165,7 +165,7 @@ describe('Telemetria sperimentale JSON (paper export)', () => {
     );
     st.superficie.RETE.vulnId = 'RETE-1';
     st.superficie.RETE.vistaDalRed = true;
-    st.red.catena.push('K1-09', 'K2-04');
+    st.red.catena.push('K1-09', 'K2-04', 'K3-03');
     st = applica(st, { type: 'BLUE_TERMINA_TURNO' });
     st.red.risorse = 10;
 

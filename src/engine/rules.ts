@@ -33,6 +33,22 @@ export function getUnlockedSet(catena: string[]): Set<string> {
   return unlocked;
 }
 
+/** Restituisce l'insieme delle fasi della Kill Chain (1..7) già completate dal Red. */
+export function fasiCompletateRed(catena: string[]): Set<number> {
+  const fasi = new Set<number>();
+  for (const cid of catena) {
+    const p = RED_CARDS[cid]?.phase;
+    if (p) fasi.add(p);
+  }
+  return fasi;
+}
+
+/** True solo quando il Red ha completato tutte e 7 le fasi della Cyber Kill Chain (1 -> 7). */
+export function hasCompletedKillChain(catena: string[]): boolean {
+  const fasi = fasiCompletateRed(catena);
+  return [1, 2, 3, 4, 5, 6, 7].every((p) => fasi.has(p));
+}
+
 export type MotivoBlocco =
   | { tipo: 'ok' }
   | { tipo: 'bloccata'; serve: string[] }
@@ -49,6 +65,12 @@ export function motivoCartaRed(state: GameState, cardId: string): MotivoBlocco {
   const c = RED_CARDS[cardId];
   if (!c || c.phase < 2) return { tipo: 'bloccata', serve: [] };
   if (state.red.catena.includes(cardId) && c.phase < 7) return { tipo: 'gia_in_catena' };
+  const fasi = fasiCompletateRed(state.red.catena);
+  for (let p = 1; p < c.phase; p++) {
+    if (!fasi.has(p)) {
+      return { tipo: 'bloccata', serve: RED_CARDS_LIST.filter((x) => x.phase === p).map((x) => x.id) };
+    }
+  }
   const unl = getUnlockedSet(state.red.catena);
   if (!unl.has(cardId)) {
     return { tipo: 'bloccata', serve: RED_CARDS_LIST.filter((x) => x.unlocks.includes(cardId)).map((x) => x.id) };
@@ -280,10 +302,19 @@ export function azioniLegali(state: GameState, player: PlayerSide): GameAction[]
 }
 
 export function checkVictory(state: GameState): { winner: PlayerSide; cause: string } | null {
-  if (state.fatturato <= 0) return { winner: 'Red', cause: 'Il Fatturato della clinica è arrivato a zero.' };
+  if (!hasCompletedKillChain(state.red.catena)) return null;
+  if (state.fatturato <= 0) {
+    return {
+      winner: 'Red',
+      cause: "Il Red ha completato l'intera Kill Chain (Fasi 1–7) azzerando il Fatturato della clinica.",
+    };
+  }
   const target = THREAT_AGENTS_CONFIG[state.threatAgent].winPts;
   if (state.puntiCartelle >= target) {
-    return { winner: 'Red', cause: `Il Red ha raggiunto ${state.puntiCartelle} punti attacco su ${target}.` };
+    return {
+      winner: 'Red',
+      cause: `Il Red ha completato l'intera Kill Chain (Fasi 1–7) raggiungendo ${state.puntiCartelle} punti attacco su ${target}.`,
+    };
   }
   return null;
 }
