@@ -100,6 +100,7 @@ interface CyberTerminalProps {
   /** False quando un altro tab destro (AI Coach, Pazienti, Log...) è attivo: nasconde gli iframe senza smontarli. */
   isTabActive?: boolean;
   onHexStrikeProbeEvent?: (ev: HexStrikeProbeEvent) => void;
+  onOpenQwenChat?: (prompt?: string) => void;
   labChallengesCompleted?: LabChallengeId[];
   onLabChallengeVerified?: (challengeId: LabChallengeId, detail?: string) => void;
   terminalLoggedIn?: boolean;
@@ -252,6 +253,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   onToggleWide,
   isTabActive = true,
   onHexStrikeProbeEvent,
+  onOpenQwenChat,
   labChallengesCompleted = [],
   onLabChallengeVerified,
   terminalLoggedIn = false,
@@ -277,6 +279,10 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
   const [showChallenges, setShowChallenges] = useState(false);
   const [reconAnswer, setReconAnswer] = useState('');
   const [sqliAnswer, setSqliAnswer] = useState('');
+  const [cmdiAnswer, setCmdiAnswer] = useState('');
+  const [lfiAnswer, setLfiAnswer] = useState('');
+  const [socHuntAnswer, setSocHuntAnswer] = useState('');
+  const [httpAuditAnswer, setHttpAuditAnswer] = useState('');
   const [showSqliHint, setShowSqliHint] = useState(false);
   const [challengeBusy, setChallengeBusy] = useState<string | null>(null);
   const [challengeFeedback, setChallengeFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
@@ -346,22 +352,36 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
     : `${labBase}/api/ai`;
 
   const hasFwDone = labChallengesCompleted.includes('BLUE_FIREWALL_ACTIVE');
+  const hasSocHuntDone = labChallengesCompleted.includes('BLUE_SOC_THREAT_HUNT');
+  const hasHttpAuditDone = labChallengesCompleted.includes('BLUE_HTTP_AUDIT');
   const hasReconDone = labChallengesCompleted.includes('RED_RECON_VERIFIED');
   const hasSqliDone = labChallengesCompleted.includes('RED_DVWA_SQLI');
-  const sideChallengesDone = isRed ? Number(hasReconDone) + Number(hasSqliDone) : Number(hasFwDone);
-  const sideChallengesTotal = isRed ? 2 : 1;
+  const hasCmdiDone = labChallengesCompleted.includes('RED_DVWA_CMDI');
+  const hasLfiDone = labChallengesCompleted.includes('RED_DVWA_LFI');
+  const sideChallengesDone = isRed
+    ? Number(hasReconDone) + Number(hasSqliDone) + Number(hasCmdiDone) + Number(hasLfiDone)
+    : Number(hasSocHuntDone) + Number(hasFwDone) + Number(hasHttpAuditDone);
+  const sideChallengesTotal = isRed ? 4 : 3;
 
   const verifyLabChallenge = async (challengeId: LabChallengeId) => {
     setChallengeBusy(challengeId);
     setChallengeFeedback(null);
     try {
-      const url = challengeId === 'BLUE_FIREWALL_ACTIVE' ? blueApiUrl : redApiUrl;
-      const body =
-        challengeId === 'BLUE_FIREWALL_ACTIVE'
-          ? { action: 'verify_firewall', token: 'breach' }
-          : challengeId === 'RED_RECON_VERIFIED'
-            ? { action: 'verify_recon', answer: reconAnswer, token: 'breach' }
-            : { action: 'verify_sqli', answer: sqliAnswer, token: 'breach' };
+      const isBlueChallenge =
+        challengeId === 'BLUE_FIREWALL_ACTIVE' ||
+        challengeId === 'BLUE_SOC_THREAT_HUNT' ||
+        challengeId === 'BLUE_HTTP_AUDIT';
+      const url = isBlueChallenge ? blueApiUrl : redApiUrl;
+      const bodyMap: Record<LabChallengeId, Record<string, string>> = {
+        BLUE_FIREWALL_ACTIVE: { action: 'verify_firewall', token: 'breach' },
+        BLUE_SOC_THREAT_HUNT: { action: 'verify_soc_hunt', answer: socHuntAnswer, token: 'breach' },
+        BLUE_HTTP_AUDIT: { action: 'verify_http_audit', answer: httpAuditAnswer, token: 'breach' },
+        RED_RECON_VERIFIED: { action: 'verify_recon', answer: reconAnswer, token: 'breach' },
+        RED_DVWA_SQLI: { action: 'verify_sqli', answer: sqliAnswer, token: 'breach' },
+        RED_DVWA_CMDI: { action: 'verify_cmdi', answer: cmdiAnswer, token: 'breach' },
+        RED_DVWA_LFI: { action: 'verify_lfi', answer: lfiAnswer, token: 'breach' },
+      };
+      const body = bodyMap[challengeId];
       const r = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1458,6 +1478,17 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
           >
             SFIDE {sideChallengesDone}/{sideChallengesTotal}
           </button>
+          {onOpenQwenChat && (
+            <button
+              type="button"
+              className="dk-pill"
+              onClick={() => onOpenQwenChat()}
+              title="Apri la chat libera con Qwen (tutor AI locale)"
+              style={{ borderColor: '#7c3aed', color: '#c4b5fd' }}
+            >
+              CHAT QWEN
+            </button>
+          )}
           <button
             type="button"
             className={`dk-pill ${noteOn ? 'on' : ''}`}
@@ -1603,7 +1634,7 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                 <div
                   style={{
                     flexShrink: 0,
-                    maxHeight: 220,
+                    maxHeight: 280,
                     overflowY: 'auto',
                     padding: '8px 10px',
                     background: '#11161f',
@@ -1616,49 +1647,146 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                     gap: 8,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                     <strong style={{ color: '#e3b341', letterSpacing: '0.03em' }}>
-                      SFIDE LAB REALE (CLOSED-LOOP: LAB → GIOCO)
+                      SFIDE LAB REALE ({sideChallengesDone}/{sideChallengesTotal} · CLOSED-LOOP)
                     </strong>
-                    <button
-                      type="button"
-                      onClick={() => setShowChallenges(false)}
-                      style={{
-                        background: 'none',
-                        border: '1px solid #444c56',
-                        borderRadius: 3,
-                        color: '#9aa4af',
-                        fontSize: '0.6rem',
-                        padding: '1px 6px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Chiudi
-                    </button>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      {onOpenQwenChat && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenQwenChat(
+                              isRed
+                                ? 'Spiegami come affrontare le 4 sfide Red del laboratorio BREACH passo dopo passo.'
+                                : 'Spiegami come completare le 3 sfide Blue SOC (Threat Hunting, ban-red e Audit HTTP).'
+                            )
+                          }
+                          style={{
+                            background: 'rgba(124,58,237,0.18)',
+                            border: '1px solid #7c3aed',
+                            borderRadius: 3,
+                            color: '#c4b5fd',
+                            fontSize: '0.58rem',
+                            padding: '1px 6px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Chiedi a Qwen
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowChallenges(false)}
+                        style={{
+                          background: 'none',
+                          border: '1px solid #444c56',
+                          borderRadius: 3,
+                          color: '#9aa4af',
+                          fontSize: '0.6rem',
+                          padding: '1px 6px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Chiudi
+                      </button>
+                    </div>
                   </div>
 
                   {!isRed ? (
-                    <div style={{ padding: '6px 8px', background: '#0c1320', border: '1px solid #2f6ea5', borderRadius: 4 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                        <strong style={{ color: '#79c0ff' }}>1. Contenimento Firewall reale (`iptables`)</strong>
-                        {hasFwDone ? (
-                          <span style={{ color: '#3fb950', fontWeight: 700 }}>COMPLETATA ✓</span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn-pixel btn-blue"
-                            disabled={challengeBusy !== null}
-                            onClick={() => void verifyLabChallenge('BLUE_FIREWALL_ACTIVE')}
-                            style={{ padding: '2px 8px', fontSize: '0.62rem' }}
+                    <>
+                      <div style={{ padding: '6px 8px', background: '#0c1320', border: '1px solid #2f6ea5', borderRadius: 4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                          <strong style={{ color: '#79c0ff' }}>1. Threat Hunting SOC — Trova IP sorgente</strong>
+                          {hasSocHuntDone && <span style={{ color: '#3fb950', fontWeight: 700 }}>COMPLETATA ✓</span>}
+                        </div>
+                        <div style={{ color: '#9aa4af', marginTop: 2 }}>
+                          Usa <code>soc-status</code> o <code>soc-http</code> nel terminale Blue per individuare l&apos;indirizzo IP reale di <code>kali</code> o <code>hexstrike</code>. Premio: <strong>+1 Budget</strong> e area <strong>WEB</strong> ispezionata.
+                        </div>
+                        {!hasSocHuntDone && (
+                          <form
+                            onSubmit={(ev) => {
+                              ev.preventDefault();
+                              void verifyLabChallenge('BLUE_SOC_THREAT_HUNT');
+                            }}
+                            style={{ display: 'flex', gap: 5, marginTop: 5 }}
                           >
-                            {challengeBusy === 'BLUE_FIREWALL_ACTIVE' ? 'VERIFICO...' : 'VERIFICA FIREWALL'}
-                          </button>
+                            <input
+                              className="pp-input"
+                              value={socHuntAnswer}
+                              onChange={(ev) => setSocHuntAnswer(ev.target.value)}
+                              placeholder="Es. 172.x.0.x"
+                              style={{ flex: 1, fontSize: '0.68rem', padding: '3px 6px' }}
+                            />
+                            <button
+                              type="submit"
+                              className="btn-pixel btn-blue"
+                              disabled={challengeBusy !== null || !socHuntAnswer.trim()}
+                              style={{ padding: '2px 8px', fontSize: '0.62rem' }}
+                            >
+                              {challengeBusy === 'BLUE_SOC_THREAT_HUNT' ? '...' : 'VERIFICA IP'}
+                            </button>
+                          </form>
                         )}
                       </div>
-                      <div style={{ color: '#9aa4af', marginTop: 3 }}>
-                        Esegui <code>ban-red</code> (o <code>iptables -I INPUT -s &lt;IP&gt; -j DROP</code>) nel terminale Blue per bloccare davvero Kali/HexStrike. Premio: <strong>+1 Budget</strong>, rivela <strong>RETE</strong> e <strong>+1 Difesa permanente</strong> su RETE e WEB.
+
+                      <div style={{ padding: '6px 8px', background: '#0c1320', border: '1px solid #2f6ea5', borderRadius: 4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                          <strong style={{ color: '#79c0ff' }}>2. Contenimento Firewall reale (`iptables`)</strong>
+                          {hasFwDone ? (
+                            <span style={{ color: '#3fb950', fontWeight: 700 }}>COMPLETATA ✓</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn-pixel btn-blue"
+                              disabled={challengeBusy !== null}
+                              onClick={() => void verifyLabChallenge('BLUE_FIREWALL_ACTIVE')}
+                              style={{ padding: '2px 8px', fontSize: '0.62rem' }}
+                            >
+                              {challengeBusy === 'BLUE_FIREWALL_ACTIVE' ? 'VERIFICO...' : 'VERIFICA FIREWALL'}
+                            </button>
+                          )}
+                        </div>
+                        <div style={{ color: '#9aa4af', marginTop: 3 }}>
+                          Esegui <code>ban-red</code> (o <code>iptables -I INPUT -s &lt;IP&gt; -j DROP</code>) nel terminale Blue per bloccare davvero Kali/HexStrike. Premio: <strong>+1 Budget</strong>, rivela <strong>RETE</strong> e <strong>+1 Difesa permanente</strong> su RETE e WEB.
+                        </div>
                       </div>
-                    </div>
+
+                      <div style={{ padding: '6px 8px', background: '#0c1320', border: '1px solid #2f6ea5', borderRadius: 4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                          <strong style={{ color: '#79c0ff' }}>3. Audit &amp; Hardening HTTP (Porta 80)</strong>
+                          {hasHttpAuditDone && <span style={{ color: '#3fb950', fontWeight: 700 }}>COMPLETATA ✓</span>}
+                        </div>
+                        <div style={{ color: '#9aa4af', marginTop: 2 }}>
+                          Ispeziona <code>curl -sI http://127.0.0.1/login.php</code> e identifica il cookie di sessione non protetto (es. <code>PHPSESSID</code>) o il banner <code>Server</code> esposto (oppure configura una regola <code>iptables</code> su <code>--dport 80</code>). Premio: <strong>+1 Budget</strong>, rivela <strong>IOT</strong> e <strong>+1 Difesa</strong> su WEB e ACCESSI.
+                        </div>
+                        {!hasHttpAuditDone && (
+                          <form
+                            onSubmit={(ev) => {
+                              ev.preventDefault();
+                              void verifyLabChallenge('BLUE_HTTP_AUDIT');
+                            }}
+                            style={{ display: 'flex', gap: 5, marginTop: 5 }}
+                          >
+                            <input
+                              className="pp-input"
+                              value={httpAuditAnswer}
+                              onChange={(ev) => setHttpAuditAnswer(ev.target.value)}
+                              placeholder="Cookie o header esposto (es. PHPSESSID)"
+                              style={{ flex: 1, fontSize: '0.68rem', padding: '3px 6px' }}
+                            />
+                            <button
+                              type="submit"
+                              className="btn-pixel btn-blue"
+                              disabled={challengeBusy !== null}
+                              style={{ padding: '2px 8px', fontSize: '0.62rem' }}
+                            >
+                              {challengeBusy === 'BLUE_HTTP_AUDIT' ? '...' : 'VERIFICA AUDIT'}
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    </>
                   ) : (
                     <>
                       <div style={{ padding: '6px 8px', background: '#1a1114', border: '1px solid #b93832', borderRadius: 4 }}>
@@ -1761,6 +1889,120 @@ export const CyberTerminal: React.FC<CyberTerminalProps> = ({
                               style={{ padding: '2px 8px', fontSize: '0.62rem' }}
                             >
                               {challengeBusy === 'RED_DVWA_SQLI' ? '...' : 'VERIFICA SQLi'}
+                            </button>
+                          </form>
+                        )}
+                      </div>
+
+                      <div style={{ padding: '6px 8px', background: '#1a1114', border: '1px solid #b93832', borderRadius: 4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                          <strong style={{ color: '#ff7b72' }}>3. Command Injection su DVWA (CWE-78)</strong>
+                          {hasCmdiDone ? (
+                            <span style={{ color: '#3fb950', fontWeight: 700 }}>COMPLETATA ✓</span>
+                          ) : (
+                            onOpenQwenChat && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenQwenChat('Come funziona il modulo Command Injection di DVWA e come verifico l’utente di sistema del container bersaglio?')
+                                }
+                                style={{
+                                  background: 'none',
+                                  border: '1px solid #7c3aed',
+                                  borderRadius: 3,
+                                  color: '#c4b5fd',
+                                  fontSize: '0.58rem',
+                                  padding: '1px 5px',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Aiuto Qwen
+                              </button>
+                            )
+                          )}
+                        </div>
+                        <div style={{ color: '#9aa4af', marginTop: 2 }}>
+                          Nel modulo DVWA <code>/vulnerabilities/exec/</code> (<code>security=low</code>), scopri l&apos;utente del processo web o l&apos;hostname del container <code>bersaglio</code>. Premio: <strong>+2 Risorse</strong>, rivela <strong>IOT</strong> e <strong>+1 Forza</strong> sugli attacchi PC.
+                        </div>
+                        {!hasCmdiDone && (
+                          <form
+                            onSubmit={(ev) => {
+                              ev.preventDefault();
+                              void verifyLabChallenge('RED_DVWA_CMDI');
+                            }}
+                            style={{ display: 'flex', gap: 5, marginTop: 5 }}
+                          >
+                            <input
+                              className="pp-input"
+                              value={cmdiAnswer}
+                              onChange={(ev) => setCmdiAnswer(ev.target.value)}
+                              placeholder="Utente web o hostname del target"
+                              style={{ flex: 1, fontSize: '0.68rem', padding: '3px 6px' }}
+                            />
+                            <button
+                              type="submit"
+                              className="btn-pixel btn-red"
+                              disabled={challengeBusy !== null || !cmdiAnswer.trim()}
+                              style={{ padding: '2px 8px', fontSize: '0.62rem' }}
+                            >
+                              {challengeBusy === 'RED_DVWA_CMDI' ? '...' : 'VERIFICA'}
+                            </button>
+                          </form>
+                        )}
+                      </div>
+
+                      <div style={{ padding: '6px 8px', background: '#1a1114', border: '1px solid #b93832', borderRadius: 4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                          <strong style={{ color: '#ff7b72' }}>4. File Inclusion / LFI su DVWA (CWE-22)</strong>
+                          {hasLfiDone ? (
+                            <span style={{ color: '#3fb950', fontWeight: 700 }}>COMPLETATA ✓</span>
+                          ) : (
+                            onOpenQwenChat && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenQwenChat('Spiegami il modulo File Inclusion (LFI) di DVWA e quali account di servizio si trovano sul sistema Linux.')
+                                }
+                                style={{
+                                  background: 'none',
+                                  border: '1px solid #7c3aed',
+                                  borderRadius: 3,
+                                  color: '#c4b5fd',
+                                  fontSize: '0.58rem',
+                                  padding: '1px 5px',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Aiuto Qwen
+                              </button>
+                            )
+                          )}
+                        </div>
+                        <div style={{ color: '#9aa4af', marginTop: 2 }}>
+                          Nel modulo DVWA <code>/vulnerabilities/fi/</code> (<code>security=low</code>), individua un account di servizio Debian (diverso da <code>root</code>) presente nel file utenti di sistema. Premio: <strong>+1 Risorsa</strong>, rivela <strong>RETE</strong> e <strong>+1 Forza</strong> sugli attacchi DATI.
+                        </div>
+                        {!hasLfiDone && (
+                          <form
+                            onSubmit={(ev) => {
+                              ev.preventDefault();
+                              void verifyLabChallenge('RED_DVWA_LFI');
+                            }}
+                            style={{ display: 'flex', gap: 5, marginTop: 5 }}
+                          >
+                            <input
+                              className="pp-input"
+                              value={lfiAnswer}
+                              onChange={(ev) => setLfiAnswer(ev.target.value)}
+                              placeholder="Account di servizio (diverso da root)"
+                              style={{ flex: 1, fontSize: '0.68rem', padding: '3px 6px' }}
+                            />
+                            <button
+                              type="submit"
+                              className="btn-pixel btn-red"
+                              disabled={challengeBusy !== null || !lfiAnswer.trim()}
+                              style={{ padding: '2px 8px', fontSize: '0.62rem' }}
+                            >
+                              {challengeBusy === 'RED_DVWA_LFI' ? '...' : 'VERIFICA LFI'}
                             </button>
                           </form>
                         )}

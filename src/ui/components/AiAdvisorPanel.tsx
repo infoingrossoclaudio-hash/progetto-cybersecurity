@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BLUE_CARDS, RED_CARDS, THREAT_AGENTS_CONFIG } from '../../engine/data';
 import { MITRE_BLUE, MITRE_RED } from '../../engine/mitre';
 import { AREAS, GameAction, GameVista, PlayerSide } from '../../engine/types';
@@ -51,12 +51,22 @@ interface HexStrikeProbeResult {
   error?: string;
 }
 
+interface ChatMessage {
+  id: number;
+  role: 'user' | 'assistant';
+  text: string;
+  model?: string;
+  elapsedSec?: number;
+  isFallback?: boolean;
+}
+
 interface AiAdvisorPanelProps {
   vista: GameVista;
   legal: GameAction[];
   viewerSide: PlayerSide;
   playMode?: 'vs_ai' | 'hotseat' | 'online';
   activeSection?: 'ask' | 'hexstrike';
+  chatRequest?: { id: number; prompt?: string } | null;
   recommendedAction: GameAction | null;
   onLlmRecommendation?: (action: GameAction | null) => void;
   onApplyAction?: (action: GameAction) => void;
@@ -341,12 +351,50 @@ function matchAdviceToLegal(mossaText: string | undefined, legal: GameAction[], 
   return null;
 }
 
+const CHAT_QUICK_PROMPTS_RED = [
+  'Quale carta mi conviene giocare ora?',
+  'Come completo le sfide sul cyber range?',
+  'Spiegami la fase attuale della Kill Chain',
+  'Perché un attacco viene bloccato da Blue?',
+];
+
+const CHAT_QUICK_PROMPTS_BLUE = [
+  'Che difesa mi conviene schierare ora?',
+  'Come trovo l’IP sorgente dal terminale SOC?',
+  'Come uso ban-red e audit HTTP su porta 80?',
+  'Quali aree della clinica sono più esposte?',
+];
+
+function buildLocalChatFallback(text: string, vista: GameVista, side: PlayerSide, nextMoveLabel: string): string {
+  const low = text.toLowerCase();
+  if (side === 'Blue') {
+    if (low.includes('ip') || low.includes('hunt') || low.includes('soc')) {
+      return 'Nel terminale Blue esegui `soc-status` per leggere gli IP dei container nella rete isolata oppure `soc-http` per osservare le richieste in arrivo sulla porta 80.';
+    }
+    if (low.includes('ban') || low.includes('firewall') || low.includes('iptables')) {
+      return 'Esegui `ban-red` nel terminale Blue per applicare la regola `iptables DROP` contro la sorgente ostile, poi clicca VERIFICA FIREWALL nel pannello Sfide.';
+    }
+    if (low.includes('audit') || low.includes('http') || low.includes('cookie')) {
+      return 'Esegui `curl -sI http://127.0.0.1/login.php` nel terminale SOC: controlla il banner `Server` e il cookie di sessione `PHPSESSID` (privo di flag HttpOnly/Secure).';
+    }
+    return `Round ${vista.round} (Budget ${vista.blue.budget}): consiglio prioritario ${nextMoveLabel || 'rafforza le aree scoperte e monitora il SOC'}. Puoi chiedermi consigli su carte, MITRE ATT&CK o comandi del terminale Blue.`;
+  }
+  if (low.includes('sfid') || low.includes('dvwa') || low.includes('lab') || low.includes('sqli')) {
+    return 'Apri il pannello SFIDE nel terminale Kali per vedere i 4 obiettivi didattici (Recon, SQLi, Command Injection, File Inclusion) con i relativi suggerimenti e i bonus permanenti in partita.';
+  }
+  if (low.includes('blocc') || low.includes('difes')) {
+    return 'Quando Blue ha già blindato una categoria (difesa >= forza attacco), cambia vettore verso un’area scoperta o usa X-Force / bonus sfide per superare la soglia difensiva.';
+  }
+  return `Round ${vista.round} (Risorse ${vista.red.risorse}, catena: ${vista.red.catena.length ? vista.red.catena.join(' → ') : 'inizio'}): prossimo passo consigliato ${nextMoveLabel || 'avanza nella Kill Chain'}. Chiedimi pure dettagli su carte, MITRE ATT&CK o sfide lab!`;
+}
+
 export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
   vista,
   legal,
   viewerSide,
   playMode = 'vs_ai',
   activeSection,
+  chatRequest = null,
   recommendedAction,
   onLlmRecommendation,
   onApplyAction,
@@ -357,6 +405,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
 }) => {
   const isRed = viewerSide === 'Red';
   const [aiSubTab, setAiSubTab] = useState<'ask' | 'hexstrike'>('ask');
+  const [askMode, setAskMode] = useState<'strategy' | 'chat'>('strategy');
   const section = activeSection ?? aiSubTab;
   const [onlineModel, setOnlineModel] = useState<string | null>(null);
   const [hexStatus, setHexStatus] = useState<HexStrikeStatus | null>(null);
@@ -369,6 +418,22 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
   const [question, setQuestion] = useState('');
   const [advice, setAdvice] = useState<AiAdvice | null>(null);
   const [meta, setMeta] = useState<{ source: 'llm' | 'fallback'; model?: string; elapsedSec?: number; note?: string } | null>(null);
+
+  // Stato Chatbot multi-turno Qwen
+  const nextChatIdRef = useRef<number>(2);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const handledReqIdRef = useRef<number>(0);
+  const [chatInput, setChatInput] = useState('');
+  const [chatBusy, setChatBusy] = useState(false);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(() => [
+    {
+      id: 1,
+      role: 'assistant',
+      text: isRed
+        ? 'Ciao! Sono Qwen, il tuo tutor Red Team in BREACH. Chiedimi qualsiasi cosa su Kill Chain, carte, MITRE ATT&CK o sulle 4 sfide del laboratorio Kali.'
+        : 'Ciao! Sono Qwen, il tuo tutor Blue Team / SOC in BREACH. Chiedimi consigli su difese, comandi SOC (soc-status, ban-red, curl) o sulle 3 sfide difensive.',
+    },
+  ]);
 
   const aiUrl = useMemo(() => {
     let base = DEFAULT_LAB_BASE;
@@ -633,6 +698,124 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       setLoading(false);
     }
   };
+
+  // Resetta la chat di benvenuto quando cambia lato visualizzato (evita leak Red <-> Blue in hotseat)
+  useEffect(() => {
+    setChatMessages([
+      {
+        id: nextChatIdRef.current++,
+        role: 'assistant',
+        text: isRed
+          ? 'Ciao! Sono Qwen, il tuo tutor Red Team in BREACH. Chiedimi qualsiasi cosa su Kill Chain, carte, MITRE ATT&CK o sulle 4 sfide del laboratorio Kali.'
+          : 'Ciao! Sono Qwen, il tuo tutor Blue Team / SOC in BREACH. Chiedimi consigli su difese, comandi SOC (soc-status, ban-red, curl) o sulle 3 sfide difensive.',
+      },
+    ]);
+  }, [isRed]);
+
+  const sendChatMessage = useCallback(
+    async (rawText: string) => {
+      const text = rawText.trim();
+      if (!text || chatBusy) return;
+      const userMsg: ChatMessage = { id: nextChatIdRef.current++, role: 'user', text };
+      const historyForApi = [...chatMessages.slice(-7), userMsg].map((m) => ({ role: m.role, content: m.text }));
+      setChatMessages((prev) => [...prev, userMsg]);
+      setChatInput('');
+      setChatBusy(true);
+
+      const agentCfg = THREAT_AGENTS_CONFIG[vista.threatAgent];
+      const aree = AREAS.map((a) => {
+        const s = vista.superficie[a];
+        const v = isRed ? s.vistaDalRed : s.vistaDalBlue;
+        if (!v) return `${a}: sconosciuta`;
+        if (s.chiusa) return `${a}: CHIUSA`;
+        return `${a}: ${s.vulnId === 'SAFE' ? 'sicura' : `SCOPERTA (${s.vulnId})`}`;
+      }).join(' | ');
+      const difeseNoteRed = isRed ? riepilogoDifeseNoteRed(vista) : [];
+      const nextStepAct = isRed ? azionePerPasso(percorsi.principale, legal) ?? recommendedAction : recommendedAction;
+      const nextMoveLabel = nextStepAct ? formatActionLabel(nextStepAct, vista) : '';
+
+      const chatState = {
+        round: vista.round,
+        fase: vista.fase,
+        fatturato: vista.fatturato,
+        puntiCartelle: vista.puntiCartelle,
+        winPts: agentCfg.winPts,
+        risorse: vista.red.risorse,
+        catena: vista.red.catena.map((id) => `${id} ${RED_CARDS[id]?.name ?? ''}`),
+        budget: vista.blue.budget,
+        difeseAttive: isRed
+          ? []
+          : vista.blue.slot
+              .filter((s) => s.id)
+              .map((s) => `${s.id} ${BLUE_CARDS[s.id!]?.name ?? ''}`),
+        difeseNoteRed,
+        aree,
+        percorsoA: percorsoInBreve(percorsi.principale),
+        sfideCompletate: vista.labChallengesCompleted ?? [],
+      };
+
+      try {
+        const ctrl = new AbortController();
+        const timer = window.setTimeout(() => ctrl.abort(), 60000);
+        const res = await fetch(aiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            token: 'breach',
+            action: 'chat',
+            side: viewerSide,
+            state: chatState,
+            messages: historyForApi,
+          }),
+          signal: ctrl.signal,
+        });
+        window.clearTimeout(timer);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = (await res.json()) as { ok?: boolean; reply?: string; model?: string; elapsedSec?: number; error?: string };
+        if (!json.ok || !json.reply) throw new Error(json.error || 'Risposta vuota');
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: nextChatIdRef.current++,
+            role: 'assistant',
+            text: sanitizeItalian(json.reply),
+            model: json.model ?? 'qwen2.5:3b',
+            elapsedSec: json.elapsedSec,
+          },
+        ]);
+      } catch {
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: nextChatIdRef.current++,
+            role: 'assistant',
+            text: buildLocalChatFallback(text, vista, viewerSide, nextMoveLabel),
+            isFallback: true,
+          },
+        ]);
+      } finally {
+        setChatBusy(false);
+      }
+    },
+    [chatBusy, chatMessages, vista, isRed, percorsi.principale, legal, recommendedAction, aiUrl, viewerSide]
+  );
+
+  // Apre la chat (e opzionalmente invia subito una domanda) quando viene cliccato il pulsante rapido dal terminale/sfide
+  useEffect(() => {
+    if (!chatRequest || chatRequest.id === handledReqIdRef.current) return;
+    handledReqIdRef.current = chatRequest.id;
+    setAiSubTab('ask');
+    setAskMode('chat');
+    if (chatRequest.prompt && chatRequest.prompt.trim()) {
+      void sendChatMessage(chatRequest.prompt);
+    }
+  }, [chatRequest, sendChatMessage]);
+
+  useEffect(() => {
+    if (askMode === 'chat') {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [chatMessages, chatBusy, askMode]);
 
   const mainMatchedAction = advice ? matchAdviceToLegal(advice.strategia_principale?.mossa, legal, vista) : null;
   const altMatchedAction = advice ? matchAdviceToLegal(advice.strategia_alternativa?.mossa, legal, vista) : null;
@@ -902,7 +1085,196 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
 
       {section === 'ask' && (
         <>
-          <ProfiloClinica vista={vista} />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+            <button
+              type="button"
+              className={`btn-pixel ${askMode === 'strategy' ? (isRed ? 'btn-red' : 'btn-blue') : ''}`}
+              style={{ padding: '6px 8px', fontSize: '0.72rem', justifyContent: 'center' }}
+              onClick={() => setAskMode('strategy')}
+            >
+              STRATEGIA &amp; PERCORSI
+            </button>
+            <button
+              type="button"
+              className={`btn-pixel ${askMode === 'chat' ? (isRed ? 'btn-red' : 'btn-blue') : ''}`}
+              style={{ padding: '6px 8px', fontSize: '0.72rem', justifyContent: 'center' }}
+              onClick={() => setAskMode('chat')}
+            >
+              CHAT QWEN {chatMessages.length > 1 ? `(${chatMessages.length - 1})` : ''}
+            </button>
+          </div>
+
+          {askMode === 'chat' ? (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+                padding: '9px 10px',
+                borderRadius: 6,
+                background: 'rgba(13, 18, 28, 0.88)',
+                border: `1px solid ${borderAccent}`,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 800, color: accent, letterSpacing: '0.03em' }}>
+                  CHAT LIBERA CON QWEN · TUTOR {isRed ? 'RED TEAM' : 'BLUE SOC'}
+                </div>
+                {chatMessages.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setChatMessages([
+                        {
+                          id: nextChatIdRef.current++,
+                          role: 'assistant',
+                          text: isRed
+                            ? 'Chat azzerata! Chiedimi pure di Kill Chain, carte o sfide CTF su Kali.'
+                            : 'Chat azzerata! Chiedimi pure di difese, comandi SOC o sfide Blue.',
+                        },
+                      ])
+                    }
+                    style={{
+                      background: 'none',
+                      border: '1px solid #30363d',
+                      borderRadius: 4,
+                      color: '#8b949e',
+                      fontSize: '0.62rem',
+                      padding: '1px 6px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Nuova chat
+                  </button>
+                )}
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 7,
+                  maxHeight: 330,
+                  overflowY: 'auto',
+                  padding: '6px 4px',
+                }}
+              >
+                {chatMessages.map((msg) => {
+                  const isUser = msg.role === 'user';
+                  return (
+                    <div
+                      key={msg.id}
+                      style={{
+                        alignSelf: isUser ? 'flex-end' : 'flex-start',
+                        maxWidth: '92%',
+                        padding: '7px 9px',
+                        borderRadius: isUser ? '10px 10px 2px 10px' : '10px 10px 10px 2px',
+                        background: isUser
+                          ? isRed
+                            ? 'rgba(185, 56, 50, 0.32)'
+                            : 'rgba(47, 110, 165, 0.34)'
+                          : 'rgba(22, 30, 44, 0.95)',
+                        border: `1px solid ${
+                          isUser ? (isRed ? 'rgba(248,81,73,0.55)' : 'rgba(88,166,255,0.55)') : 'rgba(148,163,184,0.22)'
+                        }`,
+                        fontSize: '0.73rem',
+                        lineHeight: 1.45,
+                        color: '#e6edf3',
+                        whiteSpace: 'pre-wrap',
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: '0.58rem',
+                          fontFamily: 'var(--font-mono)',
+                          color: isUser ? accent : '#94a3b8',
+                          marginBottom: 2,
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                        }}
+                      >
+                        <span>{isUser ? 'TU' : msg.isFallback ? 'QWEN (offline fallback)' : `QWEN · ${msg.model ?? onlineModel ?? 'qwen2.5:3b'}`}</span>
+                        {msg.elapsedSec !== undefined && <span>{msg.elapsedSec}s</span>}
+                      </div>
+                      <div>{msg.text}</div>
+                    </div>
+                  );
+                })}
+                {chatBusy && (
+                  <div
+                    style={{
+                      alignSelf: 'flex-start',
+                      padding: '6px 9px',
+                      borderRadius: '10px 10px 10px 2px',
+                      background: 'rgba(22, 30, 44, 0.85)',
+                      border: '1px solid rgba(148,163,184,0.22)',
+                      fontSize: '0.7rem',
+                      color: '#94a3b8',
+                      fontFamily: 'var(--font-mono)',
+                    }}
+                  >
+                    Qwen sta elaborando la risposta...
+                  </div>
+                )}
+                <div ref={chatEndRef} />
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {(isRed ? CHAT_QUICK_PROMPTS_RED : CHAT_QUICK_PROMPTS_BLUE).map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    disabled={chatBusy}
+                    onClick={() => void sendChatMessage(chip)}
+                    style={{
+                      background: 'rgba(30, 41, 59, 0.85)',
+                      color: '#cbd5e1',
+                      border: '1px solid #334155',
+                      borderRadius: 12,
+                      padding: '3px 8px',
+                      fontSize: '0.63rem',
+                      cursor: chatBusy ? 'default' : 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+
+              <form
+                onSubmit={(ev) => {
+                  ev.preventDefault();
+                  void sendChatMessage(chatInput);
+                }}
+                style={{ display: 'flex', gap: 6 }}
+              >
+                <input
+                  className="pp-input"
+                  value={chatInput}
+                  onChange={(ev) => setChatInput(ev.target.value)}
+                  disabled={chatBusy}
+                  placeholder={
+                    isRed
+                      ? 'Scrivi a Qwen (es. Come completo la sfida LFI su DVWA?)...'
+                      : 'Scrivi a Qwen (es. Come leggo i log con soc-http?)...'
+                  }
+                  style={{ flex: 1, fontSize: '0.74rem' }}
+                />
+                <button
+                  type="submit"
+                  className={`btn-pixel ${isRed ? 'btn-red' : 'btn-blue'}`}
+                  disabled={chatBusy || !chatInput.trim()}
+                  style={{ padding: '6px 11px', fontSize: '0.72rem' }}
+                >
+                  {chatBusy ? '...' : 'INVIA'}
+                </button>
+              </form>
+            </div>
+          ) : (
+            <>
+              <ProfiloClinica vista={vista} />
 
           <PercorsiCoach
             vista={vista}
@@ -1137,6 +1509,8 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
           )}
         </div>
       )}
+            </>
+          )}
         </>
       )}
     </div>

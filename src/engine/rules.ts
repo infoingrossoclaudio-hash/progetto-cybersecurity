@@ -105,9 +105,12 @@ export function forzaAttacco(state: GameState, cardId: string): { forza: number;
     (state.condizioni ?? []).map((x) => x.id),
     cardId
   );
-  const labWebBonus =
-    c.categoria === 'WEB' && (state.labChallengesCompleted ?? []).includes('RED_DVWA_SQLI') ? 1 : 0;
-  return { forza: Math.max(0, (c.score ?? 0) + (xforce ? 1 : 0) + modProfilo + labWebBonus), xforce, modProfilo };
+  const completed = state.labChallengesCompleted ?? [];
+  const labBonus =
+    (c.categoria === 'WEB' && completed.includes('RED_DVWA_SQLI') ? 1 : 0) +
+    (c.categoria === 'PC' && completed.includes('RED_DVWA_CMDI') ? 1 : 0) +
+    (c.categoria === 'DATI' && completed.includes('RED_DVWA_LFI') ? 1 : 0);
+  return { forza: Math.max(0, (c.score ?? 0) + (xforce ? 1 : 0) + modProfilo + labBonus), xforce, modProfilo };
 }
 
 /** Bonus delle carte di supporto, del piano di risposta e del firewall reale su una categoria. */
@@ -118,7 +121,11 @@ export function bonusDifesa(state: GameState, cat: Categoria): number {
     if (b.ruolo === 'supporto' && (b.categoria === null || b.categoria === cat)) bonus += 1;
   }
   if (state.blue.irPlanAttivo) bonus += 2;
-  if ((cat === 'RETE' || cat === 'WEB') && (state.labChallengesCompleted ?? []).includes('BLUE_FIREWALL_ACTIVE')) {
+  const completed = state.labChallengesCompleted ?? [];
+  if ((cat === 'RETE' || cat === 'WEB') && completed.includes('BLUE_FIREWALL_ACTIVE')) {
+    bonus += 1;
+  }
+  if ((cat === 'WEB' || cat === 'ACCESSI') && completed.includes('BLUE_HTTP_AUDIT')) {
     bonus += 1;
   }
   return bonus;

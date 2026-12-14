@@ -746,6 +746,26 @@ export function applica(prevState: GameState, action: GameAction): GameState {
           `Regola DROP reale confermata sul bersaglio${nota}: +1 Budget, area RETE ispezionata e +1 Difesa permanente su RETE e WEB.`,
           'Closed-loop SOC: il contenimento eseguito davvero con iptables rafforza la postura difensiva della clinica.'
         );
+      } else if (action.challengeId === 'BLUE_SOC_THREAT_HUNT') {
+        state.blue.budget += 1;
+        state.superficie.WEB.vistaDalBlue = true;
+        addLog(
+          state,
+          'Blue',
+          '[LAB REALE] Threat Hunting SOC completato',
+          `IP sorgente ostile identificato nella subnet isolata${nota}: +1 Budget e area WEB ispezionata.`,
+          'Closed-loop Detection: identificare la sorgente reale nei log SOC accelera la risposta agli incidenti (MITRE M1047).'
+        );
+      } else if (action.challengeId === 'BLUE_HTTP_AUDIT') {
+        state.blue.budget += 1;
+        state.superficie.IOT.vistaDalBlue = true;
+        addLog(
+          state,
+          'Blue',
+          '[LAB REALE] Audit & Hardening HTTP verificato',
+          `Analisi intestazioni/cookie HTTP o filtro porta 80 confermata${nota}: +1 Budget, area IOT ispezionata e +1 Difesa permanente su WEB e ACCESSI.`,
+          'Closed-loop Hardening: rimuovere banner esposti e proteggere i cookie di sessione (HttpOnly/Secure) riduce la superficie Web.'
+        );
       } else if (action.challengeId === 'RED_RECON_VERIFIED') {
         state.red.risorse += 1;
         state.superficie.WEB.vistaDalRed = true;
@@ -766,6 +786,28 @@ export function applica(prevState: GameState, action: GameAction): GameState {
           '[LAB REALE] Challenge SQL Injection DVWA completata',
           `Estrazione reale dal database DVWA confermata${nota}: +2 Risorse, area WEB rivelata e +1 Forza permanente agli attacchi WEB.`,
           'Closed-loop Exploitation: la verifica pratica su DVWA isolato dimostra la vulnerabilità applicativa (CWE-89 / T1190).',
+          'Red'
+        );
+      } else if (action.challengeId === 'RED_DVWA_CMDI') {
+        state.red.risorse += 2;
+        state.superficie.IOT.vistaDalRed = true;
+        addLog(
+          state,
+          'Red',
+          '[LAB REALE] Challenge Command Injection DVWA completata',
+          `Identità runtime del container bersaglio verificata${nota}: +2 Risorse, area IOT rivelata e +1 Forza permanente agli attacchi PC.`,
+          'Closed-loop Execution: la mancata sanificazione di input shell abilita esecuzione comandi sul server (CWE-78 / T1059).',
+          'Red'
+        );
+      } else if (action.challengeId === 'RED_DVWA_LFI') {
+        state.red.risorse += 1;
+        state.superficie.RETE.vistaDalRed = true;
+        addLog(
+          state,
+          'Red',
+          '[LAB REALE] Challenge File Inclusion (LFI) completata',
+          `Lettura di un file locale sul bersaglio confermata${nota}: +1 Risorsa, area RETE rivelata e +1 Forza permanente agli attacchi DATI.`,
+          'Closed-loop Collection: un path traversal non filtrato espone file di configurazione e account di sistema (CWE-22 / T1005).',
           'Red'
         );
       }

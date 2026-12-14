@@ -180,8 +180,12 @@ export interface LogEntry {
 
 export type LabChallengeId =
   | 'BLUE_FIREWALL_ACTIVE'
+  | 'BLUE_SOC_THREAT_HUNT'
+  | 'BLUE_HTTP_AUDIT'
   | 'RED_RECON_VERIFIED'
-  | 'RED_DVWA_SQLI';
+  | 'RED_DVWA_SQLI'
+  | 'RED_DVWA_CMDI'
+  | 'RED_DVWA_LFI';
 
 export interface GameState {
   seed: number;

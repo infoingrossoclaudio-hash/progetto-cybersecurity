@@ -98,6 +98,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   onHexStrikeProbeEvent,
 }) => {
   const [rightTab, setRightTab] = useState<RightTab>('kali');
+  const [chatRequest, setChatRequest] = useState<{ id: number; prompt?: string } | null>(null);
+  const openQwenChat = (prompt?: string) => {
+    setRightTab('ai');
+    setChatRequest((prev) => ({ id: (prev?.id ?? 0) + 1, prompt }));
+  };
   const [rightColWidth, setRightColWidth] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem('breach.right.width'));
@@ -1238,9 +1243,9 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 type="button"
                 className={`booth-tab-btn ${rightTab === 'ai' ? 'active' : ''}`}
                 onClick={() => setRightTab('ai')}
-                title="Stratega AI locale (LLM Ollama) e Percorsi Kill Chain"
+                title="Stratega AI locale (LLM Ollama), Percorsi Kill Chain e Chat libera con Qwen"
               >
-                CHIEDI ALL&apos;IA
+                IA · CHAT QWEN
               </button>
               <button
                 type="button"
@@ -1306,6 +1311,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 terminalLoggedIn={terminalLoggedIn}
                 onLoginDetected={() => setTerminalLoggedIn(true)}
                 onHexStrikeProbeEvent={onHexStrikeProbeEvent}
+                onOpenQwenChat={openQwenChat}
                 labChallengesCompleted={vista.labChallengesCompleted}
                 onLabChallengeVerified={(challengeId, detail) => {
                   soundEngine.playDeploy();
@@ -1321,6 +1327,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                 viewerSide={viewerSide}
                 playMode={playMode}
                 activeSection={rightTab === 'hexstrike' ? 'hexstrike' : 'ask'}
+                chatRequest={chatRequest}
                 recommendedAction={effectiveRec}
                 onLlmRecommendation={handleLlmRecommendation}
                 highlightedAction={llmRecAction}

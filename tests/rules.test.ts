@@ -12,6 +12,7 @@ import {
   vista,
 } from '../src/engine';
 import { pianificaPercorsi } from '../src/engine/planner';
+import { bonusDifesa, forzaAttacco } from '../src/engine/rules';
 import type { GameState } from '../src/engine/types';
 
 // Profilo della clinica vuoto: questi test controllano le regole base, senza punti forti/deboli
@@ -191,6 +192,34 @@ describe('BREACH v4 — regole', () => {
       s = applica(s, { type: 'RED_TERMINA_TURNO' });
     }
     expect(s.vincitore).toBe('Blue');
+  });
+
+  it('sfide lab closed-loop (4 Red + 3 Blue): applicano premi, visibilità e bonus permanenti senza duplicati', () => {
+    let s = base();
+    const resStart = s.red.risorse;
+    const budStart = s.blue.budget;
+    const pcCard = RED_CARDS_LIST.find((c) => c.categoria === 'PC' && (c.score ?? 0) > 0)!;
+    const datiCard = RED_CARDS_LIST.find((c) => c.categoria === 'DATI' && (c.score ?? 0) > 0)!;
+    const basePcForza = forzaAttacco(s, pcCard.id).forza;
+    const baseDatiForza = forzaAttacco(s, datiCard.id).forza;
+    const baseAccessiDef = bonusDifesa(s, 'ACCESSI');
+
+    s = applica(s, { type: 'LAB_CHALLENGE_VERIFIED', side: 'Red', challengeId: 'RED_DVWA_CMDI', detail: 'www-data' });
+    s = applica(s, { type: 'LAB_CHALLENGE_VERIFIED', side: 'Red', challengeId: 'RED_DVWA_CMDI', detail: 'duplicato' });
+    s = applica(s, { type: 'LAB_CHALLENGE_VERIFIED', side: 'Red', challengeId: 'RED_DVWA_LFI', detail: 'daemon' });
+    s = applica(s, { type: 'LAB_CHALLENGE_VERIFIED', side: 'Blue', challengeId: 'BLUE_SOC_THREAT_HUNT', detail: '172.18.0.2' });
+    s = applica(s, { type: 'LAB_CHALLENGE_VERIFIED', side: 'Blue', challengeId: 'BLUE_HTTP_AUDIT', detail: 'PHPSESSID' });
+
+    expect(s.red.risorse).toBe(resStart + 3);
+    expect(s.blue.budget).toBe(budStart + 2);
+    expect(s.superficie.IOT.vistaDalRed).toBe(true);
+    expect(s.superficie.RETE.vistaDalRed).toBe(true);
+    expect(s.superficie.WEB.vistaDalBlue).toBe(true);
+    expect(s.superficie.IOT.vistaDalBlue).toBe(true);
+    expect(forzaAttacco(s, pcCard.id).forza).toBe(basePcForza + 1);
+    expect(forzaAttacco(s, datiCard.id).forza).toBe(baseDatiForza + 1);
+    expect(bonusDifesa(s, 'ACCESSI')).toBe(baseAccessiDef + 1);
+    expect(s.labChallengesCompleted).toEqual(['RED_DVWA_CMDI', 'RED_DVWA_LFI', 'BLUE_SOC_THREAT_HUNT', 'BLUE_HTTP_AUDIT']);
   });
 
   it('ogni carta Red e Blue ha un nome', () => {

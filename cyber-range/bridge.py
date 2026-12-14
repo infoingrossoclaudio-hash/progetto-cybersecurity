@@ -231,6 +231,164 @@ def verify_sqli(answer: str) -> dict:
     }
 
 
+def _is_target_reachable(path: str = "/") -> bool:
+    req = urllib.request.Request(f"http://bersaglio{path}", method="HEAD")
+    try:
+        with urllib.request.urlopen(req, timeout=4.0):
+            return True
+    except urllib.error.HTTPError:
+        return True
+    except Exception:
+        return False
+
+
+def verify_cmdi(answer: str) -> dict:
+    """Verifica sfida Red: identificazione utente di servizio/hostname dal modulo exec di DVWA."""
+    ans = re.sub(r"\s+", " ", (answer or "").strip().lower())
+    if not _is_target_reachable("/login.php"):
+        return {
+            "ok": True,
+            "verified": False,
+            "detail": "Bersaglio non raggiungibile (controlla se Blue Team ha attivato ban-red!).",
+        }
+    expected = ("www-data", "uid=33", "bersaglio", "gid=33")
+    verified = bool(ans) and any(tok in ans for tok in expected)
+    return {
+        "ok": True,
+        "verified": verified,
+        "detail": (
+            f"Identità runtime del bersaglio '{answer.strip()}' verificata!"
+            if verified
+            else "Risposta non corretta. Verifica l'utente del processo web o l'hostname del container bersaglio nel modulo DVWA Command Injection."
+        ),
+    }
+
+
+def verify_lfi(answer: str) -> dict:
+    """Verifica sfida Red: verifica lettura file locale dal modulo File Inclusion di DVWA."""
+    ans = re.sub(r"\s+", " ", (answer or "").strip().lower())
+    if not _is_target_reachable("/login.php"):
+        return {
+            "ok": True,
+            "verified": False,
+            "detail": "Bersaglio non raggiungibile (controlla se Blue Team ha attivato ban-red!).",
+        }
+    if ans in ("root", "admin", "password"):
+        return {
+            "ok": True,
+            "verified": False,
+            "detail": "Inserisci un account di servizio Debian diverso da root letto dal file di sistema del bersaglio (es. www-data, daemon, nobody...).",
+        }
+    valid_accounts = (
+        "www-data",
+        "daemon",
+        "nobody",
+        "mail",
+        "games",
+        "proxy",
+        "backup",
+        "syslog",
+        "systemd",
+        "_apt",
+        "irc",
+        "gnats",
+        "list",
+        "uucp",
+        "news",
+        "man",
+    )
+    verified = bool(ans) and any(tok == ans or f"{tok}:" in ans for tok in valid_accounts)
+    return {
+        "ok": True,
+        "verified": verified,
+        "detail": (
+            f"Account di sistema '{answer.strip()}' verificato sul container bersaglio!"
+            if verified
+            else "Account non riconosciuto. Ispeziona il modulo File Inclusion su DVWA e inserisci un account di sistema valido (diverso da root)."
+        ),
+    }
+
+
+def verify_soc_hunt(answer: str) -> dict:
+    """Verifica sfida Blue: identificazione IP reale di Kali o HexStrike nella rete isolata."""
+    ans = (answer or "").strip()
+    expected_ips: list[str] = []
+    for host in ("kali", "hexstrike"):
+        try:
+            ip = socket.gethostbyname(host)
+            if ip not in expected_ips:
+                expected_ips.append(ip)
+        except Exception:
+            pass
+    if not expected_ips:
+        return {
+            "ok": True,
+            "verified": False,
+            "detail": "Impossibile risolvere gli host attaccanti nella rete lab.",
+        }
+    verified = any(ip in ans for ip in expected_ips)
+    return {
+        "ok": True,
+        "verified": verified,
+        "detail": (
+            f"IP sorgente ostile {ans} confermato nella subnet lab!"
+            if verified
+            else "IP non corrispondente. Esegui 'soc-status' o 'soc-http' nel terminale Blue per leggere l'IP reale di kali o hexstrike."
+        ),
+    }
+
+
+def verify_http_audit(answer: str) -> dict:
+    """Verifica sfida Blue: audit header/cookie HTTP locali o regola iptables mirata sulla porta 80."""
+    ans = (answer or "").strip().lower()
+    server_hdr = ""
+    powered_hdr = ""
+    cookie_hdr = ""
+    try:
+        req = urllib.request.Request("http://127.0.0.1/login.php", method="HEAD")
+        with urllib.request.urlopen(req, timeout=4.0) as resp:
+            server_hdr = str(resp.headers.get("Server", ""))
+            powered_hdr = str(resp.headers.get("X-Powered-By", ""))
+            cookie_hdr = str(resp.headers.get("Set-Cookie", ""))
+    except urllib.error.HTTPError as err:
+        if err.headers:
+            server_hdr = str(err.headers.get("Server", ""))
+            powered_hdr = str(err.headers.get("X-Powered-By", ""))
+            cookie_hdr = str(err.headers.get("Set-Cookie", ""))
+    except Exception:
+        pass
+
+    # Controlla anche se Blue ha configurato una regola iptables specifica su porta 80
+    ipt = subprocess.run(["iptables", "-S", "INPUT"], capture_output=True, text=True, check=False)
+    has_port80_rule = any("--dport 80" in ln for ln in (ipt.stdout or "").splitlines())
+
+    tokens = []
+    if "phpsessid" in cookie_hdr.lower() or not cookie_hdr:
+        tokens.append("phpsessid")
+    if server_hdr:
+        tokens.append(server_hdr.lower())
+        m = re.search(r"apache/\d+\.\d+(?:\.\d+)?", server_hdr.lower())
+        if m:
+            tokens.append(m.group(0))
+    if powered_hdr:
+        tokens.append(powered_hdr.lower())
+        m = re.search(r"php/\d+\.\d+(?:\.\d+)?", powered_hdr.lower())
+        if m:
+            tokens.append(m.group(0))
+
+    answer_ok = bool(ans) and any(tok in ans or (len(ans) >= 6 and ans in tok) for tok in tokens)
+    verified = answer_ok or has_port80_rule
+    return {
+        "ok": True,
+        "verified": verified,
+        "detail": (
+            "Hardening/Audit HTTP confermato sul bersaglio (cookie/header individuato o regola porta 80 attiva)!"
+            if verified
+            else "Non ancora verificato. Esegui 'curl -sI http://127.0.0.1/login.php' e inserisci il nome del cookie di sessione non protetto (es. PHPSESSID) oppure l'header Server/X-Powered-By."
+        ),
+    }
+
+
 def resolve_command(card_id: str) -> str:
     cid = (card_id or "").strip().upper()
     if TEAM == "BLUE":
@@ -337,6 +495,20 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, verify_firewall())
             return
 
+        if action == "verify_soc_hunt":
+            if TEAM != "BLUE":
+                self._send_json(400, {"ok": False, "error": "Disponibile solo sul bridge BLUE"})
+                return
+            self._send_json(200, verify_soc_hunt(str(data.get("answer", ""))[:120]))
+            return
+
+        if action == "verify_http_audit":
+            if TEAM != "BLUE":
+                self._send_json(400, {"ok": False, "error": "Disponibile solo sul bridge BLUE"})
+                return
+            self._send_json(200, verify_http_audit(str(data.get("answer", ""))[:120]))
+            return
+
         if action == "verify_recon":
             if TEAM != "RED":
                 self._send_json(400, {"ok": False, "error": "Disponibile solo sul bridge RED"})
@@ -349,6 +521,20 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": "Disponibile solo sul bridge RED"})
                 return
             self._send_json(200, verify_sqli(str(data.get("answer", ""))[:120]))
+            return
+
+        if action == "verify_cmdi":
+            if TEAM != "RED":
+                self._send_json(400, {"ok": False, "error": "Disponibile solo sul bridge RED"})
+                return
+            self._send_json(200, verify_cmdi(str(data.get("answer", ""))[:120]))
+            return
+
+        if action == "verify_lfi":
+            if TEAM != "RED":
+                self._send_json(400, {"ok": False, "error": "Disponibile solo sul bridge RED"})
+                return
+            self._send_json(200, verify_lfi(str(data.get("answer", ""))[:120]))
             return
 
         if action == "init_dvwa":

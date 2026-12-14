@@ -533,6 +533,101 @@ def choose_move_ollama(side: str, state: dict) -> dict:
     }
 
 
+def sanitize_it(text: str) -> str:
+    PT_IT = (
+        ("detecção", "rilevamento"),
+        ("detecções", "rilevamenti"),
+        ("intercepção", "intercettazione"),
+        ("responderà", "risponderà"),
+        ("responderá", "risponderà"),
+        ("proteção", "protezione"),
+        ("invasão", "intrusione"),
+        ("conexão", "connessione"),
+        ("ação", "azione"),
+        ("ações", "azioni"),
+        ("informação", "informazione"),
+        ("informações", "informazioni"),
+        ("prevenção", "prevenzione"),
+        ("mitigação", "mitigazione"),
+        ("vulnerabilidade", "vulnerabilità"),
+        ("atacante", "attaccante"),
+        ("defesa", "difesa"),
+    )
+    fixed = text
+    for pt, it in PT_IT:
+        fixed = re.sub(rf"\b{re.escape(pt)}\b", it, fixed, flags=re.IGNORECASE)
+    return fixed
+
+
+def chat_ollama(side: str, state: dict, messages: list[dict]) -> dict:
+    """Chat didattica multi-turno con Qwen locale, consapevole dello stato live della partita."""
+    ctx = build_context(side, state)
+    pa = str(state.get("percorsoA") or "").strip()
+    completed = state.get("sfideCompletate") or []
+    sfide_txt = ", ".join(str(x) for x in completed) if completed else "nessuna ancora"
+
+    if side == "Blue":
+        system = (
+            "Sei Qwen, il tutor interattivo Blue Team / SOC del laboratorio universitario BREACH "
+            "(ospedale didattico Clinica Santa Venera). "
+            "Aiuta lo studente con risposte chiare, pratiche e concise in italiano corretto "
+            "(mai portoghese o spagnolo): spiega strategie difensive, comandi del terminale SOC "
+            "(soc-status, soc-http, soc-net, ban-red, unban-red, iptables, curl -sI), "
+            "concetti MITRE ATT&CK, e come completare le sfide Blue del laboratorio.\n"
+            f"Stato partita attuale: {ctx}. Sfide lab completate: {sfide_txt}."
+        )
+    else:
+        system = (
+            "Sei Qwen, il tutor interattivo Red Team del laboratorio universitario BREACH "
+            "(ospedale didattico Clinica Santa Venera su rete Docker isolata). "
+            "Aiuta lo studente con risposte chiare, pratiche e concise in italiano corretto "
+            "(mai portoghese o spagnolo): spiega fasi della Cyber Kill Chain (K1-K7), tecniche MITRE ATT&CK, "
+            "perché una mossa conviene o è bloccata, e guida passo-passo sulle sfide didattiche "
+            "sul container locale isolato 'bersaglio' (DVWA).\n"
+            f"Stato partita attuale: {ctx}. Sfide lab completate: {sfide_txt}."
+        )
+    if pa:
+        system += f"\nPercorso prioritario attuale: {pa[:240]}."
+    system += "\nRispondi in max 110 parole, usando elenchi brevi o esempi pratici quando utile."
+
+    clean_msgs: list[dict] = [{"role": "system", "content": system}]
+    for item in (messages or [])[-8:]:
+        if not isinstance(item, dict):
+            continue
+        role = "assistant" if str(item.get("role", "")).lower() == "assistant" else "user"
+        text = str(item.get("content", "")).strip()[:600]
+        if text:
+            clean_msgs.append({"role": role, "content": text})
+    if len(clean_msgs) == 1:
+        clean_msgs.append({"role": "user", "content": "Ciao! Come posso giocare al meglio questo turno?"})
+
+    payload = {
+        "model": MODEL,
+        "stream": False,
+        "keep_alive": "60m",
+        "options": {
+            "temperature": 0.6,
+            "top_p": 0.9,
+            "num_predict": 260,
+            "num_ctx": 2048,
+            "num_thread": OLLAMA_THREADS,
+        },
+        "messages": clean_msgs,
+    }
+    t0 = time.time()
+    raw = _http_json(f"{OLLAMA_URL}/api/chat", payload, timeout=60.0)
+    elapsed = round(time.time() - t0, 1)
+    reply = sanitize_it(str(raw.get("message", {}).get("content", "")).strip())
+    if not reply:
+        reply = "Non sono riuscito a generare una risposta completa: riprova con una domanda più breve."
+    return {
+        "ok": True,
+        "model": MODEL,
+        "elapsedSec": elapsed,
+        "reply": reply[:1400],
+    }
+
+
 def query_ollama(side: str, state: dict, question: str) -> dict:
     options = pick_options(state)
     hex_intel = fetch_hexstrike_intel(allow_wait=False) if side == "Red" else None
@@ -638,6 +733,21 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 print(f"[AI] choose_move error: {exc}", file=sys.stderr, flush=True)
                 self._send_json(503, {"ok": False, "error": str(exc)})
+            return
+
+        if action == "chat":
+            side = "Blue" if str(data.get("side", "")).lower() == "blue" else "Red"
+            state = data.get("state") if isinstance(data.get("state"), dict) else {}
+            messages = data.get("messages") if isinstance(data.get("messages"), list) else []
+            try:
+                result = chat_ollama(side, state, messages)
+                self._send_json(200, result)
+            except urllib.error.URLError as exc:
+                print(f"[AI] chat URLError: {exc}", file=sys.stderr, flush=True)
+                self._send_json(503, {"ok": False, "error": f"Ollama non raggiungibile: {exc}"})
+            except Exception as exc:
+                print(f"[AI] chat Error: {exc}", file=sys.stderr, flush=True)
+                self._send_json(500, {"ok": False, "error": str(exc)})
             return
 
         side = "Blue" if str(data.get("side", "")).lower() == "blue" else "Red"

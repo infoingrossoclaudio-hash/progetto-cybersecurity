@@ -4,6 +4,13 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 
 ## 2026-12-06
 
+### Chatbot multi-turno con Qwen, +4 nuove sfide CTF/SOC (7 totali) & browser multi-scheda
+- **Chatbot interattivo Qwen (`cyber-range/ai_advisor.py`, `AiAdvisorPanel.tsx`, `GameBoard.tsx`):** aggiunta la modalità `action: "chat"` su Ollama locale (`qwen2.5:3b`) con conversazione multi-turno consapevole dello stato live della partita (nel pieno rispetto dell'isolamento Black-Box Red), quick-prompt contestuali Red/Blue, fallback didattico locale e doppio punto d'accesso: sub-tab **`CHAT QWEN`** in `IA · CHAT QWEN` e pulsante rapido **`CHAT QWEN` / `Chiedi a Qwen`** direttamente dalla barra del terminale e dalle sfide.
+- **Sfide Lab Reale ampliate da 3 a 7 (`cyber-range/bridge.py`, `types.ts`, `rules.ts`, `reducer.ts`, `CyberTerminal.tsx`):**
+  - **Red Team (4 sfide):** aggiunte **Command Injection su DVWA (CWE-78)** (`RED_DVWA_CMDI`: `+2 Risorse`, rivela `IOT`, `+1 Forza` PC) e **File Inclusion / LFI su DVWA (CWE-22)** (`RED_DVWA_LFI`: `+1 Risorsa`, rivela `RETE`, `+1 Forza` DATI) accanto a Ricognizione Apache e SQL Injection.
+  - **Blue Team (3 sfide):** aggiunte **Threat Hunting SOC** (`BLUE_SOC_THREAT_HUNT`: identifica IP sorgente `kali`/`hexstrike` → `+1 Budget`, rivela `WEB`) e **Audit & Hardening HTTP porta 80** (`BLUE_HTTP_AUDIT`: verifica cookie/header esposti su `127.0.0.1/login.php` o regola `iptables --dport 80` → `+1 Budget`, rivela `IOT`, `+1 Difesa` WEB e ACCESSI) accanto al contenimento `ban-red`.
+- **Browser Firefox ESR multi-scheda (`CyberTerminal.tsx`, `FakeClinicBrowser.tsx`, `theme.css`):** il pulsante `+` ora apre vere schede separate con cronologia (`←`/`→`/`↻`) e stato indipendenti per scheda, chiusura con `✕` o click centrale e apertura preferiti in nuova scheda con `Cmd/Ctrl+Click`.
+
 ### Documentazione ufficiale di progetto in stile SERLAB (`docs/documentazione-serlab.md` + PDF locale)
 - Aggiunta in [documentazione-serlab.md](documentazione-serlab.md) la documentazione completa di BREACH nel formato ufficiale SERLAB (Università degli Studi di Bari): **Product Backlog** (introduzione, contesto di business, stakeholder, 24 item funzionali `IF-1..IF-24`, item non funzionali), **Sprint Report** (Sprint Backlog su 4 sprint, Casi d'uso con diagramma e tabelle, Architettura Componenti e Interfacce, Detailed Design con Classi e Diagrammi di Sequenza, Data Modeling ER), **Prompt Engineering** (`Qwen 2.5 3B` + benchmark e verifica automatica) e **Glossario**.
 - Escluso il PDF locale con i dati del frontespizio da Git tramite `.gitignore` per tutela privacy.
