@@ -25,7 +25,40 @@ const STORAGE_SOLVED_KEY = 'breach.ctf.solved.v1';
 
 export type CtfId = 'ctf1_recon' | 'ctf2_db_exif' | 'ctf3_soc_hexstrike';
 
+const CTF_SLUG: Record<CtfId, string> = {
+  ctf1_recon: '1',
+  ctf2_db_exif: '2',
+  ctf3_soc_hexstrike: '3',
+};
+
+export function parseCtfFromUrl(): CtfId | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const rawParam = (params.get('ctf') || window.location.hash.replace(/^#/, '')).trim().toLowerCase();
+    if (!rawParam) return null;
+    if (rawParam === '1' || rawParam === 'ctf1' || rawParam === 'recon' || rawParam === 'ctf1_recon') {
+      return 'ctf1_recon';
+    }
+    if (rawParam === '2' || rawParam === 'ctf2' || rawParam === 'db' || rawParam === 'exif' || rawParam === 'ctf2_db_exif') {
+      return 'ctf2_db_exif';
+    }
+    if (rawParam === '3' || rawParam === 'ctf3' || rawParam === 'soc' || rawParam === 'hexstrike' || rawParam === 'ctf3_soc_hexstrike') {
+      return 'ctf3_soc_hexstrike';
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function getCtfDirectUrl(id: CtfId): string {
+  if (typeof window === 'undefined') return `?ctf=${CTF_SLUG[id]}`;
+  return `${window.location.origin}${window.location.pathname}?ctf=${CTF_SLUG[id]}`;
+}
+
 interface CtfArenaProps {
+  initialCtf?: CtfId | null;
   onExit: () => void;
 }
 
@@ -211,9 +244,10 @@ function loadSolvedSet(): CtfId[] {
   }
 }
 
-export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
-  const [activeCtf, setActiveCtf] = useState<CtfId | null>(null);
+export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit }) => {
+  const [activeCtf, setActiveCtf] = useState<CtfId | null>(initialCtf);
   const [solved, setSolved] = useState<CtfId[]>(loadSolvedSet);
+  const [copiedLinkId, setCopiedLinkId] = useState<CtfId | null>(null);
 
   // Input flag e feedback per ogni sfida
   const [inputs, setInputs] = useState<Record<CtfId, string>>({
@@ -277,7 +311,24 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
 
   const selectCtf = (id: CtfId) => {
     soundEngine.playClick();
+    try {
+      window.history.replaceState(null, '', getCtfDirectUrl(id));
+    } catch {
+      /* ignore */
+    }
     setActiveCtf(id);
+  };
+
+  const copyDirectLink = (e: React.MouseEvent, id: CtfId) => {
+    e.stopPropagation();
+    soundEngine.playClick();
+    try {
+      navigator.clipboard?.writeText(getCtfDirectUrl(id));
+      setCopiedLinkId(id);
+      window.setTimeout(() => setCopiedLinkId((cur) => (cur === id ? null : cur)), 1800);
+    } catch {
+      /* ignore */
+    }
   };
 
   const markSolved = (id: CtfId, msg: string) => {
@@ -538,7 +589,9 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
       {/* TOP BAR */}
       <header className="ctf-topbar">
         <div className="ctf-topbar-left">
-          <strong className="plague-brand-badge">BREACH // CTF ARENA</strong>
+          <strong className="plague-brand-badge">
+            {activeCtf === null ? 'BREACH // CTF ARENA' : 'BREACH // SFIDA CTF'}
+          </strong>
           {activeCtf === null ? (
             <>
               <span className="badge badge-blue">3 SFIDE STANDALONE</span>
@@ -548,52 +601,41 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
             </>
           ) : (
             <span className={`badge ${isSolved(activeCtf) ? 'badge-green' : 'badge-blue'}`}>
-              {activeCtf === 'ctf1_recon' && 'CTF 01 · NETWORK RECON'}
-              {activeCtf === 'ctf2_db_exif' && 'CTF 02 · DATABASE VIOLATO & METADATI'}
-              {activeCtf === 'ctf3_soc_hexstrike' && 'CTF 03 · CACCIA A HEXSTRIKE'}
+              {activeCtf === 'ctf1_recon' && 'NETWORK RECON'}
+              {activeCtf === 'ctf2_db_exif' && 'DATABASE VIOLATO & METADATI'}
+              {activeCtf === 'ctf3_soc_hexstrike' && 'CACCIA A HEXSTRIKE'}
               {isSolved(activeCtf) ? ' · RISOLTA' : ''}
             </span>
           )}
         </div>
 
-        <div className="ctf-topbar-right">
-          {activeCtf === null && solved.length > 0 && (
-            <button
-              type="button"
-              className="btn-pixel"
-              style={{ fontSize: '0.72rem', padding: '6px 10px' }}
-              onClick={handleResetProgress}
-            >
-              AZZERA FLAG
-            </button>
-          )}
+        {/* Dentro una singola sfida non ci sono pulsanti per tornare indietro o uscire verso le altre */}
+        {activeCtf === null && (
+          <div className="ctf-topbar-right">
+            {solved.length > 0 && (
+              <button
+                type="button"
+                className="btn-pixel"
+                style={{ fontSize: '0.72rem', padding: '6px 10px' }}
+                onClick={handleResetProgress}
+              >
+                AZZERA FLAG
+              </button>
+            )}
 
-          {activeCtf !== null && (
             <button
               type="button"
-              className="btn-pixel"
+              className="btn-pixel btn-red"
               style={{ fontSize: '0.74rem', padding: '6px 12px' }}
               onClick={() => {
                 soundEngine.playClick();
-                setActiveCtf(null);
+                onExit();
               }}
             >
-              ← CTF ARENA
+              TORNA AL MENU
             </button>
-          )}
-
-          <button
-            type="button"
-            className="btn-pixel btn-red"
-            style={{ fontSize: '0.74rem', padding: '6px 12px' }}
-            onClick={() => {
-              soundEngine.playClick();
-              onExit();
-            }}
-          >
-            TORNA AL MENU
-          </button>
-        </div>
+          </div>
+        )}
       </header>
 
       {/* HUB DI SCELTA (visibile solo quando nessuna singola CTF è aperta) */}
@@ -602,16 +644,23 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
           <div className="ctf-hub-intro">
             <h1>Seleziona una sfida CTF</h1>
             <p>
-              Ogni sfida è autonoma e pensata per essere completata in <strong>5 minuti</strong>.
-              Una volta avviata, lavorerai in un ambiente dedicato senza distrazioni.
+              Ogni sfida ha un <strong>link diretto dedicato</strong>: una volta aperta la singola sfida non si può
+              tornare indietro né vedere le altre.
             </p>
           </div>
 
           <div className="ctf-hub-grid">
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               className={`ctf-hub-card red ${isSolved('ctf1_recon') ? 'solved' : ''}`}
               onClick={() => selectCtf('ctf1_recon')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  selectCtf('ctf1_recon');
+                }
+              }}
             >
               <div className="ctf-mission-tab-head">
                 <span className="ctf-mission-code">
@@ -628,13 +677,29 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
                 Parti da un terminale Kali Linux senza alcun suggerimento: individua l’IP del server del Blue Team
                 nella rete interna e scopri la versione esatta di Apache.
               </p>
-              <span className="ctf-hub-cta">AVVIA SFIDA →</span>
-            </button>
+              <div className="ctf-hub-cta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                <span>AVVIA SFIDA →</span>
+                <button
+                  type="button"
+                  className="ctf-copy-btn"
+                  onClick={(e) => copyDirectLink(e, 'ctf1_recon')}
+                >
+                  {copiedLinkId === 'ctf1_recon' ? 'LINK COPIATO!' : 'COPIA LINK ?ctf=1'}
+                </button>
+              </div>
+            </div>
 
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               className={`ctf-hub-card amber ${isSolved('ctf2_db_exif') ? 'solved' : ''}`}
               onClick={() => selectCtf('ctf2_db_exif')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  selectCtf('ctf2_db_exif');
+                }
+              }}
             >
               <div className="ctf-mission-tab-head">
                 <span className="ctf-mission-code">
@@ -651,13 +716,29 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
                 Hai già accesso al dump del database della clinica: trova l’allegato anomalo, scarica la foto sul
                 tuo PC, leggi il commento nei metadati e decifra la flag.
               </p>
-              <span className="ctf-hub-cta">AVVIA SFIDA →</span>
-            </button>
+              <div className="ctf-hub-cta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                <span>AVVIA SFIDA →</span>
+                <button
+                  type="button"
+                  className="ctf-copy-btn"
+                  onClick={(e) => copyDirectLink(e, 'ctf2_db_exif')}
+                >
+                  {copiedLinkId === 'ctf2_db_exif' ? 'LINK COPIATO!' : 'COPIA LINK ?ctf=2'}
+                </button>
+              </div>
+            </div>
 
-            <button
-              type="button"
+            <div
+              role="button"
+              tabIndex={0}
               className={`ctf-hub-card blue ${isSolved('ctf3_soc_hexstrike') ? 'solved' : ''}`}
               onClick={() => selectCtf('ctf3_soc_hexstrike')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  selectCtf('ctf3_soc_hexstrike');
+                }
+              }}
             >
               <div className="ctf-mission-tab-head">
                 <span className="ctf-mission-code">
@@ -674,8 +755,17 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
                 Un agente automatizzato sta scansionando la clinica: analizza la rete del container Blue Team o i
                 log SOC e individua l’indirizzo IP di HexStrike.
               </p>
-              <span className="ctf-hub-cta">AVVIA SFIDA →</span>
-            </button>
+              <div className="ctf-hub-cta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                <span>AVVIA SFIDA →</span>
+                <button
+                  type="button"
+                  className="ctf-copy-btn"
+                  onClick={(e) => copyDirectLink(e, 'ctf3_soc_hexstrike')}
+                >
+                  {copiedLinkId === 'ctf3_soc_hexstrike' ? 'LINK COPIATO!' : 'COPIA LINK ?ctf=3'}
+                </button>
+              </div>
+            </div>
           </div>
         </main>
       )}
