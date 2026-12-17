@@ -14,7 +14,7 @@ import { AREAS, GameAction, GameState, PlayerSide, TraceId } from './engine/type
 import { percorsoInBreve, pianificaPercorsi } from './engine/planner';
 import { ActionModals } from './ui/components/ActionModals';
 import { AudioModal } from './ui/components/AudioModal';
-import { CtfArena, CtfId } from './ui/components/CtfArena';
+import { CtfArena } from './ui/components/CtfArena';
 import { EffectsLayer, ActiveFx } from './ui/components/EffectsLayer';
 import { ExitModal } from './ui/components/ExitModal';
 import { FirstGameTour, tourGiaVisto, TourSide, TourStepId } from './ui/components/FirstGameTour';
@@ -56,7 +56,6 @@ type Screen = 'menu' | 'tutorial' | 'ctf' | 'game' | 'online' | 'online-ospite';
 
 export const App: React.FC = () => {
   const [screen, setScreen] = useState<Screen>('menu');
-  const [initialCtf, setInitialCtf] = useState<CtfId>('ctf1_recon');
   const [audio, setAudio] = useState<AudioVolumes>(() => soundEngine.getSettings());
   const [matchConfig, setMatchConfig] = useState<MatchStartConfig | null>(null);
   const [gameState, setGameState] = useState<GameState | null>(null);
@@ -488,15 +487,12 @@ export const App: React.FC = () => {
           onStartMatch={startMatch}
           onStartTutorial={() => setScreen('tutorial')}
           onOpenOnline={() => setScreen('online')}
-          onOpenCtf={(ctfId) => {
-            setInitialCtf(ctfId ?? 'ctf1_recon');
-            setScreen('ctf');
-          }}
+          onOpenCtf={() => setScreen('ctf')}
         />
       )}
 
       {screen === 'ctf' && (
-        <CtfArena initialCtf={initialCtf} onExit={() => setScreen('menu')} />
+        <CtfArena onExit={() => setScreen('menu')} />
       )}
 
       {screen === 'online' && (

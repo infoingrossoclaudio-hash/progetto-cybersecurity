@@ -27,7 +27,6 @@ const CTF_DURATION_SECONDS = 5 * 60;
 export type CtfId = 'ctf1_recon' | 'ctf2_db_exif' | 'ctf3_soc_hexstrike';
 
 interface CtfArenaProps {
-  initialCtf?: CtfId;
   onExit: () => void;
 }
 
@@ -214,8 +213,8 @@ function loadSolvedSet(): CtfId[] {
   }
 }
 
-export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = 'ctf1_recon', onExit }) => {
-  const [activeCtf, setActiveCtf] = useState<CtfId>(initialCtf);
+export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
+  const [activeCtf, setActiveCtf] = useState<CtfId | null>(null);
   const [solved, setSolved] = useState<CtfId[]>(loadSolvedSet);
 
   // Timer 5 minuti per sfida
@@ -283,12 +282,12 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = 'ctf1_recon', o
   }, [solved]);
 
   useEffect(() => {
-    if (timerPaused) return undefined;
+    if (!activeCtf || timerPaused) return undefined;
     const id = window.setInterval(() => {
       setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [timerPaused]);
+  }, [activeCtf, timerPaused]);
 
   const selectCtf = (id: CtfId) => {
     soundEngine.playClick();
@@ -543,38 +542,51 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = 'ctf1_recon', o
       <header className="ctf-topbar">
         <div className="ctf-topbar-left">
           <strong className="plague-brand-badge">BREACH // CTF ARENA</strong>
-          <span className="badge badge-blue">3 SFIDE STANDALONE · 5 MIN</span>
-          <span className={`badge ${solved.length === 3 ? 'badge-green' : 'badge-amber'}`}>
-            {solved.length} / 3 FLAG CATTURATE
-          </span>
+          {activeCtf === null ? (
+            <>
+              <span className="badge badge-blue">SFIDE STANDALONE · 5 MIN</span>
+              <span className={`badge ${solved.length === 3 ? 'badge-green' : 'badge-amber'}`}>
+                {solved.length} / 3 FLAG CATTURATE
+              </span>
+            </>
+          ) : (
+            <span className={`badge ${isSolved(activeCtf) ? 'badge-green' : 'badge-blue'}`}>
+              {activeCtf === 'ctf1_recon' && 'CTF 01 · NETWORK RECON'}
+              {activeCtf === 'ctf2_db_exif' && 'CTF 02 · DATABASE VIOLATO & METADATI'}
+              {activeCtf === 'ctf3_soc_hexstrike' && 'CTF 03 · CACCIA A HEXSTRIKE'}
+              {isSolved(activeCtf) ? ' · RISOLTA' : ''}
+            </span>
+          )}
         </div>
 
         <div className="ctf-topbar-right">
-          <div className={`ctf-timer-pill ${secondsLeft <= 60 ? 'urgent' : ''}`}>
-            <span>TIMER</span>
-            <strong>{formatTimer(secondsLeft)}</strong>
-            <button
-              type="button"
-              className="ctf-timer-btn"
-              onClick={() => setTimerPaused((p) => !p)}
-              title={timerPaused ? 'Riprendi timer' : 'Metti in pausa'}
-            >
-              {timerPaused ? '▶' : '❚❚'}
-            </button>
-            <button
-              type="button"
-              className="ctf-timer-btn"
-              onClick={() => {
-                setSecondsLeft(CTF_DURATION_SECONDS);
-                setTimerPaused(false);
-              }}
-              title="Riavvia 5 minuti"
-            >
-              ↺
-            </button>
-          </div>
+          {activeCtf !== null && (
+            <div className={`ctf-timer-pill ${secondsLeft <= 60 ? 'urgent' : ''}`}>
+              <span>TIMER</span>
+              <strong>{formatTimer(secondsLeft)}</strong>
+              <button
+                type="button"
+                className="ctf-timer-btn"
+                onClick={() => setTimerPaused((p) => !p)}
+                title={timerPaused ? 'Riprendi timer' : 'Metti in pausa'}
+              >
+                {timerPaused ? '▶' : '❚❚'}
+              </button>
+              <button
+                type="button"
+                className="ctf-timer-btn"
+                onClick={() => {
+                  setSecondsLeft(CTF_DURATION_SECONDS);
+                  setTimerPaused(false);
+                }}
+                title="Riavvia 5 minuti"
+              >
+                ↺
+              </button>
+            </div>
+          )}
 
-          {solved.length > 0 && (
+          {activeCtf === null && solved.length > 0 && (
             <button
               type="button"
               className="btn-pixel"
@@ -582,6 +594,20 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = 'ctf1_recon', o
               onClick={handleResetProgress}
             >
               AZZERA FLAG
+            </button>
+          )}
+
+          {activeCtf !== null && (
+            <button
+              type="button"
+              className="btn-pixel"
+              style={{ fontSize: '0.74rem', padding: '6px 12px' }}
+              onClick={() => {
+                soundEngine.playClick();
+                setActiveCtf(null);
+              }}
+            >
+              ← CTF ARENA
             </button>
           )}
 
@@ -599,67 +625,92 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = 'ctf1_recon', o
         </div>
       </header>
 
-      {/* SELETTORE 3 SFIDE CTF */}
-      <nav className="ctf-mission-strip" aria-label="Seleziona sfida CTF">
-        <button
-          type="button"
-          className={`ctf-mission-tab ${activeCtf === 'ctf1_recon' ? 'active red' : ''} ${isSolved('ctf1_recon') ? 'solved' : ''}`}
-          onClick={() => selectCtf('ctf1_recon')}
-        >
-          <div className="ctf-mission-tab-head">
-            <span className="ctf-mission-code">
-              <PixelRadarIcon size={14} color="#f87171" /> CTF 01 · RED TEAM
-            </span>
-            {isSolved('ctf1_recon') && (
-              <span className="ctf-solved-chip">
-                <PixelCheckIcon size={12} color="#34d399" /> RISOLTA
-              </span>
-            )}
+      {/* HUB DI SCELTA (visibile solo quando nessuna singola CTF è aperta) */}
+      {activeCtf === null && (
+        <main className="ctf-hub">
+          <div className="ctf-hub-intro">
+            <h1>Seleziona una sfida CTF</h1>
+            <p>
+              Ogni sfida è autonoma e pensata per essere completata in <strong>5 minuti</strong>.
+              Una volta avviata, lavorerai in un ambiente dedicato senza distrazioni.
+            </p>
           </div>
-          <strong>Network Recon</strong>
-          <small>Trova l’IP del Blue Team e la versione di Apache (zero hint)</small>
-        </button>
 
-        <button
-          type="button"
-          className={`ctf-mission-tab ${activeCtf === 'ctf2_db_exif' ? 'active amber' : ''} ${isSolved('ctf2_db_exif') ? 'solved' : ''}`}
-          onClick={() => selectCtf('ctf2_db_exif')}
-        >
-          <div className="ctf-mission-tab-head">
-            <span className="ctf-mission-code">
-              <PixelLockIcon size={14} color="#fbbf24" /> CTF 02 · FORENSICS
-            </span>
-            {isSolved('ctf2_db_exif') && (
-              <span className="ctf-solved-chip">
-                <PixelCheckIcon size={12} color="#34d399" /> RISOLTA
-              </span>
-            )}
+          <div className="ctf-hub-grid">
+            <button
+              type="button"
+              className={`ctf-hub-card red ${isSolved('ctf1_recon') ? 'solved' : ''}`}
+              onClick={() => selectCtf('ctf1_recon')}
+            >
+              <div className="ctf-mission-tab-head">
+                <span className="ctf-mission-code">
+                  <PixelRadarIcon size={15} color="#f87171" /> CTF 01 · RED TEAM
+                </span>
+                {isSolved('ctf1_recon') && (
+                  <span className="ctf-solved-chip">
+                    <PixelCheckIcon size={12} color="#34d399" /> RISOLTA
+                  </span>
+                )}
+              </div>
+              <strong>Network Recon</strong>
+              <p>
+                Parti da un terminale Kali Linux senza alcun suggerimento: individua l’IP del server del Blue Team
+                nella rete interna e scopri la versione esatta di Apache.
+              </p>
+              <span className="ctf-hub-cta">AVVIA SFIDA →</span>
+            </button>
+
+            <button
+              type="button"
+              className={`ctf-hub-card amber ${isSolved('ctf2_db_exif') ? 'solved' : ''}`}
+              onClick={() => selectCtf('ctf2_db_exif')}
+            >
+              <div className="ctf-mission-tab-head">
+                <span className="ctf-mission-code">
+                  <PixelLockIcon size={15} color="#fbbf24" /> CTF 02 · FORENSICS
+                </span>
+                {isSolved('ctf2_db_exif') && (
+                  <span className="ctf-solved-chip">
+                    <PixelCheckIcon size={12} color="#34d399" /> RISOLTA
+                  </span>
+                )}
+              </div>
+              <strong>Database Violato & Metadati</strong>
+              <p>
+                Hai già accesso al dump del database della clinica: trova l’allegato anomalo, scarica la foto sul
+                tuo PC, leggi il commento nei metadati e decifra la flag.
+              </p>
+              <span className="ctf-hub-cta">AVVIA SFIDA →</span>
+            </button>
+
+            <button
+              type="button"
+              className={`ctf-hub-card blue ${isSolved('ctf3_soc_hexstrike') ? 'solved' : ''}`}
+              onClick={() => selectCtf('ctf3_soc_hexstrike')}
+            >
+              <div className="ctf-mission-tab-head">
+                <span className="ctf-mission-code">
+                  <PixelShieldIcon size={15} color="#60a5fa" /> CTF 03 · BLUE TEAM SOC
+                </span>
+                {isSolved('ctf3_soc_hexstrike') && (
+                  <span className="ctf-solved-chip">
+                    <PixelCheckIcon size={12} color="#34d399" /> RISOLTA
+                  </span>
+                )}
+              </div>
+              <strong>Caccia a HexStrike</strong>
+              <p>
+                Un agente automatizzato sta scansionando la clinica: analizza la rete del container Blue Team o i
+                log SOC e individua l’indirizzo IP di HexStrike.
+              </p>
+              <span className="ctf-hub-cta">AVVIA SFIDA →</span>
+            </button>
           </div>
-          <strong>Database Violato & Metadati</strong>
-          <small>Dump DB già esposto → scarica la foto → decifra il metadato</small>
-        </button>
+        </main>
+      )}
 
-        <button
-          type="button"
-          className={`ctf-mission-tab ${activeCtf === 'ctf3_soc_hexstrike' ? 'active blue' : ''} ${isSolved('ctf3_soc_hexstrike') ? 'solved' : ''}`}
-          onClick={() => selectCtf('ctf3_soc_hexstrike')}
-        >
-          <div className="ctf-mission-tab-head">
-            <span className="ctf-mission-code">
-              <PixelShieldIcon size={14} color="#60a5fa" /> CTF 03 · BLUE TEAM SOC
-            </span>
-            {isSolved('ctf3_soc_hexstrike') && (
-              <span className="ctf-solved-chip">
-                <PixelCheckIcon size={12} color="#34d399" /> RISOLTA
-              </span>
-            )}
-          </div>
-          <strong>Caccia a HexStrike</strong>
-          <small>Analizza il traffico di rete / log SOC e trova l’IP attaccante</small>
-        </button>
-      </nav>
-
-      {/* BODY SFIDA ATTIVA */}
+      {/* BODY SFIDA ATTIVA (solo la singola CTF selezionata, zero riferimenti alle altre) */}
+      {activeCtf !== null && (
       <main className="ctf-workspace">
         {/* ======================== CTF 1: NETWORK RECON ======================== */}
         {activeCtf === 'ctf1_recon' && (
@@ -1148,6 +1199,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = 'ctf1_recon', o
           </section>
         )}
       </main>
+      )}
     </div>
   );
 };

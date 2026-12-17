@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { AudioVolumes, soundEngine } from '../../audio/soundEngine';
 import { PlayerSide, THREAT_AGENTS, ThreatAgentId } from '../../engine/types';
 import { THREAT_AGENTS_CONFIG } from '../../engine/data';
-import type { CtfId } from './CtfArena';
 import {
   PixelAlertIcon,
   PixelBookIcon,
@@ -37,7 +36,7 @@ interface MainMenuProps {
   onStartMatch: (cfg: MatchStartConfig) => void;
   onStartTutorial: () => void;
   onOpenOnline: () => void;
-  onOpenCtf: (ctfId?: CtfId) => void;
+  onOpenCtf: () => void;
 }
 
 type OverlayView = 'none' | 'setup' | 'audio' | 'credits' | 'lab' | 'exit' | 'disconnected';
@@ -45,7 +44,7 @@ type OverlayView = 'none' | 'setup' | 'audio' | 'credits' | 'lab' | 'exit' | 'di
 const MENU_ITEMS = [
   { key: 'setup', label: 'NUOVA PARTITA', sub: 'Avvia Simulazione Cyber' },
   { key: 'online', label: 'GIOCA ONLINE', sub: 'Lobby con codice' },
-  { key: 'ctf', label: 'CTF ARENA (3 SFIDE)', sub: 'Recon · DB & Metadati · SOC' },
+  { key: 'ctf', label: 'CTF ARENA', sub: '3 Sfide Standalone · 5 Min' },
   { key: 'tutorial', label: 'TUTORIAL', sub: 'Addestramento SOC' },
   { key: 'lab', label: 'LABORATORIO', sub: 'Kali vs Metasploitable' },
   { key: 'audio', label: 'OPZIONI AUDIO', sub: 'Console Audio & CRT' },
@@ -165,7 +164,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
       return;
     }
     if (key === 'ctf') {
-      onOpenCtf('ctf1_recon');
+      onOpenCtf();
       return;
     }
     setOverlay(key);
@@ -308,54 +307,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               <span className="menu-item-sub" style={{ fontStyle: 'normal', color: '#a8b3c2' }}>{item.sub}</span>
             </button>
           ))}
-        </div>
-
-        <div className="menu-ctf-section">
-          <div className="menu-ctf-header">
-            <span>ACCESSO RAPIDO · SFIDE CTF (5 MIN)</span>
-            <span>DESKTOP · STANDALONE</span>
-          </div>
-          <div className="menu-ctf-grid">
-            <button
-              type="button"
-              className="menu-ctf-card red"
-              onClick={() => {
-                soundEngine.unlock();
-                soundEngine.playClick();
-                onOpenCtf('ctf1_recon');
-              }}
-            >
-              <span className="menu-ctf-tag">CTF 01 · RED</span>
-              <strong>Network Recon</strong>
-              <small>Trova IP e versione Apache</small>
-            </button>
-            <button
-              type="button"
-              className="menu-ctf-card amber"
-              onClick={() => {
-                soundEngine.unlock();
-                soundEngine.playClick();
-                onOpenCtf('ctf2_db_exif');
-              }}
-            >
-              <span className="menu-ctf-tag">CTF 02 · FORENSICS</span>
-              <strong>DB & Metadati</strong>
-              <small>Dump DB + foto cifrata</small>
-            </button>
-            <button
-              type="button"
-              className="menu-ctf-card blue"
-              onClick={() => {
-                soundEngine.unlock();
-                soundEngine.playClick();
-                onOpenCtf('ctf3_soc_hexstrike');
-              }}
-            >
-              <span className="menu-ctf-tag">CTF 03 · BLUE</span>
-              <strong>Caccia a HexStrike</strong>
-              <small>Trova IP nei log SOC</small>
-            </button>
-          </div>
         </div>
 
         <div
