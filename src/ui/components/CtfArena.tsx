@@ -202,6 +202,12 @@ function formatTimer(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+/** Tutte le flag vanno inserite nel formato ctf{valore} (anche se il valore trovato non contiene ctf{}). */
+function extractCtfFlag(raw: string): string | null {
+  const m = raw.trim().match(/^ctf\{(.+)\}$/i);
+  return m ? m[1].trim() : null;
+}
+
 function loadSolvedSet(): CtfId[] {
   try {
     const raw = localStorage.getItem(STORAGE_SOLVED_KEY);
@@ -319,8 +325,13 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
   // Verifica CTF 1 — Network Recon (live contro il server Apache reale del Blue Team, ZERO hint)
   const submitCtf1 = async (e: React.FormEvent) => {
     e.preventDefault();
-    const answer = inputs.ctf1_recon.trim();
-    if (!answer) return;
+    const raw = inputs.ctf1_recon.trim();
+    if (!raw) return;
+    const answer = extractCtfFlag(raw);
+    if (!answer) {
+      markError('ctf1_recon', 'Formato non valido! Inserisci la flag nel formato ctf{versione} (es. ctf{2.4.xx}).');
+      return;
+    }
     setChecking('ctf1_recon');
     try {
       const res = await fetch(redApiUrl, {
@@ -355,9 +366,14 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
     e.preventDefault();
     const raw = inputs.ctf2_db_exif.trim();
     if (!raw) return;
-    const normalized = raw.toLowerCase();
+    const inner = extractCtfFlag(raw);
+    if (!inner) {
+      markError('ctf2_db_exif', 'Formato non valido! Inserisci la flag decifrata nel formato ctf{flag}.');
+      return;
+    }
+    const normalized = inner.toLowerCase();
     const expected = CTF2_FLAG_PLAIN.toLowerCase();
-    if (normalized === expected || normalized === `breach{${expected}}`) {
+    if (normalized === expected) {
       markSolved(
         'ctf2_db_exif',
         `FLAG CATTURATA! Hai individuato la foto nel dump DB, letto il commento nei metadati PNG e decifrato il ROT13.`,
@@ -365,12 +381,12 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
     } else if (normalized === CTF2_COMMENT_ENCODED.toLowerCase()) {
       markError(
         'ctf2_db_exif',
-        'Hai trovato la stringa giusta nei metadati della foto, ma è ancora cifrata (ROT13)! Decifrala prima di inviarla.',
+        'Hai trovato la stringa giusta nei metadati della foto, ma è ancora cifrata (ROT13)! Decifrala e inseriscila come ctf{...}.',
       );
     } else {
       markError(
         'ctf2_db_exif',
-        'Flag non corretta. Scarica la foto anomala sul tuo PC, leggi il commento nei metadati PNG e decifralo.',
+        'Flag non corretta. Scarica la foto anomala sul tuo PC, leggi il commento nei metadati PNG, decifralo e inseriscilo come ctf{...}.',
       );
     }
   };
@@ -378,8 +394,13 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
   // Verifica CTF 3 — Blue Team SOC (IP HexStrike live o cattura log offline)
   const submitCtf3 = async (e: React.FormEvent) => {
     e.preventDefault();
-    const answer = inputs.ctf3_soc_hexstrike.trim();
-    if (!answer) return;
+    const raw = inputs.ctf3_soc_hexstrike.trim();
+    if (!raw) return;
+    const answer = extractCtfFlag(raw);
+    if (!answer) {
+      markError('ctf3_soc_hexstrike', 'Formato non valido! Inserisci l’IP nel formato ctf{172.x.x.x}.');
+      return;
+    }
 
     if (ctf3Mode === 'offline_logs') {
       if (answer === CTF3_OFFLINE_HEXSTRIKE_IP) {
@@ -749,14 +770,14 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
               <div className="ctf-meta-row">
                 <span>Accesso terminale: <code>breach</code> / <code>breach</code></span>
                 <span>Modalità: <strong>Nessun comando suggerito</strong></span>
-                <span>Formato flag accettato: <code>2.4.xx</code> oppure <code>Apache/2.4.xx</code></span>
+                <span>Formato invio flag: <code>ctf{'{2.4.xx}'}</code> oppure <code>ctf{'{Apache/2.4.xx}'}</code></span>
               </div>
 
               <form className="ctf-flag-form" onSubmit={submitCtf1}>
                 <input
                   type="text"
                   className="ctf-flag-input"
-                  placeholder="Inserisci la versione esatta di Apache (es. 2.4.xx)..."
+                  placeholder="Inserisci la flag nel formato ctf{2.4.xx}..."
                   value={inputs.ctf1_recon}
                   onChange={(e) => setInputs((p) => ({ ...p, ctf1_recon: e.target.value }))}
                   disabled={checking === 'ctf1_recon'}
@@ -808,15 +829,15 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
               <p className="ctf-brief-text">
                 <strong>Scenario:</strong> hai già ottenuto accesso in lettura al dump del database della Clinica Santa Venera
                 (<code>santa_venera_prod.sql</code>). Esplora le tabelle esposte, individua l’allegato sospetto,{' '}
-                <strong>scarica la foto <code>.png</code> sul tuo PC</strong> e ispeziona il commento nei suoi{' '}
-                <strong>metadati nascosti</strong> per decifrare la flag.
+                <strong>scarica la foto <code>.png</code> sul tuo PC</strong>, ispeziona il commento nei suoi{' '}
+                <strong>metadati nascosti</strong> e decifralo. Inserisci il risultato nel formato <code>ctf{'{flag}'}</code>.
               </p>
 
               <form className="ctf-flag-form" onSubmit={submitCtf2}>
                 <input
                   type="text"
                   className="ctf-flag-input"
-                  placeholder="Inserisci la flag decifrata..."
+                  placeholder="Inserisci la flag decifrata nel formato ctf{...}..."
                   value={inputs.ctf2_db_exif}
                   onChange={(e) => setInputs((p) => ({ ...p, ctf2_db_exif: e.target.value }))}
                 />
@@ -1080,12 +1101,12 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
                 {ctf3Mode === 'live' ? (
                   <>
                     Sei collegato al container <strong>Blue Team SOC</strong> sulla stessa rete del bersaglio della Clinica Santa Venera.
-                    Analizza la rete, gli host attivi o il traffico in ingresso per individuare l’<strong>indirizzo IP di HexStrike</strong> (es. <code>172.x.x.x</code>).
+                    Analizza la rete, gli host attivi o il traffico in ingresso per individuare l’<strong>indirizzo IP di HexStrike</strong> e inseriscilo nel formato <code>ctf{'{172.x.x.x}'}</code>.
                   </>
                 ) : (
                   <>
                     Modalità cattura log offline: esamina il flusso HTTP/TCP/IDS raccolto dal server della clinica, distingui le postazioni
-                    dei reparti dal traffico di scansione automatizzata e inserisci l’<strong>indirizzo IP di HexStrike</strong>.
+                    dei reparti dal traffico di scansione automatizzata e inserisci l’<strong>indirizzo IP di HexStrike</strong> nel formato <code>ctf{'{172.x.x.x}'}</code>.
                   </>
                 )}
               </p>
@@ -1094,7 +1115,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
                 <input
                   type="text"
                   className="ctf-flag-input"
-                  placeholder="Inserisci l'indirizzo IP di HexStrike (es. 172.18.0.x)..."
+                  placeholder="Inserisci la flag nel formato ctf{172.18.0.x}..."
                   value={inputs.ctf3_soc_hexstrike}
                   onChange={(e) => setInputs((p) => ({ ...p, ctf3_soc_hexstrike: e.target.value }))}
                   disabled={checking === 'ctf3_soc_hexstrike'}
@@ -1104,7 +1125,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
                   className="btn-pixel btn-blue"
                   disabled={checking === 'ctf3_soc_hexstrike' || !inputs.ctf3_soc_hexstrike.trim()}
                 >
-                  {checking === 'ctf3_soc_hexstrike' ? 'VERIFICA SOC...' : 'VERIFICA IP'}
+                  {checking === 'ctf3_soc_hexstrike' ? 'VERIFICA SOC...' : 'VERIFICA FLAG'}
                 </button>
               </form>
 
