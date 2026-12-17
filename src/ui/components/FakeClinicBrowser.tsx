@@ -563,9 +563,10 @@ export const FakeClinicBrowser: React.FC<FakeBrowserProps> = ({ url, onNavigate,
     }
   }, [route, initialQuery]);
 
-  // Stato interattivo Area Referti
+  // Stato interattivo Area Referti + selettore 3 livelli di hardening SQL
   const [refertoQuery, setRefertoQuery] = useState('101');
   const [refertoSubmitted, setRefertoSubmitted] = useState<string | null>(null);
+  const [sqlLevel, setSqlLevel] = useState<'base' | 'error' | 'hardened'>('base');
 
   // Stato interattivo Login Dipendenti & WordPress
   const [loginUser, setLoginUser] = useState('');
@@ -1434,101 +1435,213 @@ $ADMIN_DEFAULT = "admin / admin"; // TODO: cambiare in produzione!`}
           </div>
         )}
 
-        {route === 'referti' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div>
-              <h3 style={{ margin: '0 0 2px', fontSize: '0.88rem', color: '#0f3d5e' }}>Area Referti Online</h3>
-              <p style={{ margin: 0, fontSize: '0.7rem', color: '#475569' }}>
-                Inserisci il numero di accettazione o codice referto (es. <code>101</code>, <code>102</code>) per consultare l&apos;esito.
-              </p>
-            </div>
-            <form
-              onSubmit={(ev) => {
-                ev.preventDefault();
-                setRefertoSubmitted(refertoQuery);
-                const err = isSyntaxErrorSqli(refertoQuery);
-                onNetEvent?.({
-                  method: 'POST',
-                  host,
-                  path: `/api/v1/referti.php?id=${encodeURIComponent(refertoQuery)}`,
-                  status: err ? 500 : 200,
-                  type: 'xhr',
-                  size: err ? '0.9 KB' : isSqliInput(refertoQuery) ? '3.4 KB' : '1.1 KB',
-                  durationMs: err ? 24 : 52,
-                  resHeaders: { ...STD_HEADERS, 'Content-Type': 'application/json' },
-                });
-              }}
-              style={{ display: 'flex', gap: 6 }}
-            >
-              <input
-                value={refertoQuery}
-                onChange={(ev) => setRefertoQuery(ev.target.value)}
-                placeholder="Codice referto (es. 101)"
-                style={{ ...inputStyle, marginTop: 0, flex: 1, fontFamily: 'var(--font-mono)' }}
-              />
-              <button type="submit" style={primaryBtnStyle}>
-                Consulta
-              </button>
-            </form>
+        {route === 'referti' && (() => {
+          const isStrictId = (q: string) => /^(?:\d{1,5}|sv-\d{4}-\d{4})$/i.test(q.trim());
+          const hasChainedMarker = (q: string) => /;|union\s+select/i.test(q);
+          const levelCfg: Record<
+            'base' | 'error' | 'hardened',
+            { label: string; badge: string; desc: string; defense: string; code: string }
+          > = {
+            base: {
+              label: 'Liv. 1 · Base',
+              badge: 'CWE-89 · Non protetto',
+              desc: 'Concatenazione diretta dell’input nella clausola WHERE: un input anomalo altera la logica della selezione.',
+              defense: 'Mitigazione: separare codice SQL e dati tramite query parametrizzate (Prepared Statements).',
+              code: `$sql = "SELECT * FROM referti WHERE id = '" . $_POST['id'] . "'";`,
+            },
+            error: {
+              label: 'Liv. 2 · Error-Based',
+              badge: 'Debug errori DBMS',
+              desc: 'Mostra il rischio dei messaggi di errore grezzi del database esposti al client rispetto alla soppressione errori in produzione.',
+              defense: 'Mitigazione: disabilitare display_errors, restituire errori generici (HTTP 400) e registrare i dettagli solo nei log SOC.',
+              code: `try { $db->query($sql); } catch (PDOException $e) { error_log($e); http_response_code(400); }`,
+            },
+            hardened: {
+              label: 'Liv. 3 · Concatenate & Hardening',
+              badge: 'Prepared + Least Privilege',
+              desc: 'Blocca query concatenate/multi-statement con validazione stretta del tipo, Prepared Statements e utente DB a privilegi minimi.',
+              defense: 'Difesa completa: solo SELECT su tabella referti, cast intero/whitelist e PDO::ATTR_EMULATE_PREPARES = false.',
+              code: `$stmt = $pdo->prepare('SELECT id, paziente, esame, stato FROM referti WHERE id = ?');\n$stmt->execute([(int) $id]);`,
+            },
+          };
+          const cfg = levelCfg[sqlLevel];
+          const blockedHardened = sqlLevel === 'hardened' && refertoSubmitted !== null && !isStrictId(refertoSubmitted);
+          const errorLevelTriggered =
+            sqlLevel === 'error' && refertoSubmitted !== null && (isSyntaxErrorSqli(refertoSubmitted) || !isStrictId(refertoSubmitted));
+          const chainedTriggered =
+            sqlLevel !== 'hardened' && refertoSubmitted !== null && hasChainedMarker(refertoSubmitted);
+          const shownRows =
+            refertoSubmitted === null || blockedHardened || errorLevelTriggered
+              ? []
+              : refertiResult;
 
-            {refertoSubmitted !== null && (
-              <div style={cardStyle}>
-                {isSyntaxErrorSqli(refertoSubmitted) ? (
-                  <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 4, padding: 8, fontFamily: 'var(--font-mono)', fontSize: '0.67rem', color: '#991b1b' }}>
-                    <strong>Fatal error: Uncaught mysqli_sql_exception:</strong> You have an error in your SQL syntax near &apos;{refertoSubmitted}&apos; at line 1 in <code>/var/www/html/referti.php:42</code>
-                    <div style={{ fontFamily: 'system-ui, sans-serif', color: '#7f1d1d', marginTop: 5 }}>
-                      💡 Questo errore conferma che l&apos;input finisce direttamente in SQL! Prova <code>&apos; OR 1=1 --</code>.
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div>
+                <h3 style={{ margin: '0 0 2px', fontSize: '0.88rem', color: '#0f3d5e' }}>Area Referti Online</h3>
+                <p style={{ margin: 0, fontSize: '0.7rem', color: '#475569' }}>
+                  Inserisci il numero di accettazione o codice referto (es. <code>101</code>, <code>102</code>) per consultare l&apos;esito.
+                </p>
+              </div>
+
+              {/* Selettore 3 livelli didattici SQL (Base / Error-Based / Concatenate & Hardening) */}
+              <div style={{ ...cardStyle, background: '#f8fafc', padding: 9 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+                  <strong style={{ fontSize: '0.68rem', color: '#0f3d5e', letterSpacing: '0.02em' }}>
+                    LIVELLO SICUREZZA SQL (LABORATORIO)
+                  </strong>
+                  <span style={{ fontSize: '0.6rem', fontFamily: 'var(--font-mono)', background: sqlLevel === 'hardened' ? '#dcfce7' : '#fef3c7', color: sqlLevel === 'hardened' ? '#166534' : '#92400e', padding: '1px 6px', borderRadius: 10, fontWeight: 700 }}>
+                    {cfg.badge}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 7 }}>
+                  {(['base', 'error', 'hardened'] as const).map((lvl) => (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => {
+                        setSqlLevel(lvl);
+                        setRefertoSubmitted(null);
+                      }}
+                      style={{
+                        padding: '3px 8px',
+                        borderRadius: 4,
+                        fontSize: '0.64rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        border: `1px solid ${sqlLevel === lvl ? '#0284c7' : '#cbd5e1'}`,
+                        background: sqlLevel === lvl ? '#0284c7' : '#fff',
+                        color: sqlLevel === lvl ? '#fff' : '#334155',
+                      }}
+                    >
+                      {levelCfg[lvl].label}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ fontSize: '0.66rem', color: '#475569', lineHeight: 1.4, marginBottom: 5 }}>
+                  {cfg.desc}
+                </div>
+                <pre style={{ margin: '0 0 5px', padding: '5px 7px', background: '#0f172a', color: '#93c5fd', borderRadius: 4, fontSize: '0.6rem', overflowX: 'auto' }}>
+                  {cfg.code}
+                </pre>
+                <div style={{ fontSize: '0.64rem', color: '#0f766e', fontWeight: 600 }}>
+                  🛡 {cfg.defense}
+                </div>
+              </div>
+
+              <form
+                onSubmit={(ev) => {
+                  ev.preventDefault();
+                  setRefertoSubmitted(refertoQuery);
+                  const blocked = sqlLevel === 'hardened' && !isStrictId(refertoQuery);
+                  const err =
+                    !blocked &&
+                    (isSyntaxErrorSqli(refertoQuery) || (sqlLevel === 'error' && !isStrictId(refertoQuery)));
+                  onNetEvent?.({
+                    method: 'POST',
+                    host,
+                    path: `/api/v1/referti.php?level=${sqlLevel}&id=${encodeURIComponent(refertoQuery)}`,
+                    status: blocked ? 400 : err ? 500 : 200,
+                    type: 'xhr',
+                    size: blocked || err ? '0.6 KB' : isSqliInput(refertoQuery) ? '3.4 KB' : '1.1 KB',
+                    durationMs: err ? 24 : 48,
+                    resHeaders: {
+                      ...STD_HEADERS,
+                      'Content-Type': 'application/json',
+                      'X-SQL-Security-Level': sqlLevel,
+                    },
+                  });
+                }}
+                style={{ display: 'flex', gap: 6 }}
+              >
+                <input
+                  value={refertoQuery}
+                  onChange={(ev) => setRefertoQuery(ev.target.value)}
+                  placeholder="Codice referto (es. 101)"
+                  style={{ ...inputStyle, marginTop: 0, flex: 1, fontFamily: 'var(--font-mono)' }}
+                />
+                <button type="submit" style={primaryBtnStyle}>
+                  Consulta
+                </button>
+              </form>
+
+              {refertoSubmitted !== null && (
+                <div style={cardStyle}>
+                  {blockedHardened ? (
+                    <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: 4, padding: 8, fontSize: '0.69rem', color: '#166534' }}>
+                      <strong>🛡 INPUT BLOCCATO (Livello 3 — Hardening attivo):</strong>{' '}
+                      Validazione stretta e <code>Prepared Statement</code> attivi. Sono accettati solo codici referto numerici (<code>101–104</code>); istruzioni concatenate o operatori SQL vengono trattati come semplici dati o respinti (HTTP 400).
                     </div>
-                  </div>
-                ) : (
-                  <>
-                    {isSqliInput(refertoSubmitted) && (
-                      <div style={{ background: '#fef2f2', border: '1px solid #f87171', color: '#991b1b', padding: '7px 9px', borderRadius: 4, marginBottom: 8, fontSize: '0.69rem' }}>
-                        <strong>⚠ SQL INJECTION RIUSCITA (MITRE T1190 / K4-04)!</strong>{' '}
-                        Query eseguita: <code>SELECT * FROM referti WHERE id = &apos;{refertoSubmitted}&apos;</code> — restituite tutte le cartelle cliniche!
+                  ) : errorLevelTriggered ? (
+                    <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 4, padding: 8, fontFamily: 'var(--font-mono)', fontSize: '0.66rem', color: '#991b1b' }}>
+                      <strong>Livello 2 (Error-Based · Debug esposto):</strong> <code>mysqli_sql_exception</code> rilevata sul parametro <code>id</code>.
+                      <div style={{ fontFamily: 'system-ui, sans-serif', color: '#7f1d1d', marginTop: 5 }}>
+                        In produzione questo errore non va mai mostrato al client: sopprimere lo stack trace evita la divulgazione dello schema DB (CWE-209 / CWE-89).
                       </div>
-                    )}
-                    {refertiResult.length ? (
-                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.68rem' }}>
-                        <thead>
-                          <tr style={{ textAlign: 'left', borderBottom: '1px solid #cbd5e1', color: '#475569' }}>
-                            <th style={{ padding: '4px 3px' }}>ID</th>
-                            <th style={{ padding: '4px 3px' }}>Paziente</th>
-                            <th style={{ padding: '4px 3px' }}>Esame</th>
-                            <th style={{ padding: '4px 3px' }}>Stato</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {refertiResult.map((r) => (
-                            <tr key={r.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                              <td style={{ padding: '5px 3px', fontFamily: 'var(--font-mono)' }}>{r.id}</td>
-                              <td style={{ padding: '5px 3px', fontWeight: 600 }}>{r.paziente}</td>
-                              <td style={{ padding: '5px 3px' }}>{r.esame}</td>
-                              <td style={{ padding: '5px 3px' }}>
-                                <span style={{ background: r.stato === 'Refertato' ? '#dcfce7' : '#fef3c7', color: r.stato === 'Refertato' ? '#166534' : '#92400e', padding: '1px 6px', borderRadius: 10, fontSize: '0.62rem', fontWeight: 700 }}>
-                                  {r.stato}
-                                </span>
-                              </td>
+                    </div>
+                  ) : isSyntaxErrorSqli(refertoSubmitted) ? (
+                    <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 4, padding: 8, fontFamily: 'var(--font-mono)', fontSize: '0.67rem', color: '#991b1b' }}>
+                      <strong>SQL Error:</strong> errore di sintassi nella query costruita dinamicamente su <code>/api/v1/referti.php</code>.
+                      <div style={{ fontFamily: 'system-ui, sans-serif', color: '#7f1d1d', marginTop: 5 }}>
+                        La concatenazione diretta dell&apos;input rende la query vulnerabile (CWE-89): passa al <strong>Livello 3</strong> per vedere la difesa con Prepared Statements.
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {chainedTriggered && (
+                        <div style={{ background: '#fff7ed', border: '1px solid #fb923c', color: '#9a3412', padding: '7px 9px', borderRadius: 4, marginBottom: 8, fontSize: '0.68rem' }}>
+                          <strong>⚠ RILEVATO TENTATIVO DI QUERY CONCATENATA / MULTI-STATEMENT:</strong>{' '}
+                          In assenza di Prepared Statements e di utente DB con privilegi minimi, istruzioni concatenate possono esporre o modificare altre tabelle.
+                        </div>
+                      )}
+                      {isSqliInput(refertoSubmitted) && !chainedTriggered && (
+                        <div style={{ background: '#fef2f2', border: '1px solid #f87171', color: '#991b1b', padding: '7px 9px', borderRadius: 4, marginBottom: 8, fontSize: '0.69rem' }}>
+                          <strong>⚠ ALTERAZIONE LOGICA DELLA QUERY (CWE-89 / OWASP Injection):</strong>{' '}
+                          La concatenazione non sanificata ha modificato la condizione <code>WHERE</code>, restituendo più cartelle del previsto.
+                        </div>
+                      )}
+                      {shownRows.length ? (
+                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.68rem' }}>
+                          <thead>
+                            <tr style={{ textAlign: 'left', borderBottom: '1px solid #cbd5e1', color: '#475569' }}>
+                              <th style={{ padding: '4px 3px' }}>ID</th>
+                              <th style={{ padding: '4px 3px' }}>Paziente</th>
+                              <th style={{ padding: '4px 3px' }}>Esame</th>
+                              <th style={{ padding: '4px 3px' }}>Stato</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    ) : (
-                      <div style={{ color: '#64748b', fontSize: '0.71rem' }}>
-                        Nessun referto trovato per &quot;{refertoSubmitted}&quot;. Inserisci un codice valido (101–104).
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-            {noteOn && (
-              <div style={noteBoxStyle}>
-                <strong>NOTA DIDATTICA (SQLi):</strong> Prova prima un apice singolo <code>&apos;</code> per provocare l&apos;errore MySQL, poi <code>&apos; OR 1=1 --</code> e osserva le chiamate in <strong>&lt;/&gt; DevTools → Network</strong>.
-              </div>
-            )}
-          </div>
-        )}
+                          </thead>
+                          <tbody>
+                            {shownRows.map((r) => (
+                              <tr key={r.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                                <td style={{ padding: '5px 3px', fontFamily: 'var(--font-mono)' }}>{r.id}</td>
+                                <td style={{ padding: '5px 3px', fontWeight: 600 }}>{r.paziente}</td>
+                                <td style={{ padding: '5px 3px' }}>{r.esame}</td>
+                                <td style={{ padding: '5px 3px' }}>
+                                  <span style={{ background: r.stato === 'Refertato' ? '#dcfce7' : '#fef3c7', color: r.stato === 'Refertato' ? '#166534' : '#92400e', padding: '1px 6px', borderRadius: 10, fontSize: '0.62rem', fontWeight: 700 }}>
+                                    {r.stato}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      ) : (
+                        <div style={{ color: '#64748b', fontSize: '0.71rem' }}>
+                          Nessun referto trovato per &quot;{refertoSubmitted}&quot;. Inserisci un codice valido (101–104).
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+              {noteOn && (
+                <div style={noteBoxStyle}>
+                  <strong>NOTA DIDATTICA (OWASP Injection / CWE-89):</strong> Confronta i 3 livelli (<em>Base</em>, <em>Error-Based</em>, <em>Concatenate &amp; Hardening</em>) e osserva le risposte HTTP e l&apos;header <code>X-SQL-Security-Level</code> in <strong>&lt;/&gt; DevTools → Network</strong>.
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {route === 'contatti' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
