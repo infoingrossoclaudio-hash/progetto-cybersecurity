@@ -96,10 +96,9 @@ interface SocEventRow {
   ts: string;
   user: string;
   reparto: string;
-  evento: 'LOGIN_OK' | 'LOGIN_FAIL' | 'VIEW_REFERTO' | 'EXPORT_BULK' | 'LOGOUT';
   ip: string;
   location: string;
-  risorsa: string;
+  portale: string;
 }
 
 // Payload CTF 2: flag cifrata con Cifrario di Cesare (ROT13), incorporata nel chunk PNG tEXt "Comment"
@@ -203,30 +202,28 @@ const DB_AUDIT: DbAuditRow[] = [
 ];
 
 const SOC_INCIDENT_EVENTS: SocEventRow[] = [
-  { id: 1, ts: '08:04:12', user: 'dott.rossi', reparto: 'Cardiologia', evento: 'LOGIN_OK', ip: '10.20.2.14', location: 'Bari, IT (Rete Clinica)', risorsa: 'Portale Clinico SSO' },
-  { id: 2, ts: '08:11:39', user: 'inf.greco', reparto: 'Accettazione', evento: 'LOGIN_FAIL', ip: '10.20.1.08', location: 'Bari, IT (Rete Clinica)', risorsa: 'Password errata (1° tentativo)' },
-  { id: 3, ts: '08:11:54', user: 'inf.greco', reparto: 'Accettazione', evento: 'LOGIN_OK', ip: '10.20.1.08', location: 'Bari, IT (Rete Clinica)', risorsa: 'Portale Clinico SSO' },
-  { id: 4, ts: '08:19:03', user: 'dott.rossi', reparto: 'Cardiologia', evento: 'VIEW_REFERTO', ip: '10.20.2.14', location: 'Bari, IT (Rete Clinica)', risorsa: 'REF-2026-0412 (ecg_reparto_cardio.png)' },
-  { id: 5, ts: '08:25:47', user: 'tec.valenti', reparto: 'Laboratorio', evento: 'LOGIN_OK', ip: '10.20.5.22', location: 'Bari, IT (Rete Clinica)', risorsa: 'Portale Analisi Lab' },
-  { id: 6, ts: '08:42:11', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'LOGIN_OK', ip: '10.20.4.18', location: 'Bari, IT (Rete Clinica)', risorsa: 'Portale Clinico SSO' },
-  { id: 7, ts: '08:51:20', user: 'dott.bianchi', reparto: 'Neurologia', evento: 'LOGIN_OK', ip: '10.20.3.11', location: 'Bari, IT (Rete Clinica)', risorsa: 'Portale Clinico SSO' },
-  { id: 8, ts: '09:08:33', user: 'inf.greco', reparto: 'Accettazione', evento: 'VIEW_REFERTO', ip: '10.20.1.08', location: 'Bari, IT (Rete Clinica)', risorsa: 'Agenda ricoveri giornalieri' },
-  { id: 9, ts: '09:15:04', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'VIEW_REFERTO', ip: '10.20.4.18', location: 'Bari, IT (Rete Clinica)', risorsa: 'REF-2026-0419 (radiografia_torace_419.png)' },
-  { id: 10, ts: '09:27:45', user: 'op.marchetti', reparto: 'Amministrazione', evento: 'LOGIN_FAIL', ip: '151.38.44.91', location: 'Bari, IT (VPN Dipendenti)', risorsa: 'Password errata (1° tentativo)' },
-  { id: 11, ts: '09:28:10', user: 'op.marchetti', reparto: 'Amministrazione', evento: 'LOGIN_OK', ip: '151.38.44.91', location: 'Bari, IT (VPN Dipendenti)', risorsa: 'Portale Fatturazione' },
-  { id: 12, ts: '09:44:18', user: 'dott.bianchi', reparto: 'Neurologia', evento: 'VIEW_REFERTO', ip: '10.20.3.11', location: 'Bari, IT (Rete Clinica)', risorsa: 'REF-2026-0415 (tac_cranica_415.png)' },
-  { id: 13, ts: '10:12:09', user: 'tec.valenti', reparto: 'Laboratorio', evento: 'VIEW_REFERTO', ip: '10.20.5.22', location: 'Bari, IT (Rete Clinica)', risorsa: 'Esiti ematici lotto #204' },
-  { id: 14, ts: '10:36:52', user: 'dott.rossi', reparto: 'Cardiologia', evento: 'VIEW_REFERTO', ip: '10.20.2.14', location: 'Bari, IT (Rete Clinica)', risorsa: 'Cartella PZ-1041' },
-  { id: 15, ts: '10:59:14', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'VIEW_REFERTO', ip: '10.20.4.18', location: 'Bari, IT (Rete Clinica)', risorsa: 'Lista esami RX del 16/12' },
-  { id: 16, ts: '11:03:19', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'LOGIN_FAIL', ip: '185.220.101.44', location: 'Francoforte, DE (Proxy Esterno)', risorsa: 'Credenziali non valide (tentativo automatico)' },
-  { id: 17, ts: '11:03:24', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'LOGIN_FAIL', ip: '185.220.101.44', location: 'Francoforte, DE (Proxy Esterno)', risorsa: 'Credenziali non valide (tentativo automatico)' },
-  { id: 18, ts: '11:04:02', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'LOGIN_OK', ip: '185.220.101.44', location: 'Francoforte, DE (Proxy Esterno)', risorsa: 'Portale Clinico SSO (sessione remota)' },
-  { id: 19, ts: '11:05:18', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'EXPORT_BULK', ip: '185.220.101.44', location: 'Francoforte, DE (Proxy Esterno)', risorsa: 'archivio_pazienti_2026.zip (148 MB · 420 cartelle)' },
-  { id: 20, ts: '11:06:09', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'LOGOUT', ip: '185.220.101.44', location: 'Francoforte, DE (Proxy Esterno)', risorsa: 'Chiusura sessione remota' },
-  { id: 21, ts: '11:22:40', user: 'op.marchetti', reparto: 'Amministrazione', evento: 'VIEW_REFERTO', ip: '151.38.44.91', location: 'Bari, IT (VPN Dipendenti)', risorsa: 'Riepilogo ticket mensili' },
-  { id: 22, ts: '11:48:11', user: 'dott.bianchi', reparto: 'Neurologia', evento: 'LOGOUT', ip: '10.20.3.11', location: 'Bari, IT (Rete Clinica)', risorsa: 'Fine turno mattutino' },
-  { id: 23, ts: '12:05:30', user: 'tec.valenti', reparto: 'Laboratorio', evento: 'LOGOUT', ip: '10.20.5.22', location: 'Bari, IT (Rete Clinica)', risorsa: 'Pausa mensa' },
-  { id: 24, ts: '12:14:07', user: 'dott.rossi', reparto: 'Cardiologia', evento: 'LOGOUT', ip: '10.20.2.14', location: 'Bari, IT (Rete Clinica)', risorsa: 'Fine turno mattutino' },
+  { id: 1, ts: '08:04:12', user: 'dott.rossi', reparto: 'Cardiologia', ip: '10.20.2.14', location: 'Bari', portale: 'Portale Clinico' },
+  { id: 2, ts: '08:11:54', user: 'inf.greco', reparto: 'Accettazione', ip: '10.20.1.08', location: 'Bari', portale: 'Portale Accettazione' },
+  { id: 3, ts: '08:19:03', user: 'dott.rossi', reparto: 'Cardiologia', ip: '10.20.2.14', location: 'Bari', portale: 'Archivio Referti' },
+  { id: 4, ts: '08:25:47', user: 'tec.valenti', reparto: 'Laboratorio', ip: '10.20.5.22', location: 'Bari', portale: 'Portale Analisi Lab' },
+  { id: 5, ts: '08:42:11', user: 'dott.ferrara', reparto: 'Radiologia', ip: '10.20.4.18', location: 'Bari', portale: 'Portale Clinico' },
+  { id: 6, ts: '08:51:20', user: 'dott.bianchi', reparto: 'Neurologia', ip: '10.20.3.11', location: 'Bari', portale: 'Portale Clinico' },
+  { id: 7, ts: '09:08:33', user: 'inf.greco', reparto: 'Accettazione', ip: '10.20.1.08', location: 'Bari', portale: 'Agenda Ricoveri' },
+  { id: 8, ts: '09:15:04', user: 'dott.ferrara', reparto: 'Radiologia', ip: '10.20.4.18', location: 'Bari', portale: 'Archivio DICOM' },
+  { id: 9, ts: '09:28:10', user: 'op.marchetti', reparto: 'Amministrazione', ip: '151.38.44.91', location: 'Bari', portale: 'Portale Fatturazione' },
+  { id: 10, ts: '09:44:18', user: 'dott.bianchi', reparto: 'Neurologia', ip: '10.20.3.11', location: 'Bari', portale: 'Archivio Referti' },
+  { id: 11, ts: '10:02:51', user: 'inf.greco', reparto: 'Accettazione', ip: '10.20.1.08', location: 'Bari', portale: 'Portale Accettazione' },
+  { id: 12, ts: '10:12:09', user: 'tec.valenti', reparto: 'Laboratorio', ip: '10.20.5.22', location: 'Bari', portale: 'Portale Analisi Lab' },
+  { id: 13, ts: '10:36:52', user: 'dott.rossi', reparto: 'Cardiologia', ip: '10.20.2.14', location: 'Bari', portale: 'Cartelle Cliniche' },
+  { id: 14, ts: '10:59:14', user: 'dott.ferrara', reparto: 'Radiologia', ip: '10.20.4.18', location: 'Bari', portale: 'Archivio DICOM' },
+  { id: 15, ts: '11:04:02', user: 'dott.ferrara', reparto: 'Radiologia', ip: '103.147.22.84', location: 'Bali', portale: 'Portale Clinico' },
+  { id: 16, ts: '11:05:18', user: 'dott.ferrara', reparto: 'Radiologia', ip: '103.147.22.84', location: 'Bali', portale: 'Archivio Pazienti' },
+  { id: 17, ts: '11:18:27', user: 'dott.bianchi', reparto: 'Neurologia', ip: '10.20.3.11', location: 'Bari', portale: 'Cartelle Cliniche' },
+  { id: 18, ts: '11:22:40', user: 'op.marchetti', reparto: 'Amministrazione', ip: '151.38.44.91', location: 'Bari', portale: 'Portale Fatturazione' },
+  { id: 19, ts: '11:41:05', user: 'tec.valenti', reparto: 'Laboratorio', ip: '10.20.5.22', location: 'Bari', portale: 'Archivio Referti' },
+  { id: 20, ts: '11:55:19', user: 'dott.rossi', reparto: 'Cardiologia', ip: '10.20.2.14', location: 'Bari', portale: 'Portale Clinico' },
+  { id: 21, ts: '12:08:44', user: 'inf.greco', reparto: 'Accettazione', ip: '10.20.1.08', location: 'Bari', portale: 'Agenda Ricoveri' },
+  { id: 22, ts: '12:19:30', user: 'op.marchetti', reparto: 'Amministrazione', ip: '151.38.44.91', location: 'Bari', portale: 'Portale Fatturazione' },
 ];
 
 const SOC_USERS = Array.from(new Set(SOC_INCIDENT_EVENTS.map((e) => e.user))).sort();
@@ -266,10 +263,9 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
   const [dbQuery, setDbQuery] = useState('');
   const [downloadingRef, setDownloadingRef] = useState<string | null>(null);
 
-  // Stato CTF 3 (SOC Incident Response — correlazione accessi)
+  // Stato CTF 3 (SOC Accessi)
   const [socFilter, setSocFilter] = useState('');
   const [socUserFilter, setSocUserFilter] = useState<string>('ALL');
-  const [socEventFilter, setSocEventFilter] = useState<string>('ALL');
 
   const selectCtf = (id: CtfId) => {
     soundEngine.playClick();
@@ -473,19 +469,17 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     () =>
       SOC_INCIDENT_EVENTS.filter((row) => {
         if (socUserFilter !== 'ALL' && row.user !== socUserFilter) return false;
-        if (socEventFilter !== 'ALL' && row.evento !== socEventFilter) return false;
         if (!socLower) return true;
         return (
           row.ts.toLowerCase().includes(socLower) ||
           row.user.toLowerCase().includes(socLower) ||
           row.reparto.toLowerCase().includes(socLower) ||
-          row.evento.toLowerCase().includes(socLower) ||
           row.ip.toLowerCase().includes(socLower) ||
           row.location.toLowerCase().includes(socLower) ||
-          row.risorsa.toLowerCase().includes(socLower)
+          row.portale.toLowerCase().includes(socLower)
         );
       }),
-    [socLower, socUserFilter, socEventFilter],
+    [socLower, socUserFilter],
   );
 
   const hubItems: Array<{ id: CtfId; label: string; sub: string; slug: string }> = [
@@ -906,7 +900,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
 
               <p className="ctf-brief-text">
                 Sei l’analista <strong>Blue Team</strong> al SOC della Clinica Santa Venera. Uno degli account del personale è stato
-                violato da un attaccante esterno: analizza la bacheca SIEM (orari, IP, località geografica ed esportazioni) per
+                violato da un attaccante esterno: analizza il registro degli accessi della mattinata (orari, IP e località) per
                 scoprire chi è il medico compromesso, poi fai <strong>OSINT sui social</strong> cercando il suo profilo pubblico
                 per risalire alla <strong>data che non dimenticherà mai</strong>. Inseriscila nel formato{' '}
                 <code>ctf{'{g_mese_aaaa}'}</code> (es. <code>ctf{'{5_maggio_2024}'}</code>).
@@ -941,10 +935,10 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
               <div className="ctf-panel-head">
                 <div>
                   <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <PixelShieldIcon size={14} color="#60a5fa" /> BACHECA SIEM · AUDIT ACCESSI CLINICA SANTA VENERA
+                    <PixelShieldIcon size={14} color="#60a5fa" /> REGISTRO ACCESSI · CLINICA SANTA VENERA
                   </strong>
                   <span className="ctf-panel-sub">
-                    {filteredSocEvents.length} / {SOC_INCIDENT_EVENTS.length} eventi visualizzati · {SOC_USERS.length} account monitorati · Finestra 08:00 – 12:30
+                    {filteredSocEvents.length} / {SOC_INCIDENT_EVENTS.length} accessi registrati · {SOC_USERS.length} account · Finestra 08:00 – 12:30
                   </span>
                 </div>
                 <div className="ctf-soc-controls">
@@ -962,24 +956,10 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                       </option>
                     ))}
                   </select>
-                  <select
-                    className="ctf-search-input"
-                    style={{ minWidth: 145 }}
-                    value={socEventFilter}
-                    onChange={(e) => setSocEventFilter(e.target.value)}
-                    aria-label="Filtra per tipo evento"
-                  >
-                    <option value="ALL">Tutti gli eventi</option>
-                    <option value="LOGIN_OK">LOGIN_OK</option>
-                    <option value="LOGIN_FAIL">LOGIN_FAIL</option>
-                    <option value="VIEW_REFERTO">VIEW_REFERTO</option>
-                    <option value="EXPORT_BULK">EXPORT_BULK</option>
-                    <option value="LOGOUT">LOGOUT</option>
-                  </select>
                   <input
                     type="text"
                     className="ctf-search-input"
-                    placeholder="Cerca IP, città, file..."
+                    placeholder="Cerca IP, città, reparto..."
                     value={socFilter}
                     onChange={(e) => setSocFilter(e.target.value)}
                   />
@@ -993,10 +973,9 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                       <th>ORA</th>
                       <th>ACCOUNT</th>
                       <th>REPARTO</th>
-                      <th>EVENTO</th>
                       <th>IP SORGENTE</th>
-                      <th>LOCALITÀ / RETE</th>
-                      <th>RISORSA / DETTAGLIO</th>
+                      <th>LOCALITÀ</th>
+                      <th>PORTALE</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1005,14 +984,9 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                         <td><code>{row.ts}</code></td>
                         <td><code>{row.user}</code></td>
                         <td>{row.reparto}</td>
-                        <td>
-                          <span className={`ctf-proto-pill ${row.evento === 'LOGIN_FAIL' ? 'tcp' : row.evento === 'EXPORT_BULK' ? 'ids' : 'http'}`}>
-                            {row.evento}
-                          </span>
-                        </td>
                         <td><code>{row.ip}</code></td>
                         <td>{row.location}</td>
-                        <td className="ctf-agent-cell">{row.risorsa}</td>
+                        <td className="ctf-agent-cell">{row.portale}</td>
                       </tr>
                     ))}
                   </tbody>
