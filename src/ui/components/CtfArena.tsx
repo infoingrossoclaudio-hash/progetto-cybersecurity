@@ -558,7 +558,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
             }}
           >
             <span>FORMATO FLAG: ctf{'{...}'}</span>
-            <span>SESSIONI ISOLATE · ZERO NAVIGAZIONE INDIETRO</span>
+            <span>SESSIONI ISOLATE · MULTI-STUDENTE</span>
           </div>
         </div>
       </div>
@@ -567,7 +567,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
 
   return (
     <div className="ctf-screen">
-      {/* TOP BAR SINGOLA SFIDA (nessun pulsante indietro, nessun riferimento alle altre) */}
+      {/* TOP BAR SINGOLA SFIDA */}
       <header className="ctf-topbar">
         <div className="ctf-topbar-left">
           <strong className="plague-brand-badge">BREACH // SFIDA CTF</strong>
@@ -576,6 +576,24 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
             {activeCtf === 'ctf2_db_exif' && 'ACCESSO DB & METADATI'}
             {activeCtf === 'ctf3_soc_hexstrike' && 'SOC INCIDENT RESPONSE'}
           </span>
+        </div>
+        <div className="ctf-topbar-right">
+          <button
+            type="button"
+            className="btn-pixel"
+            style={{ fontSize: '0.74rem', padding: '6px 12px' }}
+            onClick={() => {
+              soundEngine.playClick();
+              try {
+                window.history.replaceState(null, '', window.location.pathname);
+              } catch {
+                /* ignore */
+              }
+              setActiveCtf(null);
+            }}
+          >
+            ← TORNA INDIETRO
+          </button>
         </div>
       </header>
 
