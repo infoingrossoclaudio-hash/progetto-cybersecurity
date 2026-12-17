@@ -888,9 +888,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
               </div>
 
               <p className="ctf-brief-text">
-                Sei l’analista <strong>Blue Team</strong> al SOC della Clinica Santa Venera. Uno degli account del personale è stato
-                violato: analizza il registro degli accessi della mattinata per capire di chi si tratta e risali alla{' '}
-                <strong>data che non dimenticherà mai</strong>. Inseriscila nel formato{' '}
+                Sei l’analista <strong>Blue Team</strong> al SOC della Clinica Santa Venera. Inserisci la flag nel formato{' '}
                 <code>ctf{'{gg_mese_aaaa}'}</code> (es. <code>ctf{'{15_maggio_2024}'}</code>).
               </p>
 
