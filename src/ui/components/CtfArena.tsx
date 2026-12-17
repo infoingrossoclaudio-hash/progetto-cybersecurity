@@ -89,7 +89,7 @@ interface DbAuditRow {
 }
 
 const CTF3_COMPROMISED_USER = 'dott.ferrara';
-const CTF3_FLAG_PLAIN = '1_settembre_2026';
+const CTF3_FLAG_PLAIN = '01_settembre_2026';
 
 interface SocEventRow {
   id: number;
@@ -364,14 +364,14 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     }
   };
 
-  // Verifica CTF 3 — SOC Incident Response + OSINT (ctf{1_settembre_2026})
+  // Verifica CTF 3 — SOC Incident Response + OSINT (ctf{01_settembre_2026})
   const submitCtf3 = (e: React.FormEvent) => {
     e.preventDefault();
     const raw = inputs.ctf3_soc_hexstrike.trim();
     if (!raw) return;
     const answer = extractCtfFlag(raw);
     if (!answer) {
-      markError('ctf3_soc_hexstrike', 'Formato non valido! Inserisci la flag nel formato ctf{g_mese_aaaa}.');
+      markError('ctf3_soc_hexstrike', 'Formato non valido! Inserisci la flag nel formato ctf{gg_mese_aaaa}.');
       return;
     }
     if (answer.toLowerCase() === CTF3_FLAG_PLAIN) {
@@ -892,14 +892,14 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                 violato da un attaccante esterno: analizza il registro degli accessi della mattinata (orari, IP e località) per
                 scoprire chi è il medico compromesso, poi fai <strong>OSINT sui social</strong> cercando il suo profilo pubblico
                 per risalire alla <strong>data che non dimenticherà mai</strong>. Inseriscila nel formato{' '}
-                <code>ctf{'{g_mese_aaaa}'}</code> (es. <code>ctf{'{5_maggio_2024}'}</code>).
+                <code>ctf{'{gg_mese_aaaa}'}</code> (es. <code>ctf{'{15_maggio_2024}'}</code>).
               </p>
 
               <form className="ctf-flag-form" onSubmit={submitCtf3}>
                 <input
                   type="text"
                   className="ctf-flag-input"
-                  placeholder="Inserisci la flag nel formato ctf{g_mese_aaaa}..."
+                  placeholder="Inserisci la flag nel formato ctf{gg_mese_aaaa}..."
                   value={inputs.ctf3_soc_hexstrike}
                   onChange={(e) => setInputs((p) => ({ ...p, ctf3_soc_hexstrike: e.target.value }))}
                 />
