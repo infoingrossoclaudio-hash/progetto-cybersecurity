@@ -13,6 +13,10 @@ import {
   PixelShieldIcon,
   PixelTerminalIcon,
 } from './PixelIcons';
+import {
+  CTF1_APACHE_VERSION,
+  SimulatedKaliTerminal,
+} from './SimulatedKaliTerminal';
 
 const PixelCheckIcon: React.FC<{ size?: number; color?: string }> = ({ size = 14, color = '#34d399' }) => (
   <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -294,13 +298,9 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     }
   }, []);
 
-  const redIframeUrl = `${labBase}/`;
   const blueIframeUrl = labBase.includes('localhost:7681')
     ? labBase.replace(':7681', ':7682')
     : `${labBase}/blue/`;
-  const redApiUrl = labBase.includes('localhost:7681')
-    ? labBase.replace(':7681', ':7683')
-    : `${labBase}/api/red`;
   const blueApiUrl = labBase.includes('localhost:7681')
     ? labBase.replace(':7681', ':7684')
     : `${labBase}/api/blue`;
@@ -353,8 +353,8 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     setFeedback({ ctf1_recon: null, ctf2_db_exif: null, ctf3_soc_hexstrike: null });
   };
 
-  // Verifica CTF 1 — Network Recon (live contro il server Apache reale del Blue Team, ZERO hint)
-  const submitCtf1 = async (e: React.FormEvent) => {
+  // Verifica CTF 1 — Network Recon (terminale Kali simulato multi-studente simultaneo, ZERO hint)
+  const submitCtf1 = (e: React.FormEvent) => {
     e.preventDefault();
     const raw = inputs.ctf1_recon.trim();
     if (!raw) return;
@@ -363,32 +363,23 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
       markError('ctf1_recon', 'Formato non valido! Inserisci la flag nel formato ctf{versione} (es. ctf{2.4.xx}).');
       return;
     }
-    setChecking('ctf1_recon');
-    try {
-      const res = await fetch(redApiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: 'breach', action: 'verify_recon', answer }),
-      });
-      const data = await res.json();
-      if (data?.verified) {
-        markSolved('ctf1_recon', `FLAG CONFERMATA! ${data.detail || 'Versione Apache verificata sul server reale.'}`);
-      } else {
-        const unreachable = typeof data?.detail === 'string' && data.detail.toLowerCase().includes('non raggiungibile');
-        markError(
-          'ctf1_recon',
-          unreachable
-            ? 'Server bersaglio non raggiungibile dal lab (controlla che non ci siano blocchi attivi sul Blue Team).'
-            : 'Flag non corretta. Verifica l’IP individuato nella rete interna e la versione esatta del servizio HTTP esposto.',
-        );
-      }
-    } catch {
+    const norm = answer.toLowerCase().replace(/\s+/g, ' ');
+    const valid =
+      norm === CTF1_APACHE_VERSION ||
+      norm === `apache/${CTF1_APACHE_VERSION}` ||
+      norm === `apache httpd ${CTF1_APACHE_VERSION}` ||
+      norm === `apache/${CTF1_APACHE_VERSION} (debian)` ||
+      norm.includes(CTF1_APACHE_VERSION);
+    if (valid) {
+      markSolved(
+        'ctf1_recon',
+        `FLAG CONFERMATA! Server web del Blue Team individuato: Apache/${CTF1_APACHE_VERSION} (Debian).`,
+      );
+    } else {
       markError(
         'ctf1_recon',
-        'Impossibile contattare il bridge del cyber range. Assicurati che il laboratorio online sia attivo.',
+        'Flag non corretta. Verifica l’IP individuato nella rete interna e la versione esatta del servizio HTTP esposto.',
       );
-    } finally {
-      setChecking(null);
     }
   };
 
@@ -805,17 +796,8 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                     style={{ fontSize: '0.72rem' }}
                     onClick={() => setRedFrameKey((k) => k + 1)}
                   >
-                    RICARICA KALI
+                    RESET TERMINALE
                   </button>
-                  <a
-                    href={redIframeUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-pixel btn-blue"
-                    style={{ fontSize: '0.72rem', textDecoration: 'none' }}
-                  >
-                    APRI IN NUOVA SCHEDA ↗
-                  </a>
                 </div>
               </div>
               <p className="ctf-brief-text">
@@ -824,7 +806,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                 Scopri l’host bersaglio in autonomia, identifica il servizio web esposto e inserisci la <strong>versione esatta di Apache</strong> come flag.
               </p>
               <div className="ctf-meta-row">
-                <span>Accesso terminale: <code>breach</code> / <code>breach</code></span>
+                <span>Sessione: <strong>Kali Linux dedicata</strong></span>
                 <span>Modalità: <strong>Nessun comando suggerito</strong></span>
                 <span>Formato invio flag: <code>ctf{'{2.4.xx}'}</code> oppure <code>ctf{'{Apache/2.4.xx}'}</code></span>
               </div>
@@ -836,14 +818,13 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                   placeholder="Inserisci la flag nel formato ctf{2.4.xx}..."
                   value={inputs.ctf1_recon}
                   onChange={(e) => setInputs((p) => ({ ...p, ctf1_recon: e.target.value }))}
-                  disabled={checking === 'ctf1_recon'}
                 />
                 <button
                   type="submit"
                   className="btn-pixel btn-red"
-                  disabled={checking === 'ctf1_recon' || !inputs.ctf1_recon.trim()}
+                  disabled={!inputs.ctf1_recon.trim()}
                 >
-                  {checking === 'ctf1_recon' ? 'VERIFICA LIVE...' : 'VERIFICA FLAG'}
+                  VERIFICA FLAG
                 </button>
               </form>
 
@@ -858,16 +839,11 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
             <div className="ctf-terminal-box">
               <div className="ctf-terminal-bar">
                 <span>
-                  <PixelTerminalIcon size={13} color="#f87171" /> KALI LINUX LIVE · RETE INTERNA CLINICA
+                  <PixelTerminalIcon size={13} color="#3b82f6" /> kali@breach: ~ (zsh)
                 </span>
-                <code>{redIframeUrl}</code>
+                <code>Kali GNU/Linux Rolling · eth0</code>
               </div>
-              <iframe
-                key={redFrameKey}
-                src={redIframeUrl}
-                title="CTF 1 Terminale Kali Linux"
-                className="ctf-ttyd-iframe"
-              />
+              <SimulatedKaliTerminal key={redFrameKey} />
             </div>
           </section>
         )}
