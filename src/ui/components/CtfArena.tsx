@@ -371,29 +371,18 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     if (!raw) return;
     const answer = extractCtfFlag(raw);
     if (!answer) {
-      markError('ctf3_soc_hexstrike', 'Formato non valido! Inserisci la data nel formato ctf{g_mese_aaaa}.');
+      markError('ctf3_soc_hexstrike', 'Formato non valido! Inserisci la flag nel formato ctf{g_mese_aaaa}.');
       return;
     }
-    const norm = answer.toLowerCase();
-    if (norm === CTF3_FLAG_PLAIN) {
+    if (answer.toLowerCase() === CTF3_FLAG_PLAIN) {
       markSolved(
         'ctf3_soc_hexstrike',
         `FLAG CONFERMATA! Hai correlato l’incidente SOC su ${CTF3_COMPROMISED_USER} e risolto l’indagine OSINT sui social.`,
       );
-    } else if (norm === CTF3_COMPROMISED_USER) {
-      markError(
-        'ctf3_soc_hexstrike',
-        `Ottimo! Hai individuato l’account compromesso (${CTF3_COMPROMISED_USER}). Ora cercalo sui social (OSINT) per scoprire la data che non dimenticherà mai e inseriscila come ctf{g_mese_aaaa}!`,
-      );
-    } else if (norm === '01_settembre_2026' || norm === '1 settembre 2026' || norm === '01 settembre 2026') {
-      markError(
-        'ctf3_soc_hexstrike',
-        'Ci sei quasi! Scrivi la data senza zero iniziale e separata da underscore: ctf{g_mese_aaaa}.',
-      );
     } else {
       markError(
         'ctf3_soc_hexstrike',
-        'Flag non corretta. Individua prima l’account violato nei log SIEM, poi cerca il suo profilo sui social per risalire alla data.',
+        'Flag non corretta. Riprova controllando il registro degli accessi e i profili social.',
       );
     }
   };
