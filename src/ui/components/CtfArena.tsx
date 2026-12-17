@@ -89,6 +89,7 @@ interface DbAuditRow {
 }
 
 const CTF3_COMPROMISED_USER = 'dott.ferrara';
+const CTF3_FLAG_PLAIN = '1_settembre_2026';
 
 interface SocEventRow {
   id: number;
@@ -367,25 +368,36 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     }
   };
 
-  // Verifica CTF 3 — SOC Incident Response (Account Compromesso)
+  // Verifica CTF 3 — SOC Incident Response + OSINT (ctf{1_settembre_2026})
   const submitCtf3 = (e: React.FormEvent) => {
     e.preventDefault();
     const raw = inputs.ctf3_soc_hexstrike.trim();
     if (!raw) return;
     const answer = extractCtfFlag(raw);
     if (!answer) {
-      markError('ctf3_soc_hexstrike', 'Formato non valido! Inserisci lo username nel formato ctf{username}.');
+      markError('ctf3_soc_hexstrike', 'Formato non valido! Inserisci la data nel formato ctf{g_mese_aaaa}.');
       return;
     }
-    if (answer.toLowerCase() === CTF3_COMPROMISED_USER) {
+    const norm = answer.toLowerCase();
+    if (norm === CTF3_FLAG_PLAIN) {
       markSolved(
         'ctf3_soc_hexstrike',
-        `FLAG CONFERMATA! L’account ${CTF3_COMPROMISED_USER} ha subito un accesso anomalo da Francoforte (impossible travel) seguito dall’esfiltrazione di 148 MB.`,
+        `FLAG CONFERMATA! Hai correlato l’incidente SOC su ${CTF3_COMPROMISED_USER} e risolto l’indagine OSINT sui social.`,
+      );
+    } else if (norm === CTF3_COMPROMISED_USER) {
+      markError(
+        'ctf3_soc_hexstrike',
+        `Ottimo! Hai individuato l’account compromesso (${CTF3_COMPROMISED_USER}). Ora cercalo sui social (OSINT) per scoprire la data che non dimenticherà mai e inseriscila come ctf{g_mese_aaaa}!`,
+      );
+    } else if (norm === '01_settembre_2026' || norm === '1 settembre 2026' || norm === '01 settembre 2026') {
+      markError(
+        'ctf3_soc_hexstrike',
+        'Ci sei quasi! Scrivi la data senza zero iniziale e separata da underscore: ctf{g_mese_aaaa}.',
       );
     } else {
       markError(
         'ctf3_soc_hexstrike',
-        'Account non corretto. Confronta orari, città/IP e azioni di esportazione tra i vari utenti del personale.',
+        'Flag non corretta. Individua prima l’account violato nei log SIEM, poi cerca il suo profilo sui social per risalire alla data.',
       );
     }
   };
@@ -479,7 +491,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
   const hubItems: Array<{ id: CtfId; label: string; sub: string; slug: string }> = [
     { id: 'ctf1_recon', label: 'CTF 01 · NETWORK RECON', sub: 'Terminale Kali · Trova IP e Apache', slug: '?ctf=1' },
     { id: 'ctf2_db_exif', label: 'CTF 02 · ACCESSO DB & METADATI', sub: 'Database · Foto PNG & ROT13', slug: '?ctf=2' },
-    { id: 'ctf3_soc_hexstrike', label: 'CTF 03 · SOC INCIDENT RESPONSE', sub: 'Blue Team · Trova account compromesso', slug: '?ctf=3' },
+    { id: 'ctf3_soc_hexstrike', label: 'CTF 03 · SOC & OSINT', sub: 'Blue Team · Log SIEM + indagine social', slug: '?ctf=3' },
   ];
 
   // HUB DI SCELTA — stesso stile visivo del menu principale (senza badge "risolta")
@@ -881,29 +893,30 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
           </section>
         )}
 
-        {/* ======================== CTF 3: SOC INCIDENT RESPONSE ======================== */}
+        {/* ======================== CTF 3: SOC INCIDENT RESPONSE + OSINT ======================== */}
         {activeCtf === 'ctf3_soc_hexstrike' && (
           <section className="ctf-stage">
             <div className="ctf-brief-card ctf-brief-blue">
               <div className="ctf-brief-head">
                 <div>
-                  <span className="badge badge-blue">CTF 03 · BLUE TEAM SOC · INCIDENT RESPONSE</span>
-                  <h2>Individua l’account del personale compromesso</h2>
+                  <span className="badge badge-blue">CTF 03 · BLUE TEAM SOC + OSINT</span>
+                  <h2>Individua l’account compromesso e scopri la data che non dimenticherà mai</h2>
                 </div>
               </div>
 
               <p className="ctf-brief-text">
-                Sei l’analista <strong>Blue Team</strong> di turno al SOC della Clinica Santa Venera. Nel corso della mattinata
-                uno degli account aziendali è stato violato da un attaccante esterno. Analizza la bacheca degli accessi SIEM
-                (orari, IP, località geografica e attività sui file) e individua lo <strong>username dell’account compromesso</strong>{' '}
-                da inserire nel formato <code>ctf{'{username}'}</code>.
+                Sei l’analista <strong>Blue Team</strong> al SOC della Clinica Santa Venera. Uno degli account del personale è stato
+                violato da un attaccante esterno: analizza la bacheca SIEM (orari, IP, località geografica ed esportazioni) per
+                scoprire chi è il medico compromesso, poi fai <strong>OSINT sui social</strong> cercando il suo profilo pubblico
+                per risalire alla <strong>data che non dimenticherà mai</strong>. Inseriscila nel formato{' '}
+                <code>ctf{'{g_mese_aaaa}'}</code> (es. <code>ctf{'{5_maggio_2024}'}</code>).
               </p>
 
               <form className="ctf-flag-form" onSubmit={submitCtf3}>
                 <input
                   type="text"
                   className="ctf-flag-input"
-                  placeholder="Inserisci la flag nel formato ctf{username}..."
+                  placeholder="Inserisci la flag nel formato ctf{g_mese_aaaa}..."
                   value={inputs.ctf3_soc_hexstrike}
                   onChange={(e) => setInputs((p) => ({ ...p, ctf3_soc_hexstrike: e.target.value }))}
                 />
