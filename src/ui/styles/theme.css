@@ -6504,6 +6504,71 @@ body,
   background: #090d12;
 }
 
+.ctf-db-login-wrap {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 8px;
+}
+
+.ctf-db-login-card {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: linear-gradient(180deg, #172030 0%, #101722 100%);
+  border: 1px solid #334155;
+  border-top: 3px solid #f59e0b;
+  border-radius: 8px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+}
+
+.ctf-db-login-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #263347;
+}
+
+.ctf-db-login-head strong {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: #f8fafc;
+}
+
+.ctf-db-login-head span {
+  display: block;
+  font-size: 0.72rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.ctf-db-login-sub {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.ctf-db-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ctf-db-field span {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.05em;
+}
+
 .ctf-db-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);

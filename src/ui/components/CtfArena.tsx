@@ -266,7 +266,11 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
   const [redFrameKey, setRedFrameKey] = useState(0);
   const [blueFrameKey, setBlueFrameKey] = useState(0);
 
-  // Stato CTF 2 (DB dump + PNG inspector)
+  // Stato CTF 2 (Login DB default credentials + DB dump + PNG inspector)
+  const [dbUnlocked, setDbUnlocked] = useState(false);
+  const [dbUserInput, setDbUserInput] = useState('');
+  const [dbPassInput, setDbPassInput] = useState('');
+  const [dbLoginError, setDbLoginError] = useState<string | null>(null);
   const [dbTab, setDbTab] = useState<'pazienti' | 'referti_allegati' | 'audit_sistema'>('referti_allegati');
   const [dbQuery, setDbQuery] = useState('');
   const [downloadingRef, setDownloadingRef] = useState<string | null>(null);
@@ -385,6 +389,18 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
       );
     } finally {
       setChecking(null);
+    }
+  };
+
+  const handleDbLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (dbUserInput.trim().toLowerCase() === 'admin' && dbPassInput === 'admin') {
+      soundEngine.playDeploy();
+      setDbUnlocked(true);
+      setDbLoginError(null);
+    } else {
+      soundEngine.playBlocked();
+      setDbLoginError('Accesso negato: credenziali database non valide. A volte è più facile di ciò che sembra...');
     }
   };
 
@@ -711,10 +727,10 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                   </span>
                 )}
               </div>
-              <strong>Database Violato & Metadati</strong>
+              <strong>Accesso Database & Metadati</strong>
               <p>
-                Hai già accesso al dump del database della clinica: trova l’allegato anomalo, scarica la foto sul
-                tuo PC, leggi il commento nei metadati e decifra la flag.
+                Prova ad accedere al portale database della clinica — a volte è più facile di ciò che sembra — poi
+                scarica la foto anomala sul tuo PC, leggi il commento nei metadati e decifra la flag.
               </p>
               <div className="ctf-hub-cta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
                 <span>AVVIA SFIDA →</span>
@@ -856,21 +872,22 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
           </section>
         )}
 
-        {/* ======================== CTF 2: DB VIOLATO & METADATI ======================== */}
+        {/* ======================== CTF 2: ACCESSO DB & METADATI ======================== */}
         {activeCtf === 'ctf2_db_exif' && (
           <section className="ctf-stage">
             <div className="ctf-brief-card ctf-brief-amber">
               <div className="ctf-brief-head">
                 <div>
-                  <span className="badge badge-amber">CTF 02 · POST-BREACH FORENSICS & CRYPTO</span>
-                  <h2>Database già violato: estrai e decifra il segreto nascosto nella foto</h2>
+                  <span className="badge badge-amber">CTF 02 · DATABASE & FORENSICS</span>
+                  <h2>Entra nel database della clinica ed estrai il segreto nascosto nella foto</h2>
                 </div>
               </div>
               <p className="ctf-brief-text">
-                <strong>Scenario:</strong> hai già ottenuto accesso in lettura al dump del database della Clinica Santa Venera
-                (<code>santa_venera_prod.sql</code>). Esplora le tabelle esposte, individua l’allegato sospetto,{' '}
-                <strong>scarica la foto <code>.png</code> sul tuo PC</strong>, ispeziona il commento nei suoi{' '}
-                <strong>metadati nascosti</strong> e decifralo. Inserisci il risultato nel formato <code>ctf{'{flag}'}</code>.
+                <strong>Scenario:</strong> hai trovato la console di amministrazione del database della Clinica Santa Venera
+                (<code>santa_venera_prod</code>) esposta sulla rete interna. <em>A volte è più facile di ciò che sembra...</em>{' '}
+                Una volta dentro, esplora le tabelle, individua l’allegato sospetto, <strong>scarica la foto <code>.png</code> sul tuo PC</strong>,
+                leggi il commento nei <strong>metadati nascosti</strong> e decifralo. Inserisci il risultato nel formato{' '}
+                <code>ctf{'{flag}'}</code>.
               </p>
 
               <form className="ctf-flag-form" onSubmit={submitCtf2}>
@@ -898,13 +915,69 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
               )}
             </div>
 
+            {!dbUnlocked ? (
+              <div className="ctf-db-login-wrap">
+                <form className="ctf-db-login-card" onSubmit={handleDbLogin}>
+                  <div className="ctf-db-login-head">
+                    <PixelLockIcon size={20} color="#fbbf24" />
+                    <div>
+                      <strong>SANTA VENERA · DB ADMIN CONSOLE</strong>
+                      <span>MariaDB 11 · database <code>santa_venera_prod</code></span>
+                    </div>
+                  </div>
+
+                  <p className="ctf-db-login-sub">
+                    Autenticazione richiesta per consultare le tabelle cliniche e scaricare gli allegati.
+                  </p>
+
+                  <label className="ctf-db-field">
+                    <span>UTENTE DATABASE</span>
+                    <input
+                      type="text"
+                      className="ctf-flag-input"
+                      placeholder="Inserisci username..."
+                      autoComplete="off"
+                      value={dbUserInput}
+                      onChange={(e) => setDbUserInput(e.target.value)}
+                    />
+                  </label>
+
+                  <label className="ctf-db-field">
+                    <span>PASSWORD</span>
+                    <input
+                      type="password"
+                      className="ctf-flag-input"
+                      placeholder="Inserisci password..."
+                      autoComplete="off"
+                      value={dbPassInput}
+                      onChange={(e) => setDbPassInput(e.target.value)}
+                    />
+                  </label>
+
+                  {dbLoginError && (
+                    <div className="ctf-feedback err">
+                      <PixelAlertIcon size={15} color="#f87171" />
+                      <span>{dbLoginError}</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    className="btn-pixel btn-blue"
+                    style={{ justifyContent: 'center', padding: '10px 14px' }}
+                  >
+                    ACCEDI AL DATABASE
+                  </button>
+                </form>
+              </div>
+            ) : (
             <div className="ctf-db-grid">
               {/* SINISTRA: DUMP DATABASE ESPOSTO */}
               <div className="ctf-panel">
                 <div className="ctf-panel-head">
                   <div>
-                    <strong>DUMP DATABASE: santa_venera_prod</strong>
-                    <span className="ctf-panel-sub">ACCESSO IN LETTURA GIÀ ACQUISITO · 3 TABELLE</span>
+                    <strong>DATABASE: santa_venera_prod</strong>
+                    <span className="ctf-panel-sub">AUTENTICATO COME admin · 3 TABELLE ESPOSTE</span>
                   </div>
                   <input
                     type="text"
@@ -1093,12 +1166,13 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                 )}
 
                 <div className="ctf-inspector-tip">
-                  <strong>Perché è una vulnerabilità reale?</strong> Molte applicazioni esportano immagini o referti
-                  senza eseguire il <em>metadata stripping</em> (rimozione di EXIF/XMP/chunk <code>tEXt</code>), lasciando
-                  esposti commenti tecnici, autori o dati sensibili.
+                  <strong>Perché è una vulnerabilità reale?</strong> Credenziali di default mai cambiate
+                  (<code>admin/admin</code>) combinate con immagini esportate senza <em>metadata stripping</em>{' '}
+                  espongono interi archivi clinici e metadati riservati.
                 </div>
               </div>
             </div>
+            )}
           </section>
         )}
 
