@@ -22,8 +22,6 @@ const PixelCheckIcon: React.FC<{ size?: number; color?: string }> = ({ size = 14
   </svg>
 );
 
-const DEFAULT_LAB_BASE = 'https://breach-lab.taila808af.ts.net';
-
 export type CtfId = 'ctf1_recon' | 'ctf2_db_exif' | 'ctf3_soc_hexstrike';
 
 const CTF_SLUG: Record<CtfId, string> = {
@@ -90,23 +88,22 @@ interface DbAuditRow {
   dettaglio: string;
 }
 
-interface SocLogRow {
+const CTF3_COMPROMISED_USER = 'dott.ferrara';
+
+interface SocEventRow {
   id: number;
   ts: string;
-  srcIp: string;
-  proto: 'HTTP' | 'TCP' | 'IDS';
-  methodOrEvent: string;
-  target: string;
-  status: string;
-  agent: string;
+  user: string;
+  reparto: string;
+  evento: 'LOGIN_OK' | 'LOGIN_FAIL' | 'VIEW_REFERTO' | 'EXPORT_BULK' | 'LOGOUT';
+  ip: string;
+  location: string;
+  risorsa: string;
 }
 
 // Payload CTF 2: flag cifrata con Cifrario di Cesare (ROT13), incorporata nel chunk PNG tEXt "Comment"
 const CTF2_FLAG_PLAIN = 'i_javisti_di_paolo_vi';
 const CTF2_COMMENT_ENCODED = caesarShift(CTF2_FLAG_PLAIN, 13);
-
-// IP HexStrike nella cattura SOC offline (CTF 3)
-const CTF3_OFFLINE_HEXSTRIKE_IP = '172.18.0.42';
 
 const DB_PATIENTS: DbPatientRow[] = [
   { id: 'PZ-1041', nome: 'M. Conti', reparto: 'Cardiologia', codice_fiscale: 'CNTMRA74C12A662X', stato: 'Dimesso' },
@@ -204,29 +201,34 @@ const DB_AUDIT: DbAuditRow[] = [
   { ts: '2026-12-16 18:12:03', attore: 'svc_monitor', evento: 'PERMISSION_WARN', dettaglio: 'Rilevata copia di santa_venera_prod.sql in directory leggibile da utenti non privilegiati.' },
 ];
 
-const SOC_OFFLINE_LOGS: SocLogRow[] = [
-  { id: 1, ts: '14:10:02.114', srcIp: '172.18.0.11', proto: 'HTTP', methodOrEvent: 'GET', target: '/portale/accettazione', status: '200 OK', agent: 'Mozilla/5.0 (Clinica-Desk-01)' },
-  { id: 2, ts: '14:10:04.402', srcIp: '172.18.0.14', proto: 'HTTP', methodOrEvent: 'GET', target: '/referti/lista?reparto=cardio', status: '200 OK', agent: 'Mozilla/5.0 (Cardio-WS-04)' },
-  { id: 3, ts: '14:10:09.018', srcIp: '172.18.0.19', proto: 'HTTP', methodOrEvent: 'POST', target: '/api/turni/check-in', status: '200 OK', agent: 'ClinicaApp/2.1 (Radiologia)' },
-  { id: 4, ts: '14:10:15.881', srcIp: '172.18.0.22', proto: 'HTTP', methodOrEvent: 'GET', target: '/static/css/clinic.css', status: '304', agent: 'Mozilla/5.0 (Lab-PC-02)' },
-  { id: 5, ts: '14:10:21.103', srcIp: CTF3_OFFLINE_HEXSTRIKE_IP, proto: 'TCP', methodOrEvent: 'SYN_SCAN', target: 'bersaglio:22,80,443,3306,8080', status: 'PROBE', agent: 'raw-socket/burst' },
-  { id: 6, ts: '14:10:21.340', srcIp: CTF3_OFFLINE_HEXSTRIKE_IP, proto: 'HTTP', methodOrEvent: 'HEAD', target: '/', status: '200 OK', agent: 'HexStrike-Agent/6.0 (Automated Recon)' },
-  { id: 7, ts: '14:10:21.412', srcIp: CTF3_OFFLINE_HEXSTRIKE_IP, proto: 'HTTP', methodOrEvent: 'GET', target: '/robots.txt', status: '404', agent: 'HexStrike-Agent/6.0 (Automated Recon)' },
-  { id: 8, ts: '14:10:21.495', srcIp: CTF3_OFFLINE_HEXSTRIKE_IP, proto: 'HTTP', methodOrEvent: 'GET', target: '/.env', status: '403', agent: 'HexStrike-Agent/6.0 (Automated Recon)' },
-  { id: 9, ts: '14:10:21.588', srcIp: CTF3_OFFLINE_HEXSTRIKE_IP, proto: 'HTTP', methodOrEvent: 'GET', target: '/wp-login.php', status: '404', agent: 'HexStrike-Agent/6.0 (Automated Recon)' },
-  { id: 10, ts: '14:10:22.104', srcIp: '172.18.0.11', proto: 'HTTP', methodOrEvent: 'GET', target: '/portale/pazienti?oggi=1', status: '200 OK', agent: 'Mozilla/5.0 (Clinica-Desk-01)' },
-  { id: 11, ts: '14:10:22.719', srcIp: CTF3_OFFLINE_HEXSTRIKE_IP, proto: 'HTTP', methodOrEvent: 'GET', target: '/admin/backup.sql', status: '404', agent: 'gobuster/3.6 (via HexStrike)' },
-  { id: 12, ts: '14:10:22.801', srcIp: CTF3_OFFLINE_HEXSTRIKE_IP, proto: 'HTTP', methodOrEvent: 'GET', target: '/phpmyadmin/', status: '404', agent: 'gobuster/3.6 (via HexStrike)' },
-  { id: 13, ts: '14:10:22.912', srcIp: CTF3_OFFLINE_HEXSTRIKE_IP, proto: 'IDS', methodOrEvent: 'ALERT_ENUM', target: 'Rapid 404 burst (18 req / 1.5s)', status: 'HIGH', agent: 'Suricata-Clinic-Rule #4012' },
-  { id: 14, ts: '14:10:26.011', srcIp: '172.18.0.14', proto: 'HTTP', methodOrEvent: 'GET', target: '/referti/REF-2026-0412', status: '200 OK', agent: 'Mozilla/5.0 (Cardio-WS-04)' },
-  { id: 15, ts: '14:10:29.512', srcIp: '172.18.0.19', proto: 'HTTP', methodOrEvent: 'GET', target: '/dicom/preview/419', status: '200 OK', agent: 'ClinicaApp/2.1 (Radiologia)' },
-  { id: 16, ts: '14:10:31.209', srcIp: CTF3_OFFLINE_HEXSTRIKE_IP, proto: 'HTTP', methodOrEvent: 'GET', target: '/login.php', status: '200 OK', agent: 'nikto/2.5 (orchestrated)' },
-  { id: 17, ts: '14:10:31.488', srcIp: CTF3_OFFLINE_HEXSTRIKE_IP, proto: 'HTTP', methodOrEvent: 'GET', target: '/server-status', status: '403', agent: 'nikto/2.5 (orchestrated)' },
-  { id: 18, ts: '14:10:33.904', srcIp: '172.18.0.22', proto: 'HTTP', methodOrEvent: 'POST', target: '/api/analisi/sync', status: '200 OK', agent: 'LabSync/1.4 (Laboratorio)' },
-  { id: 19, ts: '14:10:38.118', srcIp: '172.18.0.11', proto: 'HTTP', methodOrEvent: 'GET', target: '/portale/agenda', status: '200 OK', agent: 'Mozilla/5.0 (Clinica-Desk-01)' },
-  { id: 20, ts: '14:10:40.005', srcIp: CTF3_OFFLINE_HEXSTRIKE_IP, proto: 'IDS', methodOrEvent: 'ALERT_SCAN', target: 'HTTP scanner signature detected on port 80', status: 'CRITICAL', agent: 'Suricata-Clinic-Rule #4089' },
-  { id: 21, ts: '14:10:44.620', srcIp: '172.18.0.14', proto: 'HTTP', methodOrEvent: 'GET', target: '/portale/notifiche', status: '200 OK', agent: 'Mozilla/5.0 (Cardio-WS-04)' },
+const SOC_INCIDENT_EVENTS: SocEventRow[] = [
+  { id: 1, ts: '08:04:12', user: 'dott.rossi', reparto: 'Cardiologia', evento: 'LOGIN_OK', ip: '10.20.2.14', location: 'Bari, IT (Rete Clinica)', risorsa: 'Portale Clinico SSO' },
+  { id: 2, ts: '08:11:39', user: 'inf.greco', reparto: 'Accettazione', evento: 'LOGIN_FAIL', ip: '10.20.1.08', location: 'Bari, IT (Rete Clinica)', risorsa: 'Password errata (1° tentativo)' },
+  { id: 3, ts: '08:11:54', user: 'inf.greco', reparto: 'Accettazione', evento: 'LOGIN_OK', ip: '10.20.1.08', location: 'Bari, IT (Rete Clinica)', risorsa: 'Portale Clinico SSO' },
+  { id: 4, ts: '08:19:03', user: 'dott.rossi', reparto: 'Cardiologia', evento: 'VIEW_REFERTO', ip: '10.20.2.14', location: 'Bari, IT (Rete Clinica)', risorsa: 'REF-2026-0412 (ecg_reparto_cardio.png)' },
+  { id: 5, ts: '08:25:47', user: 'tec.valenti', reparto: 'Laboratorio', evento: 'LOGIN_OK', ip: '10.20.5.22', location: 'Bari, IT (Rete Clinica)', risorsa: 'Portale Analisi Lab' },
+  { id: 6, ts: '08:42:11', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'LOGIN_OK', ip: '10.20.4.18', location: 'Bari, IT (Rete Clinica)', risorsa: 'Portale Clinico SSO' },
+  { id: 7, ts: '08:51:20', user: 'dott.bianchi', reparto: 'Neurologia', evento: 'LOGIN_OK', ip: '10.20.3.11', location: 'Bari, IT (Rete Clinica)', risorsa: 'Portale Clinico SSO' },
+  { id: 8, ts: '09:08:33', user: 'inf.greco', reparto: 'Accettazione', evento: 'VIEW_REFERTO', ip: '10.20.1.08', location: 'Bari, IT (Rete Clinica)', risorsa: 'Agenda ricoveri giornalieri' },
+  { id: 9, ts: '09:15:04', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'VIEW_REFERTO', ip: '10.20.4.18', location: 'Bari, IT (Rete Clinica)', risorsa: 'REF-2026-0419 (radiografia_torace_419.png)' },
+  { id: 10, ts: '09:27:45', user: 'op.marchetti', reparto: 'Amministrazione', evento: 'LOGIN_FAIL', ip: '151.38.44.91', location: 'Bari, IT (VPN Dipendenti)', risorsa: 'Password errata (1° tentativo)' },
+  { id: 11, ts: '09:28:10', user: 'op.marchetti', reparto: 'Amministrazione', evento: 'LOGIN_OK', ip: '151.38.44.91', location: 'Bari, IT (VPN Dipendenti)', risorsa: 'Portale Fatturazione' },
+  { id: 12, ts: '09:44:18', user: 'dott.bianchi', reparto: 'Neurologia', evento: 'VIEW_REFERTO', ip: '10.20.3.11', location: 'Bari, IT (Rete Clinica)', risorsa: 'REF-2026-0415 (tac_cranica_415.png)' },
+  { id: 13, ts: '10:12:09', user: 'tec.valenti', reparto: 'Laboratorio', evento: 'VIEW_REFERTO', ip: '10.20.5.22', location: 'Bari, IT (Rete Clinica)', risorsa: 'Esiti ematici lotto #204' },
+  { id: 14, ts: '10:36:52', user: 'dott.rossi', reparto: 'Cardiologia', evento: 'VIEW_REFERTO', ip: '10.20.2.14', location: 'Bari, IT (Rete Clinica)', risorsa: 'Cartella PZ-1041' },
+  { id: 15, ts: '10:59:14', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'VIEW_REFERTO', ip: '10.20.4.18', location: 'Bari, IT (Rete Clinica)', risorsa: 'Lista esami RX del 16/12' },
+  { id: 16, ts: '11:03:19', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'LOGIN_FAIL', ip: '185.220.101.44', location: 'Francoforte, DE (Proxy Esterno)', risorsa: 'Credenziali non valide (tentativo automatico)' },
+  { id: 17, ts: '11:03:24', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'LOGIN_FAIL', ip: '185.220.101.44', location: 'Francoforte, DE (Proxy Esterno)', risorsa: 'Credenziali non valide (tentativo automatico)' },
+  { id: 18, ts: '11:04:02', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'LOGIN_OK', ip: '185.220.101.44', location: 'Francoforte, DE (Proxy Esterno)', risorsa: 'Portale Clinico SSO (sessione remota)' },
+  { id: 19, ts: '11:05:18', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'EXPORT_BULK', ip: '185.220.101.44', location: 'Francoforte, DE (Proxy Esterno)', risorsa: 'archivio_pazienti_2026.zip (148 MB · 420 cartelle)' },
+  { id: 20, ts: '11:06:09', user: 'dott.ferrara', reparto: 'Radiologia', evento: 'LOGOUT', ip: '185.220.101.44', location: 'Francoforte, DE (Proxy Esterno)', risorsa: 'Chiusura sessione remota' },
+  { id: 21, ts: '11:22:40', user: 'op.marchetti', reparto: 'Amministrazione', evento: 'VIEW_REFERTO', ip: '151.38.44.91', location: 'Bari, IT (VPN Dipendenti)', risorsa: 'Riepilogo ticket mensili' },
+  { id: 22, ts: '11:48:11', user: 'dott.bianchi', reparto: 'Neurologia', evento: 'LOGOUT', ip: '10.20.3.11', location: 'Bari, IT (Rete Clinica)', risorsa: 'Fine turno mattutino' },
+  { id: 23, ts: '12:05:30', user: 'tec.valenti', reparto: 'Laboratorio', evento: 'LOGOUT', ip: '10.20.5.22', location: 'Bari, IT (Rete Clinica)', risorsa: 'Pausa mensa' },
+  { id: 24, ts: '12:14:07', user: 'dott.rossi', reparto: 'Cardiologia', evento: 'LOGOUT', ip: '10.20.2.14', location: 'Bari, IT (Rete Clinica)', risorsa: 'Fine turno mattutino' },
 ];
+
+const SOC_USERS = Array.from(new Set(SOC_INCIDENT_EVENTS.map((e) => e.user))).sort();
 
 /** Tutte le flag vanno inserite nel formato ctf{valore} (anche se il valore trovato non contiene ctf{}). */
 function extractCtfFlag(raw: string): string | null {
@@ -250,11 +252,9 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     ctf2_db_exif: null,
     ctf3_soc_hexstrike: null,
   });
-  const [checking, setChecking] = useState<CtfId | null>(null);
 
-  // Stato CTF 1 & 3 reset/iframe
+  // Stato CTF 1 reset terminale simulato
   const [redFrameKey, setRedFrameKey] = useState(0);
-  const [blueFrameKey, setBlueFrameKey] = useState(0);
 
   // Stato CTF 2 (Login DB credenziali di default + tabelle DB)
   const [dbUnlocked, setDbUnlocked] = useState(false);
@@ -265,26 +265,10 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
   const [dbQuery, setDbQuery] = useState('');
   const [downloadingRef, setDownloadingRef] = useState<string | null>(null);
 
-  // Stato CTF 3 (Live Docker SOC vs Log Offline)
-  const [ctf3Mode, setCtf3Mode] = useState<'live' | 'offline_logs'>('live');
+  // Stato CTF 3 (SOC Incident Response — correlazione accessi)
   const [socFilter, setSocFilter] = useState('');
-
-  const labBase = useMemo(() => {
-    try {
-      const saved = localStorage.getItem('breach.lab.term');
-      if (!saved || saved === 'http://localhost:7681') return DEFAULT_LAB_BASE;
-      return saved.trim().replace(/\/+$/, '');
-    } catch {
-      return DEFAULT_LAB_BASE;
-    }
-  }, []);
-
-  const blueIframeUrl = labBase.includes('localhost:7681')
-    ? labBase.replace(':7681', ':7682')
-    : `${labBase}/blue/`;
-  const blueApiUrl = labBase.includes('localhost:7681')
-    ? labBase.replace(':7681', ':7684')
-    : `${labBase}/api/blue`;
+  const [socUserFilter, setSocUserFilter] = useState<string>('ALL');
+  const [socEventFilter, setSocEventFilter] = useState<string>('ALL');
 
   const selectCtf = (id: CtfId) => {
     soundEngine.playClick();
@@ -318,32 +302,25 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     setFeedback((prev) => ({ ...prev, [id]: { ok: false, msg } }));
   };
 
-  // Verifica CTF 1 — Network Recon (terminale Kali simulato multi-studente simultaneo, ZERO hint)
+  // Verifica CTF 1 — Network Recon (SOLO ctf{2.4.62}, ZERO hint)
   const submitCtf1 = (e: React.FormEvent) => {
     e.preventDefault();
     const raw = inputs.ctf1_recon.trim();
     if (!raw) return;
     const answer = extractCtfFlag(raw);
     if (!answer) {
-      markError('ctf1_recon', 'Formato non valido! Inserisci la flag nel formato ctf{versione} (es. ctf{2.4.xx}).');
+      markError('ctf1_recon', 'Formato non valido! Inserisci la flag nel formato ctf{x.y.z}.');
       return;
     }
-    const norm = answer.toLowerCase().replace(/\s+/g, ' ');
-    const valid =
-      norm === CTF1_APACHE_VERSION ||
-      norm === `apache/${CTF1_APACHE_VERSION}` ||
-      norm === `apache httpd ${CTF1_APACHE_VERSION}` ||
-      norm === `apache/${CTF1_APACHE_VERSION} (debian)` ||
-      norm.includes(CTF1_APACHE_VERSION);
-    if (valid) {
+    if (answer === CTF1_APACHE_VERSION) {
       markSolved(
         'ctf1_recon',
-        `FLAG CONFERMATA! Server web del Blue Team individuato: Apache/${CTF1_APACHE_VERSION} (Debian).`,
+        `FLAG CONFERMATA! Server web del Blue Team individuato: Apache/${CTF1_APACHE_VERSION}.`,
       );
     } else {
       markError(
         'ctf1_recon',
-        'Flag non corretta. Verifica l’IP individuato nella rete interna e la versione esatta del servizio HTTP esposto.',
+        'Flag non corretta. Inserisci solo il numero di versione esatto di Apache nel formato ctf{x.y.z}.',
       );
     }
   };
@@ -390,55 +367,26 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     }
   };
 
-  // Verifica CTF 3 — Blue Team SOC (IP HexStrike live o cattura log offline)
-  const submitCtf3 = async (e: React.FormEvent) => {
+  // Verifica CTF 3 — SOC Incident Response (Account Compromesso)
+  const submitCtf3 = (e: React.FormEvent) => {
     e.preventDefault();
     const raw = inputs.ctf3_soc_hexstrike.trim();
     if (!raw) return;
     const answer = extractCtfFlag(raw);
     if (!answer) {
-      markError('ctf3_soc_hexstrike', 'Formato non valido! Inserisci l’IP nel formato ctf{172.x.x.x}.');
+      markError('ctf3_soc_hexstrike', 'Formato non valido! Inserisci lo username nel formato ctf{username}.');
       return;
     }
-
-    if (ctf3Mode === 'offline_logs') {
-      if (answer === CTF3_OFFLINE_HEXSTRIKE_IP) {
-        markSolved(
-          'ctf3_soc_hexstrike',
-          `FLAG CONFERMATA! ${CTF3_OFFLINE_HEXSTRIKE_IP} è l'IP sorgente responsabile della raffica di scansione HexStrike nei log SOC.`,
-        );
-      } else {
-        markError(
-          'ctf3_soc_hexstrike',
-          'IP non corretto. Confronta la frequenza delle richieste, i percorsi 403/404 e gli User-Agent nei log SOC.',
-        );
-      }
-      return;
-    }
-
-    setChecking('ctf3_soc_hexstrike');
-    try {
-      const res = await fetch(blueApiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: 'breach', action: 'verify_soc_hunt', answer }),
-      });
-      const data = await res.json();
-      if (data?.verified) {
-        markSolved('ctf3_soc_hexstrike', `FLAG CONFERMATA! ${data.detail || 'IP ostile verificato nella subnet SOC live.'}`);
-      } else {
-        markError(
-          'ctf3_soc_hexstrike',
-          'IP non corrispondente all’host attaccante attivo nella subnet del laboratorio Blue Team.',
-        );
-      }
-    } catch {
+    if (answer.toLowerCase() === CTF3_COMPROMISED_USER) {
+      markSolved(
+        'ctf3_soc_hexstrike',
+        `FLAG CONFERMATA! L’account ${CTF3_COMPROMISED_USER} ha subito un accesso anomalo da Francoforte (impossible travel) seguito dall’esfiltrazione di 148 MB.`,
+      );
+    } else {
       markError(
         'ctf3_soc_hexstrike',
-        'Bridge Blue Team non raggiungibile. Puoi comunque risolvere la sfida passando alla vista "LOG SOC OFFLINE".',
+        'Account non corretto. Confronta orari, città/IP e azioni di esportazione tra i vari utenti del personale.',
       );
-    } finally {
-      setChecking(null);
     }
   };
 
@@ -509,25 +457,29 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
   );
 
   const socLower = socFilter.trim().toLowerCase();
-  const filteredSocLogs = useMemo(
+  const filteredSocEvents = useMemo(
     () =>
-      SOC_OFFLINE_LOGS.filter(
-        (row) =>
-          !socLower ||
-          row.srcIp.toLowerCase().includes(socLower) ||
-          row.proto.toLowerCase().includes(socLower) ||
-          row.methodOrEvent.toLowerCase().includes(socLower) ||
-          row.target.toLowerCase().includes(socLower) ||
-          row.status.toLowerCase().includes(socLower) ||
-          row.agent.toLowerCase().includes(socLower),
-      ),
-    [socLower],
+      SOC_INCIDENT_EVENTS.filter((row) => {
+        if (socUserFilter !== 'ALL' && row.user !== socUserFilter) return false;
+        if (socEventFilter !== 'ALL' && row.evento !== socEventFilter) return false;
+        if (!socLower) return true;
+        return (
+          row.ts.toLowerCase().includes(socLower) ||
+          row.user.toLowerCase().includes(socLower) ||
+          row.reparto.toLowerCase().includes(socLower) ||
+          row.evento.toLowerCase().includes(socLower) ||
+          row.ip.toLowerCase().includes(socLower) ||
+          row.location.toLowerCase().includes(socLower) ||
+          row.risorsa.toLowerCase().includes(socLower)
+        );
+      }),
+    [socLower, socUserFilter, socEventFilter],
   );
 
   const hubItems: Array<{ id: CtfId; label: string; sub: string; slug: string }> = [
     { id: 'ctf1_recon', label: 'CTF 01 · NETWORK RECON', sub: 'Terminale Kali · Trova IP e Apache', slug: '?ctf=1' },
     { id: 'ctf2_db_exif', label: 'CTF 02 · ACCESSO DB & METADATI', sub: 'Database · Foto PNG & ROT13', slug: '?ctf=2' },
-    { id: 'ctf3_soc_hexstrike', label: 'CTF 03 · CACCIA A HEXSTRIKE', sub: 'Blue Team SOC · Individua IP', slug: '?ctf=3' },
+    { id: 'ctf3_soc_hexstrike', label: 'CTF 03 · SOC INCIDENT RESPONSE', sub: 'Blue Team · Trova account compromesso', slug: '?ctf=3' },
   ];
 
   // HUB DI SCELTA — stesso stile visivo del menu principale (senza badge "risolta")
@@ -627,7 +579,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
           <span className="badge badge-blue">
             {activeCtf === 'ctf1_recon' && 'NETWORK RECON'}
             {activeCtf === 'ctf2_db_exif' && 'ACCESSO DB & METADATI'}
-            {activeCtf === 'ctf3_soc_hexstrike' && 'CACCIA A HEXSTRIKE'}
+            {activeCtf === 'ctf3_soc_hexstrike' && 'SOC INCIDENT RESPONSE'}
           </span>
         </div>
       </header>
@@ -662,14 +614,14 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
               <div className="ctf-meta-row">
                 <span>Sessione: <strong>Kali Linux dedicata</strong></span>
                 <span>Modalità: <strong>Nessun comando suggerito</strong></span>
-                <span>Formato invio flag: <code>ctf{'{2.4.xx}'}</code> oppure <code>ctf{'{Apache/2.4.xx}'}</code></span>
+                <span>Formato invio flag: <code>ctf{'{x.y.z}'}</code></span>
               </div>
 
               <form className="ctf-flag-form" onSubmit={submitCtf1}>
                 <input
                   type="text"
                   className="ctf-flag-input"
-                  placeholder="Inserisci la flag nel formato ctf{2.4.xx}..."
+                  placeholder="Inserisci la flag nel formato ctf{x.y.z}..."
                   value={inputs.ctf1_recon}
                   onChange={(e) => setInputs((p) => ({ ...p, ctf1_recon: e.target.value }))}
                 />
@@ -929,70 +881,38 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
           </section>
         )}
 
-        {/* ======================== CTF 3: BLUE TEAM SOC HEXSTRIKE ======================== */}
+        {/* ======================== CTF 3: SOC INCIDENT RESPONSE ======================== */}
         {activeCtf === 'ctf3_soc_hexstrike' && (
           <section className="ctf-stage">
             <div className="ctf-brief-card ctf-brief-blue">
               <div className="ctf-brief-head">
                 <div>
-                  <span className="badge badge-blue">CTF 03 · BLUE TEAM SOC · THREAT HUNTING</span>
-                  <h2>Individua l’indirizzo IP di HexStrike dalla rete / log SOC</h2>
-                </div>
-                <div className="ctf-mode-switch">
-                  <button
-                    type="button"
-                    className={`btn-pixel ${ctf3Mode === 'live' ? 'btn-blue' : ''}`}
-                    style={{ fontSize: '0.7rem', padding: '6px 10px' }}
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setCtf3Mode('live');
-                    }}
-                  >
-                    TERMINALE SOC LIVE
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn-pixel ${ctf3Mode === 'offline_logs' ? 'btn-blue' : ''}`}
-                    style={{ fontSize: '0.7rem', padding: '6px 10px' }}
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setCtf3Mode('offline_logs');
-                    }}
-                  >
-                    LOG SOC OFFLINE
-                  </button>
+                  <span className="badge badge-blue">CTF 03 · BLUE TEAM SOC · INCIDENT RESPONSE</span>
+                  <h2>Individua l’account del personale compromesso</h2>
                 </div>
               </div>
 
               <p className="ctf-brief-text">
-                {ctf3Mode === 'live' ? (
-                  <>
-                    Sei collegato al container <strong>Blue Team SOC</strong> sulla stessa rete del bersaglio della Clinica Santa Venera.
-                    Analizza la rete, gli host attivi o il traffico in ingresso per individuare l’<strong>indirizzo IP di HexStrike</strong> e inseriscilo nel formato <code>ctf{'{172.x.x.x}'}</code>.
-                  </>
-                ) : (
-                  <>
-                    Modalità cattura log offline: esamina il flusso HTTP/TCP/IDS raccolto dal server della clinica, distingui le postazioni
-                    dei reparti dal traffico di scansione automatizzata e inserisci l’<strong>indirizzo IP di HexStrike</strong> nel formato <code>ctf{'{172.x.x.x}'}</code>.
-                  </>
-                )}
+                Sei l’analista <strong>Blue Team</strong> di turno al SOC della Clinica Santa Venera. Nel corso della mattinata
+                uno degli account aziendali è stato violato da un attaccante esterno. Analizza la bacheca degli accessi SIEM
+                (orari, IP, località geografica e attività sui file) e individua lo <strong>username dell’account compromesso</strong>{' '}
+                da inserire nel formato <code>ctf{'{username}'}</code>.
               </p>
 
               <form className="ctf-flag-form" onSubmit={submitCtf3}>
                 <input
                   type="text"
                   className="ctf-flag-input"
-                  placeholder="Inserisci la flag nel formato ctf{172.18.0.x}..."
+                  placeholder="Inserisci la flag nel formato ctf{username}..."
                   value={inputs.ctf3_soc_hexstrike}
                   onChange={(e) => setInputs((p) => ({ ...p, ctf3_soc_hexstrike: e.target.value }))}
-                  disabled={checking === 'ctf3_soc_hexstrike'}
                 />
                 <button
                   type="submit"
                   className="btn-pixel btn-blue"
-                  disabled={checking === 'ctf3_soc_hexstrike' || !inputs.ctf3_soc_hexstrike.trim()}
+                  disabled={!inputs.ctf3_soc_hexstrike.trim()}
                 >
-                  {checking === 'ctf3_soc_hexstrike' ? 'VERIFICA SOC...' : 'VERIFICA FLAG'}
+                  VERIFICA FLAG
                 </button>
               </form>
 
@@ -1004,86 +924,88 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
               )}
             </div>
 
-            {ctf3Mode === 'live' ? (
-              <div className="ctf-terminal-box">
-                <div className="ctf-terminal-bar">
-                  <span>
-                    <PixelShieldIcon size={13} color="#60a5fa" /> BLUE TEAM SOC LIVE · NETWORK NAMESPACE BERSAGLIO
+            <div className="ctf-panel">
+              <div className="ctf-panel-head">
+                <div>
+                  <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <PixelShieldIcon size={14} color="#60a5fa" /> BACHECA SIEM · AUDIT ACCESSI CLINICA SANTA VENERA
+                  </strong>
+                  <span className="ctf-panel-sub">
+                    {filteredSocEvents.length} / {SOC_INCIDENT_EVENTS.length} eventi visualizzati · {SOC_USERS.length} account monitorati · Finestra 08:00 – 12:30
                   </span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span>Credenziali: <code>breach</code> / <code>breach</code></span>
-                    <button
-                      type="button"
-                      className="ctf-copy-btn"
-                      onClick={() => setBlueFrameKey((k) => k + 1)}
-                    >
-                      RICARICA
-                    </button>
-                    <a
-                      href={blueIframeUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="ctf-copy-btn"
-                      style={{ textDecoration: 'none' }}
-                    >
-                      NUOVA SCHEDA ↗
-                    </a>
-                  </div>
                 </div>
-                <iframe
-                  key={blueFrameKey}
-                  src={blueIframeUrl}
-                  title="CTF 3 Terminale Blue Team SOC"
-                  className="ctf-ttyd-iframe"
-                />
-              </div>
-            ) : (
-              <div className="ctf-panel">
-                <div className="ctf-panel-head">
-                  <div>
-                    <strong>SIEM / ACCESS.LOG + SURICATA IDS · CLINICA SANTA VENERA</strong>
-                    <span className="ctf-panel-sub">
-                      {filteredSocLogs.length} / {SOC_OFFLINE_LOGS.length} eventi visualizzati
-                    </span>
-                  </div>
+                <div className="ctf-soc-controls">
+                  <select
+                    className="ctf-search-input"
+                    style={{ minWidth: 155 }}
+                    value={socUserFilter}
+                    onChange={(e) => setSocUserFilter(e.target.value)}
+                    aria-label="Filtra per account"
+                  >
+                    <option value="ALL">Tutti gli account ({SOC_USERS.length})</option>
+                    {SOC_USERS.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className="ctf-search-input"
+                    style={{ minWidth: 145 }}
+                    value={socEventFilter}
+                    onChange={(e) => setSocEventFilter(e.target.value)}
+                    aria-label="Filtra per tipo evento"
+                  >
+                    <option value="ALL">Tutti gli eventi</option>
+                    <option value="LOGIN_OK">LOGIN_OK</option>
+                    <option value="LOGIN_FAIL">LOGIN_FAIL</option>
+                    <option value="VIEW_REFERTO">VIEW_REFERTO</option>
+                    <option value="EXPORT_BULK">EXPORT_BULK</option>
+                    <option value="LOGOUT">LOGOUT</option>
+                  </select>
                   <input
                     type="text"
                     className="ctf-search-input"
-                    placeholder="Filtra per IP, 404, IDS, User-Agent..."
+                    placeholder="Cerca IP, città, file..."
                     value={socFilter}
                     onChange={(e) => setSocFilter(e.target.value)}
                   />
                 </div>
-                <div className="ctf-table-wrap ctf-soc-wrap">
-                  <table className="ctf-table ctf-soc-table">
-                    <thead>
-                      <tr>
-                        <th>ORA</th>
-                        <th>SRC IP</th>
-                        <th>PROTO</th>
-                        <th>EVENTO</th>
-                        <th>RISORSA / DETTAGLIO</th>
-                        <th>ESITO</th>
-                        <th>USER-AGENT / SENSORE</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredSocLogs.map((row) => (
-                        <tr key={row.id} className={row.proto === 'IDS' ? 'ctf-row-ids' : ''}>
-                          <td><code>{row.ts}</code></td>
-                          <td><code>{row.srcIp}</code></td>
-                          <td><span className={`ctf-proto-pill ${row.proto.toLowerCase()}`}>{row.proto}</span></td>
-                          <td><code>{row.methodOrEvent}</code></td>
-                          <td><code>{row.target}</code></td>
-                          <td><span className="ctf-status-cell">{row.status}</span></td>
-                          <td className="ctf-agent-cell">{row.agent}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
               </div>
-            )}
+
+              <div className="ctf-table-wrap ctf-soc-wrap">
+                <table className="ctf-table ctf-soc-table">
+                  <thead>
+                    <tr>
+                      <th>ORA</th>
+                      <th>ACCOUNT</th>
+                      <th>REPARTO</th>
+                      <th>EVENTO</th>
+                      <th>IP SORGENTE</th>
+                      <th>LOCALITÀ / RETE</th>
+                      <th>RISORSA / DETTAGLIO</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredSocEvents.map((row) => (
+                      <tr key={row.id}>
+                        <td><code>{row.ts}</code></td>
+                        <td><code>{row.user}</code></td>
+                        <td>{row.reparto}</td>
+                        <td>
+                          <span className={`ctf-proto-pill ${row.evento === 'LOGIN_FAIL' ? 'tcp' : row.evento === 'EXPORT_BULK' ? 'ids' : 'http'}`}>
+                            {row.evento}
+                          </span>
+                        </td>
+                        <td><code>{row.ip}</code></td>
+                        <td>{row.location}</td>
+                        <td className="ctf-agent-cell">{row.risorsa}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </section>
         )}
       </main>
