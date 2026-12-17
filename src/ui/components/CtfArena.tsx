@@ -1,15 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { soundEngine } from '../../audio/soundEngine';
 import {
   caesarShift,
   generateClinicRadiologyPng,
   PngTextChunk,
-  readPngTextChunks,
 } from '../ctfPngBuilder';
 import {
   PixelAlertIcon,
   PixelLockIcon,
-  PixelRadarIcon,
   PixelShieldIcon,
   PixelTerminalIcon,
 } from './PixelIcons';
@@ -25,7 +23,6 @@ const PixelCheckIcon: React.FC<{ size?: number; color?: string }> = ({ size = 14
 );
 
 const DEFAULT_LAB_BASE = 'https://breach-lab.taila808af.ts.net';
-const STORAGE_SOLVED_KEY = 'breach.ctf.solved.v1';
 
 export type CtfId = 'ctf1_recon' | 'ctf2_db_exif' | 'ctf3_soc_hexstrike';
 
@@ -237,20 +234,9 @@ function extractCtfFlag(raw: string): string | null {
   return m ? m[1].trim() : null;
 }
 
-function loadSolvedSet(): CtfId[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_SOLVED_KEY);
-    if (!raw) return [];
-    const arr = JSON.parse(raw);
-    return Array.isArray(arr) ? arr.filter((x): x is CtfId => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
 export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit }) => {
   const [activeCtf, setActiveCtf] = useState<CtfId | null>(initialCtf);
-  const [solved, setSolved] = useState<CtfId[]>(loadSolvedSet);
+  const [selectedHubIdx, setSelectedHubIdx] = useState(0);
   const [copiedLinkId, setCopiedLinkId] = useState<CtfId | null>(null);
 
   // Input flag e feedback per ogni sfida
@@ -266,11 +252,11 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
   });
   const [checking, setChecking] = useState<CtfId | null>(null);
 
-  // Stato CTF 1 & 3 iframe refresh
+  // Stato CTF 1 & 3 reset/iframe
   const [redFrameKey, setRedFrameKey] = useState(0);
   const [blueFrameKey, setBlueFrameKey] = useState(0);
 
-  // Stato CTF 2 (Login DB default credentials + DB dump + PNG inspector)
+  // Stato CTF 2 (Login DB credenziali di default + tabelle DB)
   const [dbUnlocked, setDbUnlocked] = useState(false);
   const [dbUserInput, setDbUserInput] = useState('');
   const [dbPassInput, setDbPassInput] = useState('');
@@ -278,11 +264,6 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
   const [dbTab, setDbTab] = useState<'pazienti' | 'referti_allegati' | 'audit_sistema'>('referti_allegati');
   const [dbQuery, setDbQuery] = useState('');
   const [downloadingRef, setDownloadingRef] = useState<string | null>(null);
-  const [inspectedFileName, setInspectedFileName] = useState<string | null>(null);
-  const [inspectedChunks, setInspectedChunks] = useState<PngTextChunk[] | null>(null);
-  const [inspectError, setInspectError] = useState<string | null>(null);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Stato CTF 3 (Live Docker SOC vs Log Offline)
   const [ctf3Mode, setCtf3Mode] = useState<'live' | 'offline_logs'>('live');
@@ -304,14 +285,6 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
   const blueApiUrl = labBase.includes('localhost:7681')
     ? labBase.replace(':7681', ':7684')
     : `${labBase}/api/blue`;
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_SOLVED_KEY, JSON.stringify(solved));
-    } catch {
-      /* ignore */
-    }
-  }, [solved]);
 
   const selectCtf = (id: CtfId) => {
     soundEngine.playClick();
@@ -337,20 +310,12 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
 
   const markSolved = (id: CtfId, msg: string) => {
     soundEngine.playVictory();
-    setSolved((prev) => (prev.includes(id) ? prev : [...prev, id]));
     setFeedback((prev) => ({ ...prev, [id]: { ok: true, msg } }));
   };
 
   const markError = (id: CtfId, msg: string) => {
     soundEngine.playBlocked();
     setFeedback((prev) => ({ ...prev, [id]: { ok: false, msg } }));
-  };
-
-  const handleResetProgress = () => {
-    soundEngine.playClick();
-    setSolved([]);
-    setInputs({ ctf1_recon: '', ctf2_db_exif: '', ctf3_soc_hexstrike: '' });
-    setFeedback({ ctf1_recon: null, ctf2_db_exif: null, ctf3_soc_hexstrike: null });
   };
 
   // Verifica CTF 1 — Network Recon (terminale Kali simulato multi-studente simultaneo, ZERO hint)
@@ -500,39 +465,9 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     } catch {
-      setInspectError('Impossibile generare il file PNG in questo browser.');
+      /* ignore */
     } finally {
       setDownloadingRef(null);
-    }
-  };
-
-  // Ispezione locale di un PNG caricato dallo studente (equivalente mini-exiftool)
-  const handleInspectPngFile = async (file: File | null) => {
-    if (!file) return;
-    setInspectError(null);
-    setInspectedFileName(file.name);
-    try {
-      const buf = new Uint8Array(await file.arrayBuffer());
-      const chunks = readPngTextChunks(buf);
-      if (chunks.length === 0) {
-        setInspectedChunks([]);
-        setInspectError('Nessun chunk PNG tEXt trovato (verifica di aver caricato un file .png scaricato dal dump).');
-      } else {
-        setInspectedChunks(chunks);
-      }
-    } catch {
-      setInspectedChunks(null);
-      setInspectError('Errore durante la lettura binaria del file.');
-    }
-  };
-
-  const copyMetadataValue = (key: string, text: string) => {
-    try {
-      navigator.clipboard?.writeText(text);
-      setCopiedKey(key);
-      window.setTimeout(() => setCopiedKey(null), 1500);
-    } catch {
-      /* ignore */
     }
   };
 
@@ -557,7 +492,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
           r.ref_id.toLowerCase().includes(qLower) ||
           r.file_name.toLowerCase().includes(qLower) ||
           r.reparto.toLowerCase().includes(qLower) ||
-          r.note_operatore.toLowerCase().includes(qLower),
+          r.data.toLowerCase().includes(qLower),
       ),
     [qLower],
   );
@@ -589,51 +524,26 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     [socLower],
   );
 
-  const isSolved = (id: CtfId) => solved.includes(id);
+  const hubItems: Array<{ id: CtfId; label: string; sub: string; slug: string }> = [
+    { id: 'ctf1_recon', label: 'CTF 01 · NETWORK RECON', sub: 'Terminale Kali · Trova IP e Apache', slug: '?ctf=1' },
+    { id: 'ctf2_db_exif', label: 'CTF 02 · ACCESSO DB & METADATI', sub: 'Database · Foto PNG & ROT13', slug: '?ctf=2' },
+    { id: 'ctf3_soc_hexstrike', label: 'CTF 03 · CACCIA A HEXSTRIKE', sub: 'Blue Team SOC · Individua IP', slug: '?ctf=3' },
+  ];
 
-  return (
-    <div className="ctf-screen">
-      {/* TOP BAR */}
-      <header className="ctf-topbar">
-        <div className="ctf-topbar-left">
-          <strong className="plague-brand-badge">
-            {activeCtf === null ? 'BREACH // CTF ARENA' : 'BREACH // SFIDA CTF'}
-          </strong>
-          {activeCtf === null ? (
-            <>
-              <span className="badge badge-blue">3 SFIDE STANDALONE</span>
-              <span className={`badge ${solved.length === 3 ? 'badge-green' : 'badge-amber'}`}>
-                {solved.length} / 3 FLAG CATTURATE
-              </span>
-            </>
-          ) : (
-            <span className={`badge ${isSolved(activeCtf) ? 'badge-green' : 'badge-blue'}`}>
-              {activeCtf === 'ctf1_recon' && 'NETWORK RECON'}
-              {activeCtf === 'ctf2_db_exif' && 'DATABASE VIOLATO & METADATI'}
-              {activeCtf === 'ctf3_soc_hexstrike' && 'CACCIA A HEXSTRIKE'}
-              {isSolved(activeCtf) ? ' · RISOLTA' : ''}
-            </span>
-          )}
-        </div>
-
-        {/* Dentro una singola sfida non ci sono pulsanti per tornare indietro o uscire verso le altre */}
-        {activeCtf === null && (
-          <div className="ctf-topbar-right">
-            {solved.length > 0 && (
-              <button
-                type="button"
-                className="btn-pixel"
-                style={{ fontSize: '0.72rem', padding: '6px 10px' }}
-                onClick={handleResetProgress}
-              >
-                AZZERA FLAG
-              </button>
-            )}
-
+  // HUB DI SCELTA — stesso stile visivo del menu principale (senza badge "risolta")
+  if (activeCtf === null) {
+    return (
+      <div className="pp-menu-screen">
+        <div className="pp-menu-frame">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <strong className="plague-brand-badge">BREACH</strong>
+              <span className="badge badge-blue">CTF ARENA · CLINICA SANTA VENERA</span>
+            </div>
             <button
               type="button"
               className="btn-pixel btn-red"
-              style={{ fontSize: '0.74rem', padding: '6px 12px' }}
+              style={{ height: 30, padding: '0 10px', fontSize: '0.7rem' }}
               onClick={() => {
                 soundEngine.playClick();
                 onExit();
@@ -642,143 +552,87 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
               TORNA AL MENU
             </button>
           </div>
-        )}
+
+          <div className="pp-emblem-wrap" style={{ marginBottom: 14 }}>
+            <div className="pp-stripe-bar" />
+            <h1 className="menu-logo" style={{ fontSize: '2.2rem' }}>CTF ARENA</h1>
+            <div className="pp-menu-subtitle">3 SFIDE STANDALONE · LINK DIRETTI SEPARATI</div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {hubItems.map((item, idx) => (
+              <div
+                key={item.id}
+                role="button"
+                tabIndex={0}
+                className={`menu-item ${selectedHubIdx === idx ? 'active' : ''}`}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, cursor: 'pointer' }}
+                onMouseEnter={() => setSelectedHubIdx(idx)}
+                onClick={() => selectCtf(item.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    selectCtf(item.id);
+                  }
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ color: selectedHubIdx === idx ? 'var(--stamp-red)' : 'var(--stamp-amber-bright)' }}>
+                    {selectedHubIdx === idx ? '▶' : ' '}
+                  </span>
+                  <span>{item.label}</span>
+                </span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span className="menu-item-sub" style={{ fontStyle: 'normal', color: '#a8b3c2' }}>{item.sub}</span>
+                  <button
+                    type="button"
+                    className="ctf-copy-btn"
+                    onClick={(e) => copyDirectLink(e, item.id)}
+                  >
+                    {copiedLinkId === item.id ? 'COPIATO!' : `LINK ${item.slug}`}
+                  </button>
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div
+            style={{
+              marginTop: 18,
+              paddingTop: 10,
+              borderTop: '1px solid #3c444d',
+              display: 'flex',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 8,
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.72rem',
+              color: 'var(--text-muted)',
+            }}
+          >
+            <span>FORMATO FLAG: ctf{'{...}'}</span>
+            <span>SESSIONI ISOLATE · ZERO NAVIGAZIONE INDIETRO</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="ctf-screen">
+      {/* TOP BAR SINGOLA SFIDA (nessun pulsante indietro, nessun riferimento alle altre) */}
+      <header className="ctf-topbar">
+        <div className="ctf-topbar-left">
+          <strong className="plague-brand-badge">BREACH // SFIDA CTF</strong>
+          <span className="badge badge-blue">
+            {activeCtf === 'ctf1_recon' && 'NETWORK RECON'}
+            {activeCtf === 'ctf2_db_exif' && 'ACCESSO DB & METADATI'}
+            {activeCtf === 'ctf3_soc_hexstrike' && 'CACCIA A HEXSTRIKE'}
+          </span>
+        </div>
       </header>
 
-      {/* HUB DI SCELTA (visibile solo quando nessuna singola CTF è aperta) */}
-      {activeCtf === null && (
-        <main className="ctf-hub">
-          <div className="ctf-hub-intro">
-            <h1>Seleziona una sfida CTF</h1>
-            <p>
-              Ogni sfida ha un <strong>link diretto dedicato</strong>: una volta aperta la singola sfida non si può
-              tornare indietro né vedere le altre.
-            </p>
-          </div>
-
-          <div className="ctf-hub-grid">
-            <div
-              role="button"
-              tabIndex={0}
-              className={`ctf-hub-card red ${isSolved('ctf1_recon') ? 'solved' : ''}`}
-              onClick={() => selectCtf('ctf1_recon')}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  selectCtf('ctf1_recon');
-                }
-              }}
-            >
-              <div className="ctf-mission-tab-head">
-                <span className="ctf-mission-code">
-                  <PixelRadarIcon size={15} color="#f87171" /> CTF 01 · RED TEAM
-                </span>
-                {isSolved('ctf1_recon') && (
-                  <span className="ctf-solved-chip">
-                    <PixelCheckIcon size={12} color="#34d399" /> RISOLTA
-                  </span>
-                )}
-              </div>
-              <strong>Network Recon</strong>
-              <p>
-                Parti da un terminale Kali Linux senza alcun suggerimento: individua l’IP del server del Blue Team
-                nella rete interna e scopri la versione esatta di Apache.
-              </p>
-              <div className="ctf-hub-cta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                <span>AVVIA SFIDA →</span>
-                <button
-                  type="button"
-                  className="ctf-copy-btn"
-                  onClick={(e) => copyDirectLink(e, 'ctf1_recon')}
-                >
-                  {copiedLinkId === 'ctf1_recon' ? 'LINK COPIATO!' : 'COPIA LINK ?ctf=1'}
-                </button>
-              </div>
-            </div>
-
-            <div
-              role="button"
-              tabIndex={0}
-              className={`ctf-hub-card amber ${isSolved('ctf2_db_exif') ? 'solved' : ''}`}
-              onClick={() => selectCtf('ctf2_db_exif')}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  selectCtf('ctf2_db_exif');
-                }
-              }}
-            >
-              <div className="ctf-mission-tab-head">
-                <span className="ctf-mission-code">
-                  <PixelLockIcon size={15} color="#fbbf24" /> CTF 02 · FORENSICS
-                </span>
-                {isSolved('ctf2_db_exif') && (
-                  <span className="ctf-solved-chip">
-                    <PixelCheckIcon size={12} color="#34d399" /> RISOLTA
-                  </span>
-                )}
-              </div>
-              <strong>Accesso Database & Metadati</strong>
-              <p>
-                Prova ad accedere al portale database della clinica — a volte è più facile di ciò che sembra — poi
-                scarica la foto anomala sul tuo PC, leggi il commento nei metadati e decifra la flag.
-              </p>
-              <div className="ctf-hub-cta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                <span>AVVIA SFIDA →</span>
-                <button
-                  type="button"
-                  className="ctf-copy-btn"
-                  onClick={(e) => copyDirectLink(e, 'ctf2_db_exif')}
-                >
-                  {copiedLinkId === 'ctf2_db_exif' ? 'LINK COPIATO!' : 'COPIA LINK ?ctf=2'}
-                </button>
-              </div>
-            </div>
-
-            <div
-              role="button"
-              tabIndex={0}
-              className={`ctf-hub-card blue ${isSolved('ctf3_soc_hexstrike') ? 'solved' : ''}`}
-              onClick={() => selectCtf('ctf3_soc_hexstrike')}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  selectCtf('ctf3_soc_hexstrike');
-                }
-              }}
-            >
-              <div className="ctf-mission-tab-head">
-                <span className="ctf-mission-code">
-                  <PixelShieldIcon size={15} color="#60a5fa" /> CTF 03 · BLUE TEAM SOC
-                </span>
-                {isSolved('ctf3_soc_hexstrike') && (
-                  <span className="ctf-solved-chip">
-                    <PixelCheckIcon size={12} color="#34d399" /> RISOLTA
-                  </span>
-                )}
-              </div>
-              <strong>Caccia a HexStrike</strong>
-              <p>
-                Un agente automatizzato sta scansionando la clinica: analizza la rete del container Blue Team o i
-                log SOC e individua l’indirizzo IP di HexStrike.
-              </p>
-              <div className="ctf-hub-cta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                <span>AVVIA SFIDA →</span>
-                <button
-                  type="button"
-                  className="ctf-copy-btn"
-                  onClick={(e) => copyDirectLink(e, 'ctf3_soc_hexstrike')}
-                >
-                  {copiedLinkId === 'ctf3_soc_hexstrike' ? 'LINK COPIATO!' : 'COPIA LINK ?ctf=3'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </main>
-      )}
-
-      {/* BODY SFIDA ATTIVA (solo la singola CTF selezionata, zero riferimenti alle altre) */}
-      {activeCtf !== null && (
+      {/* BODY SFIDA ATTIVA */}
       <main className="ctf-workspace">
         {/* ======================== CTF 1: NETWORK RECON ======================== */}
         {activeCtf === 'ctf1_recon' && (
@@ -947,8 +801,6 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                 </form>
               </div>
             ) : (
-            <div className="ctf-db-grid">
-              {/* SINISTRA: DUMP DATABASE ESPOSTO */}
               <div className="ctf-panel">
                 <div className="ctf-panel-head">
                   <div>
@@ -995,8 +847,8 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                         <tr>
                           <th>REF ID</th>
                           <th>REPARTO</th>
+                          <th>DATA</th>
                           <th>FILE ALLEGATO</th>
-                          <th>NOTE OPERATORE</th>
                           <th>AZIONE</th>
                         </tr>
                       </thead>
@@ -1005,8 +857,8 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                           <tr key={row.ref_id}>
                             <td><code>{row.ref_id}</code></td>
                             <td>{row.reparto}</td>
+                            <td><code>{row.data}</code></td>
                             <td><code>{row.file_name}</code></td>
-                            <td className="ctf-note-cell">{row.note_operatore}</td>
                             <td>
                               <button
                                 type="button"
@@ -1073,81 +925,6 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                   )}
                 </div>
               </div>
-
-              {/* DESTRA: ISPETTORE METADATI PNG (mini-exiftool read-only per PC scolastici) */}
-              <div className="ctf-panel ctf-inspector-panel">
-                <div className="ctf-panel-head">
-                  <div>
-                    <strong>ISPETTORE METADATI PNG (tEXt)</strong>
-                    <span className="ctf-panel-sub">
-                      Usa <code>exiftool</code> / <code>strings</code> sul tuo PC oppure carica qui il file scaricato
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  className="ctf-dropzone"
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    handleInspectPngFile(e.dataTransfer.files?.[0] ?? null);
-                  }}
-                >
-                  <p>
-                    Trascina qui un file <code>.png</code> scaricato dal dump per leggere i suoi chunk di metadati raw.
-                  </p>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/png"
-                    style={{ display: 'none' }}
-                    onChange={(e) => handleInspectPngFile(e.target.files?.[0] ?? null)}
-                  />
-                  <button
-                    type="button"
-                    className="btn-pixel"
-                    style={{ fontSize: '0.72rem' }}
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    SCEGLI FILE .PNG
-                  </button>
-                </div>
-
-                {inspectedFileName && (
-                  <div className="ctf-inspector-result">
-                    <div className="ctf-inspector-file">
-                      File analizzato: <code>{inspectedFileName}</code>
-                    </div>
-                    {inspectError && <div className="ctf-inspect-err">{inspectError}</div>}
-                    {inspectedChunks && inspectedChunks.length > 0 && (
-                      <div className="ctf-chunk-list">
-                        {inspectedChunks.map((ch, idx) => (
-                          <div key={`${ch.keyword}-${idx}`} className="ctf-chunk-row">
-                            <div className="ctf-chunk-key">
-                              <strong>{ch.keyword}</strong>
-                              <button
-                                type="button"
-                                className="ctf-copy-btn"
-                                onClick={() => copyMetadataValue(`${ch.keyword}-${idx}`, ch.text)}
-                              >
-                                {copiedKey === `${ch.keyword}-${idx}` ? 'COPIATO!' : 'COPIA'}
-                              </button>
-                            </div>
-                            <code className="ctf-chunk-val">{ch.text}</code>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="ctf-inspector-tip">
-                  <strong>Perché è una vulnerabilità reale?</strong> Credenziali di default mai cambiate
-                  (<code>admin/admin</code>) combinate con immagini esportate senza <em>metadata stripping</em>{' '}
-                  espongono interi archivi clinici e metadati riservati.
-                </div>
-              </div>
-            </div>
             )}
           </section>
         )}
@@ -1310,7 +1087,6 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
           </section>
         )}
       </main>
-      )}
     </div>
   );
 };
