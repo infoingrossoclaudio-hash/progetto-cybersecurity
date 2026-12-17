@@ -3859,8 +3859,8 @@ body,
 .scratch-layout {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 42px);
-  max-height: calc(100vh - 42px);
+  height: calc(100vh - 44px);
+  max-height: calc(100vh - 44px);
   overflow: hidden;
   background: var(--bg-base);
 }
@@ -5743,46 +5743,45 @@ body,
 .inst-footer {
   margin-top: auto;
   flex-shrink: 0;
-  min-height: 42px;
-  padding: 5px 14px;
-  background: linear-gradient(180deg, #0b111d 0%, #070b13 100%);
-  border-top: 1px solid #1e293b;
+  min-height: 44px;
+  padding: 5px 16px;
+  background: #ffffff;
+  border-top: 1px solid #cbd5e1;
+  box-shadow: 0 -2px 8px rgba(15, 23, 42, 0.14);
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 8px 16px;
   z-index: 40;
 }
 
-.inst-footer-logos {
+.inst-footer-logos,
+.inst-footer-team {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
-  background: #ffffff;
-  border-radius: 6px;
-  padding: 3px 10px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 .inst-logo {
-  height: 24px;
+  height: 26px;
   width: auto;
   object-fit: contain;
   display: block;
 }
 
 .inst-logo-serlab {
-  height: 22px;
+  height: 24px;
 }
 
 .inst-logo-deliver {
-  height: 22px;
+  height: 32px;
 }
 
 .inst-logo-sep {
   width: 1px;
-  height: 18px;
+  height: 20px;
   background: #cbd5e1;
   flex-shrink: 0;
 }
@@ -5791,21 +5790,16 @@ body,
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 7px;
+  gap: 3px 6px;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-size: 0.69rem;
-  color: #cbd5e1;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #1e293b;
   letter-spacing: 0.01em;
 }
 
-.inst-team-name {
-  color: #f8fafc;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-
 .inst-dot {
-  color: #475569;
+  color: #94a3b8;
 }
 
 @media (max-width: 780px) {
@@ -5813,12 +5807,17 @@ body,
     justify-content: center;
     padding: 6px 10px;
   }
-  .inst-logo {
-    height: 20px;
+  .inst-footer-team {
+    justify-content: center;
   }
-  .inst-logo-serlab,
+  .inst-logo {
+    height: 21px;
+  }
+  .inst-logo-serlab {
+    height: 19px;
+  }
   .inst-logo-deliver {
-    height: 18px;
+    height: 26px;
   }
   .inst-footer-credits {
     justify-content: center;
