@@ -6175,22 +6175,26 @@ body,
 }
 
 .ctf-screen {
-  min-height: calc(100vh - 46px);
+  height: calc(100dvh - 44px);
+  max-height: calc(100dvh - 44px);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px 18px 20px;
+  gap: 8px;
+  padding: 8px 16px 10px;
   background: radial-gradient(circle at top right, rgba(30, 58, 138, 0.18), transparent 45%), #0c1118;
   color: #e2e8f0;
+  box-sizing: border-box;
 }
 
 .ctf-topbar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 10px 14px;
+  gap: 8px;
+  padding: 7px 12px;
   background: linear-gradient(180deg, #1d2430 0%, #141922 100%);
   border: 1px solid #334155;
   border-radius: 6px;
@@ -6345,7 +6349,9 @@ body,
 }
 
 .ctf-workspace {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -6353,19 +6359,22 @@ body,
 .ctf-stage {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  flex: 1 1 auto;
+  gap: 8px;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .ctf-brief-card {
-  padding: 14px 16px;
+  flex-shrink: 0;
+  padding: 10px 14px;
   background: #141c27;
   border: 1px solid #334155;
   border-left: 4px solid #64748b;
   border-radius: 6px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
 }
 
 .ctf-brief-red { border-left-color: #ef4444; }
@@ -6465,8 +6474,8 @@ body,
 }
 
 .ctf-terminal-box {
-  flex: 1 1 auto;
-  min-height: 460px;
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   background: #0a0e14;
@@ -6476,12 +6485,13 @@ body,
 }
 
 .ctf-terminal-bar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 7px 12px;
+  padding: 6px 12px;
   background: #17202c;
   border-bottom: 1px solid #2d3848;
   font-family: var(--font-mono);
@@ -6498,18 +6508,17 @@ body,
 
 .ctf-ttyd-iframe {
   width: 100%;
-  flex: 1 1 auto;
-  min-height: 430px;
+  flex: 1 1 0;
+  min-height: 0;
   border: 0;
   background: #090d12;
 }
 
 .sim-kali-shell {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
-  min-height: 440px;
-  max-height: 580px;
+  min-height: 0;
   background: #0b0e14;
   color: #e2e8f0;
   font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -6584,11 +6593,13 @@ body,
 }
 
 .ctf-db-login-wrap {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px 8px;
+  padding: 10px 8px;
 }
 
 .ctf-db-login-card {
@@ -6656,6 +6667,8 @@ body,
 }
 
 .ctf-panel {
+  flex: 1 1 0;
+  min-height: 0;
   background: #131b26;
   border: 1px solid #334155;
   border-radius: 6px;
@@ -6665,12 +6678,13 @@ body,
 }
 
 .ctf-panel-head {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 8px 12px;
   background: #1a2433;
   border-bottom: 1px solid #2d3848;
 }
@@ -6701,9 +6715,10 @@ body,
 }
 
 .ctf-subtabs {
+  flex-shrink: 0;
   display: flex;
   gap: 4px;
-  padding: 8px 12px 0;
+  padding: 6px 12px 0;
   background: #101722;
   border-bottom: 1px solid #2d3848;
   flex-wrap: wrap;
@@ -6729,13 +6744,15 @@ body,
 }
 
 .ctf-table-wrap {
+  flex: 1 1 0;
+  min-height: 0;
   overflow-x: auto;
-  max-height: 440px;
   overflow-y: auto;
 }
 
 .ctf-soc-wrap {
-  max-height: 480px;
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 .ctf-soc-controls {
@@ -6757,14 +6774,15 @@ body,
   background: #182230;
   color: #94a3b8;
   text-align: left;
-  padding: 8px 10px;
+  padding: 6px 10px;
   font-family: var(--font-mono);
   font-size: 0.7rem;
   border-bottom: 1px solid #334155;
+  z-index: 2;
 }
 
 .ctf-table td {
-  padding: 8px 10px;
+  padding: 6px 10px;
   border-bottom: 1px solid #233042;
   color: #e2e8f0;
   vertical-align: middle;
@@ -7002,6 +7020,24 @@ body,
 }
 
 @media (max-width: 900px) {
+  .ctf-screen,
+  .ctf-workspace,
+  .ctf-stage {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .sim-kali-shell {
+    min-height: 360px;
+    max-height: 460px;
+  }
+
+  .ctf-table-wrap,
+  .ctf-soc-wrap {
+    max-height: 440px;
+  }
+
   .ctf-mission-strip,
   .ctf-hub-grid,
   .ctf-db-grid,
