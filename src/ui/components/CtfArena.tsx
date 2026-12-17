@@ -69,9 +69,9 @@ interface SocLogRow {
   agent: string;
 }
 
-// Payload CTF 2: flag -> Cesare(+3) -> Base64, incorporato nel chunk PNG tEXt "Comment"
-const CTF2_FLAG_PLAIN = 'BREACH{EXIF_D4T4_L34K_419}';
-const CTF2_COMMENT_ENCODED = btoa(caesarShift(CTF2_FLAG_PLAIN, 3));
+// Payload CTF 2: flag cifrata con Cifrario di Cesare (ROT13), incorporata nel chunk PNG tEXt "Comment"
+const CTF2_FLAG_PLAIN = 'i_javisti_di_paolo_vi';
+const CTF2_COMMENT_ENCODED = caesarShift(CTF2_FLAG_PLAIN, 13);
 
 // IP HexStrike nella cattura SOC offline (CTF 3)
 const CTF3_OFFLINE_HEXSTRIKE_IP = '172.18.0.42';
@@ -167,7 +167,7 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
 const DB_AUDIT: DbAuditRow[] = [
   { ts: '2026-12-16 08:00:12', attore: 'cron_backup', evento: 'SNAPSHOT_OK', dettaglio: 'Dump giornaliero santa_venera_prod completato (18.4 MB).' },
   { ts: '2026-12-16 10:15:44', attore: 'dott_bianchi', evento: 'SELECT_REFERTI', dettaglio: 'Consultazione 4 referti reparto Cardiologia.' },
-  { ts: '2026-12-16 14:47:59', attore: 'op_backup_rad03', evento: 'EXPORT_POLICY', dettaglio: 'Policy metadati PNG attiva: il campo Comment viene salvato con Cifrario di Cesare (+3) seguito da codifica Base64.' },
+  { ts: '2026-12-16 14:47:59', attore: 'op_backup_rad03', evento: 'EXPORT_POLICY', dettaglio: 'Policy metadati PNG attiva: il campo Comment viene offuscato con Cifrario di Cesare (ROT13) prima del salvataggio.' },
   { ts: '2026-12-16 14:48:11', attore: 'op_backup_rad03', evento: 'UPLOAD_ALLEGATO', dettaglio: 'Caricato REF-2026-0419 (radiografia_torace_419.png) senza sanitize EXIF/tEXt.' },
   { ts: '2026-12-16 18:12:03', attore: 'svc_monitor', evento: 'PERMISSION_WARN', dettaglio: 'Rilevata copia di santa_venera_prod.sql in directory leggibile da utenti non privilegiati.' },
 ];
@@ -351,32 +351,27 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = 'ctf1_recon', o
     }
   };
 
-  // Verifica CTF 2 — Database Violato & Metadati PNG
+  // Verifica CTF 2 — Database Violato & Metadati PNG (ROT13)
   const submitCtf2 = (e: React.FormEvent) => {
     e.preventDefault();
     const raw = inputs.ctf2_db_exif.trim();
     if (!raw) return;
-    const normalized = raw.toUpperCase();
-    const expectedInner = CTF2_FLAG_PLAIN.replace(/^BREACH\{|\}$/g, '').toUpperCase();
-    if (normalized === CTF2_FLAG_PLAIN.toUpperCase() || normalized === expectedInner) {
+    const normalized = raw.toLowerCase();
+    const expected = CTF2_FLAG_PLAIN.toLowerCase();
+    if (normalized === expected || normalized === `breach{${expected}}`) {
       markSolved(
         'ctf2_db_exif',
-        `FLAG CATTURATA! Hai individuato l'allegato non sanificato nel dump DB, estratto il chunk PNG tEXt e decifrato il commento nascosto.`,
+        `FLAG CATTURATA! Hai individuato la foto nel dump DB, letto il commento nei metadati PNG e decifrato il ROT13.`,
       );
-    } else if (raw === CTF2_COMMENT_ENCODED) {
+    } else if (normalized === CTF2_COMMENT_ENCODED.toLowerCase()) {
       markError(
         'ctf2_db_exif',
-        'Hai trovato la stringa giusta nei metadati, ma è ancora codificata/cifrata! Controlla la policy nell’audit del database.',
-      );
-    } else if (normalized === caesarShift(CTF2_FLAG_PLAIN, 3).toUpperCase()) {
-      markError(
-        'ctf2_db_exif',
-        'Ci sei quasi! Hai decodificato il primo livello, ma il testo è ancora cifrato: controlla lo shift indicato nell’audit del DB.',
+        'Hai trovato la stringa giusta nei metadati della foto, ma è ancora cifrata (ROT13)! Decifrala prima di inviarla.',
       );
     } else {
       markError(
         'ctf2_db_exif',
-        'Flag non corretta. Scarica la foto anomala dal dump, ispeziona il suo commento nei metadati PNG e decifralo.',
+        'Flag non corretta. Scarica la foto anomala sul tuo PC, leggi il commento nei metadati PNG e decifralo.',
       );
     }
   };
@@ -762,15 +757,15 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = 'ctf1_recon', o
               <p className="ctf-brief-text">
                 <strong>Scenario:</strong> hai già ottenuto accesso in lettura al dump del database della Clinica Santa Venera
                 (<code>santa_venera_prod.sql</code>). Esplora le tabelle esposte, individua l’allegato sospetto,{' '}
-                <strong>scarica la foto <code>.png</code></strong> e ispeziona i suoi <strong>metadati nascosti</strong> per
-                decifrare la flag nel formato <code>BREACH{'{...}'}</code>.
+                <strong>scarica la foto <code>.png</code> sul tuo PC</strong> e ispeziona il commento nei suoi{' '}
+                <strong>metadati nascosti</strong> per decifrare la flag.
               </p>
 
               <form className="ctf-flag-form" onSubmit={submitCtf2}>
                 <input
                   type="text"
                   className="ctf-flag-input"
-                  placeholder="Inserisci la flag decifrata (es. BREACH{...})..."
+                  placeholder="Inserisci la flag decifrata..."
                   value={inputs.ctf2_db_exif}
                   onChange={(e) => setInputs((p) => ({ ...p, ctf2_db_exif: e.target.value }))}
                 />

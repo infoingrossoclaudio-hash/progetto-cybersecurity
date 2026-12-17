@@ -26,10 +26,11 @@ describe('CTF PNG Metadata Builder & Crypto', () => {
     expect(crc32(data)).toBe(0xcbf43926);
   });
 
-  it('injects and reads PNG tEXt metadata chunks with valid IEND trailer', () => {
+  it('injects and reads PNG tEXt metadata chunks with ROT13 flag and valid IEND trailer', () => {
     expect(isValidPng(MINIMAL_PNG)).toBe(true);
-    const flag = 'BREACH{EXIF_D4T4_L34K_419}';
-    const encoded = btoa(caesarShift(flag, 3));
+    const flag = 'i_javisti_di_paolo_vi';
+    const encoded = caesarShift(flag, 13);
+    expect(encoded).toBe('v_wnivfgv_qv_cnbyb_iv');
 
     const out = injectPngTextChunks(MINIMAL_PNG, [
       { keyword: 'Department', text: 'Radiologia' },
@@ -48,8 +49,8 @@ describe('CTF PNG Metadata Builder & Crypto', () => {
       { keyword: 'Comment', text: encoded },
     ]);
 
-    // Roundtrip Base64 -> Cesare(-3) -> original flag
-    const decoded = caesarShift(atob(chunks[1].text), -3);
+    // Roundtrip ROT13 -> original flag
+    const decoded = caesarShift(chunks[1].text, 13);
     expect(decoded).toBe(flag);
   });
 });
