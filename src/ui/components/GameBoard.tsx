@@ -99,9 +99,11 @@ export const GameBoard: React.FC<GameBoardProps> = ({
   onHexStrikeProbeEvent,
 }) => {
   const [rightTab, setRightTab] = useState<RightTab>('kali');
+  const [mobilePane, setMobilePane] = useState<'board' | 'tools'>('board');
   const [chatRequest, setChatRequest] = useState<{ id: number; prompt?: string } | null>(null);
   const openQwenChat = (prompt?: string) => {
     setRightTab('ai');
+    setMobilePane('tools');
     setChatRequest((prev) => ({ id: (prev?.id ?? 0) + 1, prompt }));
   };
   const [rightColWidth, setRightColWidth] = useState<number>(() => {
@@ -700,7 +702,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         <div className="slim-hud-right">
           <button
             type="button"
-            className={`btn-pixel hud-uniform-btn ${isFullscreen ? 'btn-blue' : ''}`}
+            className={`btn-pixel hud-uniform-btn hud-hide-mobile ${isFullscreen ? 'btn-blue' : ''}`}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
             onClick={() => {
               soundEngine.playClick();
@@ -810,10 +812,46 @@ export const GameBoard: React.FC<GameBoardProps> = ({
         />
       )}
 
+      {/* Mobile-only pane switcher (Plancia/Carte vs Kali/Browser vs AI/Qwen) */}
+      <nav className="mobile-pane-switcher" aria-label="Navigazione mobile">
+        <button
+          type="button"
+          className={`mobile-pane-btn ${mobilePane === 'board' ? 'is-active' : ''}`}
+          onClick={() => {
+            soundEngine.playClick();
+            setMobilePane('board');
+          }}
+        >
+          PLANCIA &amp; CARTE
+        </button>
+        <button
+          type="button"
+          className={`mobile-pane-btn ${mobilePane === 'tools' && rightTab === 'kali' ? 'is-active' : ''}`}
+          onClick={() => {
+            soundEngine.playClick();
+            setRightTab('kali');
+            setMobilePane('tools');
+          }}
+        >
+          KALI &amp; BROWSER
+        </button>
+        <button
+          type="button"
+          className={`mobile-pane-btn ${mobilePane === 'tools' && rightTab !== 'kali' ? 'is-active' : ''}`}
+          onClick={() => {
+            soundEngine.playClick();
+            if (rightTab === 'kali') setRightTab('ai');
+            setMobilePane('tools');
+          }}
+        >
+          IA · QWEN · LOG
+        </button>
+      </nav>
+
       {/* 2-COLUMN WORKSPACE: TACTICAL TABLE (LEFT) + RESIZER + KALI TERMINAL (RIGHT) */}
       {draggingRight && <div style={{ position: 'fixed', inset: 0, zIndex: 9999, cursor: 'col-resize' }} />}
       <main
-        className="scratch-workspace"
+        className={`scratch-workspace mobile-pane-${mobilePane}`}
         style={{ ['--right-col-w' as string]: `${rightColWidth}px` }}
       >
         {/* LEFT COLUMN: BOARD + BOTTOM ACTION DOCK */}
@@ -1082,6 +1120,7 @@ export const GameBoard: React.FC<GameBoardProps> = ({
                           onClick={() => {
                             setInspectedCard(lensCard);
                             setRightTab('card');
+                            setMobilePane('tools');
                           }}
                           title="Apri la scheda completa della carta a destra"
                         >

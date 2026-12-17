@@ -5824,3 +5824,276 @@ body,
     font-size: 0.64rem;
   }
 }
+
+/* ==================== MOBILE OPTIMIZATION (SMARTPHONE & TABLET) ==================== */
+.mobile-pane-switcher {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  html,
+  body,
+  .app-shell {
+    overflow-x: hidden;
+    max-width: 100vw;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app-shell {
+    min-height: 100dvh;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .hud-hide-mobile {
+    display: none !important;
+  }
+
+  .scratch-layout {
+    height: auto !important;
+    max-height: none !important;
+    min-height: calc(100dvh - 54px);
+    overflow: visible !important;
+  }
+
+  /* Barra switch rapida Mobile: Plancia & Carte | Kali & Browser | IA · Qwen · Log */
+  .mobile-pane-switcher {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    padding: 6px 8px;
+    background: #0d1421;
+    border-bottom: 1px solid #1e293b;
+    position: sticky;
+    top: 0;
+    z-index: 35;
+  }
+
+  .mobile-pane-btn {
+    min-height: 38px;
+    padding: 6px 4px;
+    border-radius: 6px;
+    border: 1px solid #334155;
+    background: #151f30;
+    color: #94a3b8;
+    font-family: var(--font-pixel);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .mobile-pane-btn.is-active {
+    background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+    border-color: #60a5fa;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(59, 130, 246, 0.35);
+  }
+
+  /* Mostra solo il pannello attivo su mobile, ma tiene montato il terminale live senza ricaricare ttyd */
+  .scratch-workspace.mobile-pane-board .scratch-right-col {
+    position: fixed;
+    left: -9999px;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .scratch-workspace.mobile-pane-tools .scratch-stage {
+    display: none;
+  }
+
+  .scratch-workspace.mobile-pane-tools .scratch-right-col {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - 175px);
+  }
+
+  .scratch-workspace.mobile-pane-tools .scratch-right-body {
+    flex: 1;
+    min-height: 440px;
+  }
+
+  .scratch-workspace.mobile-pane-tools .scratch-right-body .kali-terminal {
+    height: max(440px, calc(100dvh - 235px)) !important;
+  }
+
+  /* HUD compatto e leggibile su 2 righe pulite */
+  .slim-hud-bar {
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .slim-hud-left,
+  .slim-hud-right {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 5px;
+  }
+
+  .slim-hud-meters {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .slim-meter {
+    flex: 1 1 135px;
+    min-width: 0;
+  }
+
+  .btn-end-turn {
+    padding: 8px 14px !important;
+    font-size: 0.82rem !important;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .hud-uniform-btn {
+    min-height: 36px;
+    padding: 6px 10px !important;
+    font-size: 0.72rem !important;
+  }
+
+  /* Plancia & Mano carte touch-friendly */
+  .scratch-stage {
+    overflow: visible !important;
+  }
+
+  .scratch-board {
+    padding: 8px !important;
+  }
+
+  .kc-tracker-bar {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    flex-wrap: nowrap;
+    padding-bottom: 4px;
+  }
+
+  .scratch-dock {
+    padding: 8px !important;
+  }
+
+  .scratch-dock-head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .scratch-cards-row {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    padding-bottom: 8px;
+    gap: 8px;
+  }
+
+  .scratch-cards-row .shuffle-card-slot {
+    scroll-snap-align: start;
+  }
+
+  .card-lens-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    padding: 8px 9px;
+  }
+
+  .card-lens-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .card-lens-btn {
+    min-height: 36px;
+    font-size: 0.68rem;
+    text-align: center;
+  }
+
+  /* Tab colonna destra comodi al tocco */
+  .booth-tabs-2row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 4px;
+  }
+
+  .booth-tab-btn {
+    min-height: 36px;
+    font-size: 0.72rem !important;
+    padding: 6px 6px !important;
+  }
+
+  /* Browser & Desktop toolbar dentro Kali */
+  .dk-panel {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px 6px;
+  }
+
+  .br-nav {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .br-bookmarks {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    flex-wrap: nowrap;
+  }
+
+  /* Modali e Menu responsivi */
+  .modal-backdrop,
+  .pause-backdrop,
+  .recap-backdrop {
+    padding: 10px;
+    align-items: flex-end;
+  }
+
+  .modal-card,
+  .pause-card,
+  .recap-card {
+    max-width: 100% !important;
+    width: 100%;
+    max-height: 88dvh;
+    border-radius: 12px 12px 8px 8px;
+    padding: 14px 12px;
+  }
+
+  .menu-shell,
+  .menu-card,
+  .setup-grid {
+    max-width: 100% !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .scratch-cards-row .ygo-card.dossier-card {
+    flex: 0 0 138px !important;
+    height: 170px !important;
+    min-height: 170px !important;
+  }
+
+  .plague-map-grid,
+  .plague-clinic-grid,
+  .zone-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  .mobile-pane-btn {
+    font-size: 0.62rem;
+  }
+
+  /* Evita lo zoom automatico di iOS Safari sugli input testuali */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
