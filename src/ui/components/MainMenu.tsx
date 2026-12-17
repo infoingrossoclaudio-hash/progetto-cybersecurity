@@ -44,7 +44,7 @@ type OverlayView = 'none' | 'setup' | 'audio' | 'credits' | 'lab' | 'exit' | 'di
 const MENU_ITEMS = [
   { key: 'setup', label: 'NUOVA PARTITA', sub: 'Avvia Simulazione Cyber' },
   { key: 'online', label: 'GIOCA ONLINE', sub: 'Lobby con codice' },
-  { key: 'ctf', label: 'CTF ARENA', sub: '3 Sfide Standalone · 5 Min' },
+  { key: 'ctf', label: 'CTF ARENA', sub: '3 Sfide Standalone' },
   { key: 'tutorial', label: 'TUTORIAL', sub: 'Addestramento SOC' },
   { key: 'lab', label: 'LABORATORIO', sub: 'Kali vs Metasploitable' },
   { key: 'audio', label: 'OPZIONI AUDIO', sub: 'Console Audio & CRT' },

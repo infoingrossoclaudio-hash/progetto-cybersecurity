@@ -22,7 +22,6 @@ const PixelCheckIcon: React.FC<{ size?: number; color?: string }> = ({ size = 14
 
 const DEFAULT_LAB_BASE = 'https://breach-lab.taila808af.ts.net';
 const STORAGE_SOLVED_KEY = 'breach.ctf.solved.v1';
-const CTF_DURATION_SECONDS = 5 * 60;
 
 export type CtfId = 'ctf1_recon' | 'ctf2_db_exif' | 'ctf3_soc_hexstrike';
 
@@ -195,13 +194,6 @@ const SOC_OFFLINE_LOGS: SocLogRow[] = [
   { id: 21, ts: '14:10:44.620', srcIp: '172.18.0.14', proto: 'HTTP', methodOrEvent: 'GET', target: '/portale/notifiche', status: '200 OK', agent: 'Mozilla/5.0 (Cardio-WS-04)' },
 ];
 
-function formatTimer(sec: number): string {
-  const clamped = Math.max(0, sec);
-  const m = Math.floor(clamped / 60);
-  const s = clamped % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
 /** Tutte le flag vanno inserite nel formato ctf{valore} (anche se il valore trovato non contiene ctf{}). */
 function extractCtfFlag(raw: string): string | null {
   const m = raw.trim().match(/^ctf\{(.+)\}$/i);
@@ -222,10 +214,6 @@ function loadSolvedSet(): CtfId[] {
 export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
   const [activeCtf, setActiveCtf] = useState<CtfId | null>(null);
   const [solved, setSolved] = useState<CtfId[]>(loadSolvedSet);
-
-  // Timer 5 minuti per sfida
-  const [secondsLeft, setSecondsLeft] = useState<number>(CTF_DURATION_SECONDS);
-  const [timerPaused, setTimerPaused] = useState<boolean>(false);
 
   // Input flag e feedback per ogni sfida
   const [inputs, setInputs] = useState<Record<CtfId, string>>({
@@ -287,19 +275,9 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
     }
   }, [solved]);
 
-  useEffect(() => {
-    if (!activeCtf || timerPaused) return undefined;
-    const id = window.setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [activeCtf, timerPaused]);
-
   const selectCtf = (id: CtfId) => {
     soundEngine.playClick();
     setActiveCtf(id);
-    setSecondsLeft(CTF_DURATION_SECONDS);
-    setTimerPaused(false);
   };
 
   const markSolved = (id: CtfId, msg: string) => {
@@ -318,8 +296,6 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
     setSolved([]);
     setInputs({ ctf1_recon: '', ctf2_db_exif: '', ctf3_soc_hexstrike: '' });
     setFeedback({ ctf1_recon: null, ctf2_db_exif: null, ctf3_soc_hexstrike: null });
-    setSecondsLeft(CTF_DURATION_SECONDS);
-    setTimerPaused(false);
   };
 
   // Verifica CTF 1 — Network Recon (live contro il server Apache reale del Blue Team, ZERO hint)
@@ -565,7 +541,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
           <strong className="plague-brand-badge">BREACH // CTF ARENA</strong>
           {activeCtf === null ? (
             <>
-              <span className="badge badge-blue">SFIDE STANDALONE · 5 MIN</span>
+              <span className="badge badge-blue">3 SFIDE STANDALONE</span>
               <span className={`badge ${solved.length === 3 ? 'badge-green' : 'badge-amber'}`}>
                 {solved.length} / 3 FLAG CATTURATE
               </span>
@@ -581,32 +557,6 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ onExit }) => {
         </div>
 
         <div className="ctf-topbar-right">
-          {activeCtf !== null && (
-            <div className={`ctf-timer-pill ${secondsLeft <= 60 ? 'urgent' : ''}`}>
-              <span>TIMER</span>
-              <strong>{formatTimer(secondsLeft)}</strong>
-              <button
-                type="button"
-                className="ctf-timer-btn"
-                onClick={() => setTimerPaused((p) => !p)}
-                title={timerPaused ? 'Riprendi timer' : 'Metti in pausa'}
-              >
-                {timerPaused ? '▶' : '❚❚'}
-              </button>
-              <button
-                type="button"
-                className="ctf-timer-btn"
-                onClick={() => {
-                  setSecondsLeft(CTF_DURATION_SECONDS);
-                  setTimerPaused(false);
-                }}
-                title="Riavvia 5 minuti"
-              >
-                ↺
-              </button>
-            </div>
-          )}
-
           {activeCtf === null && solved.length > 0 && (
             <button
               type="button"
