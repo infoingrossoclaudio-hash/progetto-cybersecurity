@@ -17,6 +17,7 @@ import { AudioModal } from './ui/components/AudioModal';
 import { EffectsLayer, ActiveFx } from './ui/components/EffectsLayer';
 import { ExitModal } from './ui/components/ExitModal';
 import { FirstGameTour, tourGiaVisto, TourSide, TourStepId } from './ui/components/FirstGameTour';
+import { InstitutionalFooter } from './ui/components/InstitutionalFooter';
 import { GameBoard } from './ui/components/GameBoard';
 import { MainMenu, MatchStartConfig } from './ui/components/MainMenu';
 import { PassDeviceOverlay } from './ui/components/PassDeviceOverlay';
@@ -658,6 +659,8 @@ export const App: React.FC = () => {
           )}
         </>
       )}
+
+      <InstitutionalFooter />
     </div>
   );
 };
