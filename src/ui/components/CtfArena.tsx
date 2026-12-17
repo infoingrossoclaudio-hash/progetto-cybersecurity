@@ -382,7 +382,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     } else {
       markError(
         'ctf3_soc_hexstrike',
-        'Flag non corretta. Riprova controllando il registro degli accessi e i profili social.',
+        'Flag non corretta. Riprova.',
       );
     }
   };
@@ -474,7 +474,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
   const hubItems: Array<{ id: CtfId; label: string; sub: string; slug: string }> = [
     { id: 'ctf1_recon', label: 'CTF 01 · NETWORK RECON', sub: 'Terminale Kali · Trova IP e Apache', slug: '?ctf=1' },
     { id: 'ctf2_db_exif', label: 'CTF 02 · ACCESSO DB & METADATI', sub: 'Database · Foto PNG & ROT13', slug: '?ctf=2' },
-    { id: 'ctf3_soc_hexstrike', label: 'CTF 03 · SOC & OSINT', sub: 'Blue Team · Log SIEM + indagine social', slug: '?ctf=3' },
+    { id: 'ctf3_soc_hexstrike', label: 'CTF 03 · SOC INCIDENT RESPONSE', sub: 'Blue Team · Registro accessi & indagine', slug: '?ctf=3' },
   ];
 
   // HUB DI SCELTA — stesso stile visivo del menu principale (senza badge "risolta")
@@ -882,16 +882,15 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
             <div className="ctf-brief-card ctf-brief-blue">
               <div className="ctf-brief-head">
                 <div>
-                  <span className="badge badge-blue">CTF 03 · BLUE TEAM SOC + OSINT</span>
+                  <span className="badge badge-blue">CTF 03 · BLUE TEAM SOC</span>
                   <h2>Individua l’account compromesso e scopri la data che non dimenticherà mai</h2>
                 </div>
               </div>
 
               <p className="ctf-brief-text">
                 Sei l’analista <strong>Blue Team</strong> al SOC della Clinica Santa Venera. Uno degli account del personale è stato
-                violato da un attaccante esterno: analizza il registro degli accessi della mattinata (orari, IP e località) per
-                scoprire chi è il medico compromesso, poi fai <strong>OSINT sui social</strong> cercando il suo profilo pubblico
-                per risalire alla <strong>data che non dimenticherà mai</strong>. Inseriscila nel formato{' '}
+                violato: analizza il registro degli accessi della mattinata per capire di chi si tratta e risali alla{' '}
+                <strong>data che non dimenticherà mai</strong>. Inseriscila nel formato{' '}
                 <code>ctf{'{gg_mese_aaaa}'}</code> (es. <code>ctf{'{15_maggio_2024}'}</code>).
               </p>
 
