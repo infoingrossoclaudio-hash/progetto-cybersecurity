@@ -719,12 +719,6 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                     Autenticazione SQL richiesta per accedere alle tabelle del database clinico.
                   </p>
 
-                  <div className="ctf-sql-preview">
-                    <code>
-                      SELECT * FROM admin_users WHERE username = &apos;{dbUserInput || '...'}&apos; AND password = &apos;{dbPassInput ? '••••••' : '...'}&apos;;
-                    </code>
-                  </div>
-
                   <label className="ctf-db-field">
                     <span>UTENTE DATABASE</span>
                     <input
