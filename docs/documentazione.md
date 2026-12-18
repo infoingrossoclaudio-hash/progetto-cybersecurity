@@ -1,10 +1,10 @@
-# BREACH — Documentazione di Progetto (Stile SERLAB)
+# BREACH — Documentazione
 
 **Gruppo:** DeliverTeam · **Progetto:** BREACH (Clinica Santa Venera)  
 **Versione:** 4.5 · **Data di rilascio:** 18/12/2026  
-**Corso:** Sicurezza Informatica / Cybersecurity a.a. 2025-2026 [ICD] — Dipartimento di Informatica, Università degli Studi di Bari (SERLAB)
+**Corso:** Sicurezza Informatica — a.a. 2026/2027 [ICD] — Dipartimento di Informatica, Università degli Studi di Bari
 
-> Nota: questa versione Markdown è la copia pubblica in repository (priva di matricole, indirizzi email personali o IP privati). La versione PDF completa con frontespizio SERLAB ufficiale è generata localmente per la consegna.
+> Nota: questa versione Markdown è la copia pubblica in repository (priva di matricole, indirizzi email personali o IP privati). La versione PDF completa (`BREACH_Documentazione.pdf`) è generata localmente per la consegna.
 
 ---
 
