@@ -105,6 +105,36 @@ interface SocEventRow {
 const CTF2_FLAG_PLAIN = 'i_javisti_di_paolo_vi';
 const CTF2_COMMENT_ENCODED = caesarShift(CTF2_FLAG_PLAIN, 13);
 
+function encodeHexAscii(str: string): string {
+  return Array.from(str)
+    .map((ch) => ch.charCodeAt(0).toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function encodeAtbash(str: string): string {
+  return Array.from(str)
+    .map((ch) => {
+      const c = ch.charCodeAt(0);
+      if (c >= 97 && c <= 122) return String.fromCharCode(122 - (c - 97));
+      if (c >= 65 && c <= 90) return String.fromCharCode(90 - (c - 65));
+      return ch;
+    })
+    .join('');
+}
+
+const MORSE_MAP: Record<string, string> = {
+  a: '.-', b: '-...', c: '-.-.', d: '-..', e: '.', f: '..-.', g: '--.', h: '....',
+  i: '..', j: '.---', k: '-.-', l: '.-..', m: '--', n: '-.', o: '---', p: '.--.',
+  q: '--.-', r: '.-.', s: '...', t: '-', u: '..-', v: '...-', w: '.--', x: '-..-',
+  y: '-.--', z: '--..', _: '/', ' ': '/',
+};
+
+function encodeMorse(str: string): string {
+  return Array.from(str.toLowerCase())
+    .map((ch) => MORSE_MAP[ch] ?? ch)
+    .join(' ');
+}
+
 const DB_PATIENTS: DbPatientRow[] = [
   { id: 'PZ-1041', nome: 'M. Conti', reparto: 'Cardiologia', codice_fiscale: 'CNTMRA74C12A662X', stato: 'Dimesso' },
   { id: 'PZ-1042', nome: 'E. Ferri', reparto: 'Neurologia', codice_fiscale: 'FRRLNA81M44A662P', stato: 'In osservazione' },
@@ -127,7 +157,7 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
     metadata: [
       { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4' },
       { keyword: 'Department', text: 'Cardiologia' },
-      { keyword: 'Comment', text: caesarShift('this_is_not_your_flag', 13) },
+      { keyword: 'Comment', text: btoa('this_is_not_your_flag') },
     ],
   },
   {
@@ -142,7 +172,7 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
     metadata: [
       { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4' },
       { keyword: 'Department', text: 'Neurologia' },
-      { keyword: 'Comment', text: caesarShift('nice_try_keep_looking', 13) },
+      { keyword: 'Comment', text: encodeHexAscii('nice_try_keep_looking') },
     ],
   },
   {
@@ -172,7 +202,7 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
     metadata: [
       { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4' },
       { keyword: 'Department', text: 'Ortopedia' },
-      { keyword: 'Comment', text: caesarShift('wrong_image_try_again', 13) },
+      { keyword: 'Comment', text: encodeAtbash('wrong_image_try_again') },
     ],
   },
   {
@@ -187,7 +217,7 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
     metadata: [
       { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4' },
       { keyword: 'Department', text: 'Laboratorio' },
-      { keyword: 'Comment', text: caesarShift('nothing_interesting_here', 13) },
+      { keyword: 'Comment', text: encodeMorse('nothing_interesting_here') },
     ],
   },
 ];
