@@ -31,8 +31,8 @@ src/
 │   └── replay.ts        ricostruzione di uno stato da seed + azioni
 ├── ai/index.ts        politica euristica Red/Blue (normale, difficile)
 ├── net/online.ts      lobby e protocollo P2P
-├── ui/                componenti React, terminale, app simulate, report
-└── App.tsx            orchestrazione: stato partita, turni IA, online
+├── ui/                componenti React (GameBoard, MainMenu, CtfArena, SimulatedKaliTerminal, TurnRecapModal, InstitutionalFooter), terminale, app simulate, PNG tEXt builder, report
+└── App.tsx            orchestrazione: stato partita, turni IA, online, deep-link CTF (?ctf=1|2|3)
 data/                  carte, falle, pazienti, livelli (JSON)
 cyber-range/           laboratorio Docker, bridge.py, ai_advisor.py, deploy/
 tests/                 Vitest + harness di simulazione (tests/sim.ts)

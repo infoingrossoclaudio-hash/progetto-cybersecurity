@@ -1,7 +1,7 @@
 # BREACH — Documentazione di Progetto (Stile SERLAB)
 
 **Gruppo:** DeliverTeam · **Progetto:** BREACH (Clinica Santa Venera)  
-**Versione:** 4.2 · **Data di rilascio:** 06/12/2026  
+**Versione:** 4.5 · **Data di rilascio:** 18/12/2026  
 **Corso:** Sicurezza Informatica / Cybersecurity a.a. 2025-2026 [ICD] — Dipartimento di Informatica, Università degli Studi di Bari (SERLAB)
 
 > Nota: questa versione Markdown è la copia pubblica in repository (priva di matricole, indirizzi email personali o IP privati). La versione PDF completa con frontespizio SERLAB ufficiale è generata localmente per la consegna.
@@ -14,7 +14,7 @@
    - 1.1 Introduzione
    - 1.2 Contesto di business
    - 1.3 Stakeholder
-   - 1.4 Item funzionali (`IF-1` – `IF-24`)
+   - 1.4 Item funzionali (`IF-1` – `IF-30`)
    - 1.5 Item non funzionali
 2. [Sprint Report](#2-sprint-report)
    - 2.1 Sprint Backlog
@@ -35,7 +35,7 @@
 
 ### 1.1 Introduzione
 
-Il sistema software **BREACH** sviluppato dal **DeliverTeam** è una piattaforma didattica ibrida di simulazione **Red Team vs Blue Team** ambientata nello scenario ospedaliero della *Clinica Santa Venera*. Esso integra un gioco di carte tattico a turni (basato sulle 7 fasi della Cyber Kill Chain e mappato su MITRE ATT&CK Enterprise), un **Cyber Range Docker isolato** accessibile da browser (`Kali Linux`, target vulnerabile `DVWA` con MariaDB, console SOC `Blue Team` e agente offensivo `HexStrike AI 6.0.0`), un **AI Coach locale** basato su LLM (`Qwen 2.5 3B` via Ollama) e un **browser Firefox ESR simulato** con DevTools F12 interattivi. L'obiettivo è offrire a studenti e docenti uno strumento rigoroso, deterministico e sicuro per esercitare strategie offensive, contromisure SOC e verifica tecnica sul campo.
+Il sistema software **BREACH** sviluppato dal **DeliverTeam** è una piattaforma didattica ibrida di simulazione **Red Team vs Blue Team** ambientata nello scenario ospedaliero della *Clinica Santa Venera*. Esso integra un gioco di carte tattico a turni (basato sulle 7 fasi sequenziali obbligatorie della Cyber Kill Chain e mappato su MITRE ATT&CK Enterprise), un **Cyber Range Docker isolato** accessibile da browser (`Kali Linux`, target vulnerabile `DVWA` con MariaDB, console SOC `Blue Team` con comandi Linux reali e agente offensivo `HexStrike AI 6.0.0`), un **AI Coach & Chatbot multi-turno locale** basato su LLM (`Qwen 2.5 3B` via Ollama), un **browser Firefox ESR multi-scheda simulato** con DevTools F12 e laboratorio SQL a 3 livelli, oltre a una **CTF Arena** con 3 sfide brevi standalone eseguibili simultaneamente nel browser da un'intera classe. L'interfaccia è ottimizzata anche per dispositivi mobili e affiancata dalla fascia istituzionale UniBa / SERLAB / DeliverTeam.
 
 ### 1.2 Contesto di business
 
@@ -62,9 +62,13 @@ Il sistema opera in un contesto didattico con:
 
 **Studente / Giocatore Blue Team**
 - Proteggere pazienti e fatturato della clinica schierando difese coperte, supporti, patch e carte di Risposta;
-- Monitorare il bersaglio reale via console SOC (`soc-status`, `soc-http`, `soc-net`) e contenere l'attaccante tramite `iptables` (`ban-red`);
-- Ricevere dall'AI Coach consigli concreti di remediation tecnica e un Path di Difesa prioritizzato sulle minacce del Red;
-- Verificare l'efficacia delle regole firewall reali tramite sfida closed-loop.
+- Monitorare il bersaglio reale via console SOC usando comandi Linux standard (`getent`, `ss`, `tshark`, `tcpdump`, `curl`) e contenere l'attaccante tramite `iptables`;
+- Ricevere dall'AI Coach e dal Chatbot Qwen consigli concreti di remediation tecnica e un Path di Difesa prioritizzato sulle minacce del Red;
+- Completare le 3 sfide closed-loop Blue Team (firewall `iptables DROP`, Threat Hunting IP ostile, Audit HTTP porta 80).
+
+**Studente Scuole Superiori / Partecipante CTF Arena**
+- Affrontare 3 sfide brevi (~5 min) autonome via link diretto (`?ctf=1`, `?ctf=2`, `?ctf=3`) in parallelo con il resto della classe senza collisioni di sessione;
+- Sperimentare ricognizione di rete su terminale Kali simulato, autenticazione SQL / analisi metadati PNG con 5 cifrature diverse e analisi accessi SOC / OSINT.
 
 **Docente / Valutatore SERLAB**
 - Configurare scenari riproducibili tramite seed deterministico e livelli di difficoltà tarati (`Script kiddie`, `Criminalità organizzata`, `APT`);
@@ -149,6 +153,24 @@ Il sistema opera in un contesto didattico con:
 #### 1.4.24 IF-24
 *Come* amministratore del Cyber Range, *Voglio* eseguire script automatici di verifica dell'isolamento di rete (`verify-isolation.sh`) e di benchmark LLM (`bench_llm.py`), *Così da* certificare sicurezza e prestazioni dell'infrastruttura prima delle sessioni in aula.
 
+#### 1.4.25 IF-25
+*Come* giocatore Red o Blue, *Voglio* conversare con un **Chatbot multi-turno basato su Qwen 2.5 3B** consapevole dello stato di partita (nel rispetto del Black-Box) e completare fino a **7 sfide closed-loop sul Cyber Range** (4 Red: Recon Apache, SQLi, Command Injection, LFI; 3 Blue: Firewall `iptables`, Threat Hunting SOC, Audit HTTP), *Così da* ricevere spiegazioni interattive e collegare attivamente gli esercizi pratici alla partita.
+
+#### 1.4.26 IF-26
+*Come* giocatore principiante, *Voglio* leggere spiegazioni in parole semplici direttamente sulle 96 carte e nella barra live **Lente Carta**, vedere un **Recap di inizio turno** (pazienti, fatturato, Kill Chain `1–7`, eventi) e rispettare il percorso obbligatorio e sequenziale `1 → 7` della Kill Chain per vincere, *Così da* comprendere subito ogni mossa e seguire una progressione realistica.
+
+#### 1.4.27 IF-27
+*Come* studente Blue Team, *Voglio* operare nel terminale SOC esclusivamente con comandi Linux reali (`getent`, `iptables`, `ss`, `tshark`, `tcpdump`, `curl`) senza wrapper semplificati, ed esplorare il **Laboratorio SQL a 3 livelli** (*Base*, *Error-Based*, *Concatenate & Hardening*) nel browser clinico multi-scheda, *Così da* acquisire competenze trasferibili a sistemi reali.
+
+#### 1.4.28 IF-28
+*Come* docente o studente delle scuole superiori, *Voglio* accedere alla sezione **CTF Arena** con **3 sfide brevi standalone** (`?ctf=1` Network Recon su terminale Kali ZSH simulato, `?ctf=2` SQL Injection + 5 foto PNG con chunk `tEXt` CRC32 e 5 cifrature diverse, `?ctf=3` Registro Accessi SOC + OSINT), *Così da* far giocare in contemporanea un'intera classe nel browser senza conflitti di sessione.
+
+#### 1.4.29 IF-29
+*Come* utente su smartphone o tablet, *Voglio* fruire del gioco principale tramite barra switcher sticky mobile (`PLANCIA & CARTE` | `KALI & BROWSER` | `IA · QWEN · LOG`), scorrimento carte touch e prevenzione dell'auto-zoom iOS senza disconnettere il terminale `ttyd`, *Così da* poter giocare anche da dispositivo mobile.
+
+#### 1.4.30 IF-30
+*Come* docente o visitatore istituzionale, *Voglio* vedere in ogni schermata la fascia istituzionale fissa con i loghi **Università degli Studi di Bari**, **SERLAB** e **DeliverTeam** accanto ai nomi dei membri del gruppo, *Così da* identificare chiaramente la paternità accademica del progetto.
+
 ### 1.5 Item non funzionali
 
 #### 1.5.1 Item Informativi
@@ -157,14 +179,16 @@ Il sistema opera in un contesto didattico con:
 - **Tracciabilità MITRE ATT&CK:** ogni carta Red (60/60) e Blue (36/36) deve possedere una mappatura ATT&CK verificata da test automatici.
 
 #### 1.5.2 Item di interfaccia
-- **Layout `100vh`:** menu iniziale e plancia principale devono rientrare in un singolo viewport desktop (`1366×768` e `1440×900`) senza scroll verticale indesiderato.
+- **Layout `100dvh` multi-piattaforma:** menu iniziale, plancia principale e schermate CTF devono rientrare in un singolo viewport desktop (`1366×768`, Windows con scaling DPI 125%–150%, `1440×900` macOS) senza scroll esterno indesiderato, mantenendo sempre visibile la fascia istituzionale.
+- **Supporto Mobile / Smartphone (`<= 860px` / `<= 560px`):** switcher sticky a 3 viste, preservazione offscreen degli iframe live `ttyd`, `scroll-snap` sulle carte e prevenzione auto-zoom iOS (`font-size: 16px` sugli input).
 - **Contrasto e accessibilità:** conformità WCAG AA per testi su tema scuro, supporto daltonismo/icone semantiche, pulsante Schermo Intero con fallback Safari `webkitRequestFullscreen`.
 - **Lingua italiana:** l'intera interfaccia e tutti gli output dell'AI Coach devono essere in italiano corretto (con sanitizzazione automatica di eventuali residui linguistici dell'LLM).
 
 #### 1.5.3 Item Qualitativi
 - **Determinismo:** a parità di seed (`Mulberry32`) e sequenza di `GameAction`, il motore puro `applica(state, action)` deve produrre stati bit-a-bit identici.
-- **Bilanciamento statistico:** su 4.500 partite simulate (1.500 per livello), i tassi di vittoria del Red devono mantenere l'ordine stretto `Script kiddie < Criminalità organizzata < APT` entro `±6` punti dai target `30% / 43% / 56%` (misurati: `30,8% / 40,7% / 50,5%`).
-- **Affidabilità LLM & Fallback:** `qwen2.5:3b` deve raggiungere almeno l'85% di aderenza al formato strutturato (misurato: `87,5%` su Oracle ARM64), con fallback locale deterministico trasparente in caso di timeout o rete assente.
+- **Bilanciamento statistico:** su 4.500 partite simulate (1.500 per livello) con Kill Chain sequenziale obbligatoria `1 → 7`, i tassi di vittoria del Red mantengono l'ordine stretto `Script kiddie < Criminalità organizzata < APT` entro `±6` punti dai target `30% / 43% / 56%` (misurati: `32,7% / 39,5% / 51,3%`).
+- **Scalabilità didattica CTF Arena:** tutte e 3 le sfide CTF operano al 100% lato client (terminale Kali simulato, generazione PNG con chunk `tEXt` e CRC32, bacheca accessi SOC), supportando decine di studenti simultanei senza carico sul server né interferenze tra sessioni.
+- **Affidabilità LLM & Fallback:** `qwen2.5:3b` raggiunge l'`87,5%` di aderenza al formato strutturato su Oracle ARM64, con fallback locale deterministico trasparente in caso di timeout o rete assente.
 
 #### 1.5.4 Altri Item
 - **Sicurezza Cyber Range:** rete Docker `lab` configurata `internal: true` (nessun accesso Internet da `breach-kali` o `breach-hexstrike`); API MCP HexStrike (`:8888`) vincolata esclusivamente a `127.0.0.1` / Tailscale privato (`tailscale serve`), mai esposta su Funnel pubblico (verificato `5/5 PASS` da `verify-isolation.sh`).
@@ -202,6 +226,12 @@ Il sistema opera in un contesto didattico con:
 | IF-22 | Sprint n.3 | Export telemetria JSON anonimizzata (`telemetryExport.ts`) |
 | IF-23 | Sprint n.2 | Postazione Kali/SOC simulata offline (`src/ui/kali/`) |
 | IF-24 | Sprint n.3 | `verify-isolation.sh` (5/5 PASS) e `bench_llm.py` |
+| IF-25 | Sprint n.5 | Chatbot multi-turno Qwen (`action: "chat"`) + 7 sfide Lab Reale + browser multi-scheda |
+| IF-26 | Sprint n.5 | Kill Chain sequenziale obbligatoria `1→7`, Lente Carta in parole semplici, `TurnRecapModal` |
+| IF-27 | Sprint n.5 | Comandi reali Linux/SOC su `breach-blue` (rimossi wrapper) + Lab SQL a 3 livelli |
+| IF-28 | Sprint n.5 | Sezione **CTF Arena** (`CtfArena.tsx`, `SimulatedKaliTerminal.tsx`, `ctfPngBuilder.ts`, link `?ctf=1|2|3`) |
+| IF-29 | Sprint n.5 | Ottimizzazione responsive Mobile/Smartphone + layout `100dvh` Windows DPI |
+| IF-30 | Sprint n.5 | Fascia istituzionale fissa (`InstitutionalFooter.tsx`) con loghi UniBa, SERLAB e DeliverTeam |
 
 ### 2.2 Product Requirement Specification
 
@@ -382,9 +412,10 @@ flowchart TB
 |---|---|---|
 | **MotoreGioco** | Funzione pura di transizione di stato, generazione casuale deterministica `Mulberry32`, validazione regole (`1 fase/turno`, falle, difese), proiezione black box `vista()` e mappatura MITRE ATT&CK. | `src/engine/reducer.ts`, `rules.ts`, `vista.ts`, `rng.ts`, `data.ts`, `condizioni.ts`, `mitre.ts`, `types.ts` |
 | **PianificatoreKillChain** | Enumerazione dei percorsi legali `K1`–`K7` (Percorso A/B) integrati con i tool reali HexStrike, filtro `attaccoGiaBloccato()`, suggerimenti fase-aware `suggerimentiHexStrike()` e agente IA euristico Red/Blue. | `src/engine/planner.ts`, `src/ai/index.ts` |
-| **InterfacciaWeb** | Plancia tattica in `100vh`, menu iniziale, mappa clinica con cross-highlighting, pannello AI Coach + HexStrike, barra HUD, modali d'azione e schermata di vittoria. | `src/App.tsx`, `GameBoard.tsx`, `MainMenu.tsx`, `AiAdvisorPanel.tsx`, `PercorsiCoach.tsx`, `CyberTerminal.tsx`, `VictoryOverlay.tsx` |
-| **BrowserSimulato** | Browser Firefox ESR didattico con portale ospedaliero, certificato TLS ispezionabile, `</> DevTools` live (Elements/Network/Cookies/Console), Google Dorks, WordPress, JSON API e clone phishing. | `src/ui/components/FakeClinicBrowser.tsx`, `AppScreens.tsx`, `src/ui/kali/*` |
-| **ServizioAiAdvisor** | Servizio HTTP Python (`breach-ai`) che orchestra Ollama (`qwen2.5:3b`) per `advise` e `choose_move` e funge da bridge allowlisted verso HexStrike AI (`hexstrike_intel`, `hexstrike_probe`). | `cyber-range/ai_advisor.py`, `cyber-range/bench_llm.py` |
+| **InterfacciaWeb** | Plancia tattica in `100dvh` (desktop e mobile responsive), menu iniziale, fascia istituzionale, modale Recap turno, Lente Carta, mappa clinica con cross-highlighting, pannello AI Coach + Chat Qwen + HexStrike e schermata di vittoria. | `src/App.tsx`, `GameBoard.tsx`, `MainMenu.tsx`, `TurnRecapModal.tsx`, `InstitutionalFooter.tsx`, `AiAdvisorPanel.tsx`, `PercorsiCoach.tsx`, `CyberTerminal.tsx`, `VictoryOverlay.tsx` |
+| **CtfArena** | Ambiente standalone multi-studente (`?ctf=1|2|3`) con 3 sfide browser-native: terminale Kali Linux ZSH simulato (`SimulatedKaliTerminal`), portale SQL/DB con generazione reale di file PNG + chunk `tEXt` CRC32 e 5 cifrature (`ctfPngBuilder`), e bacheca accessi SOC per indagine OSINT. | `src/ui/components/CtfArena.tsx`, `SimulatedKaliTerminal.tsx`, `src/ui/ctfPngBuilder.ts` |
+| **BrowserSimulato** | Browser Firefox ESR multi-scheda con portale ospedaliero, certificato TLS ispezionabile, `</> DevTools` live (Elements/Network/Cookies/Console), Google Dorks, Laboratorio SQL a 3 livelli, WordPress, JSON API e clone phishing. | `src/ui/components/FakeClinicBrowser.tsx`, `AppScreens.tsx`, `src/ui/kali/*` |
+| **ServizioAiAdvisor** | Servizio HTTP Python (`breach-ai`) che orchestra Ollama (`qwen2.5:3b`) per `advise`, `chat` multi-turno e `choose_move` e funge da bridge allowlisted verso HexStrike AI (`hexstrike_intel`, `hexstrike_probe`). | `cyber-range/ai_advisor.py`, `cyber-range/bench_llm.py` |
 | **CyberRangeDocker** | Stack di 8 container Docker su rete isolata `internal: true`: `breach-kali`, `breach-target` (DVWA), `breach-db` (MariaDB 11), `breach-blue` (SOC condiviso con target), `breach-hexstrike` e proxy `socat`. | `cyber-range/docker-compose.yml`, `docker-compose.hexstrike.yml`, `bridge.py`, `Dockerfile.*` |
 | **ModuloOnline** | Sincronizzazione 1v1 P2P tramite PeerJS con autorità di stato sull'host e trasmissione delle sole `GameVista` filtrate per fazione. | `src/online/peer.ts`, `OnlineGuestGame.tsx` |
 | **ModuloExport** | Generazione report didattico PDF da replay deterministico e telemetria JSON anonimizzata per valutazione sperimentale. | `src/ui/report.ts`, `src/ui/telemetryExport.ts` |
@@ -395,8 +426,8 @@ flowchart TB
 |---|---|
 | **ServiziMotore** | Esposta da `MotoreGioco`: `creaStato(opts)`, `applica(state, action)`, `azioniLegali(state, side)`, `vista(state, side)`, `motivoCartaRed(state, id)`, `forzaDifesa(state, cat)`, `forzaAttacco(state, id)`. |
 | **ServiziPianificazione** | Esposta da `PianificatoreKillChain`: `pianificaPercorsi(vista, hexTools)`, `attaccoGiaBloccato(vista, cardId)`, `riepilogoDifeseNoteRed(vista)`, `suggerimentiHexStrike(vista, legal, steps, percorsi)`, `pianoDifesaMultiplo(vista, p1, p2)`. |
-| **ServiziAiCoach** | API HTTP JSON esposta da `ServizioAiAdvisor` su `/api/ai`: `GET /` (stato Ollama + HexStrike) e `POST /` con `action ∈ {advise, choose_move, hexstrike_intel, hexstrike_probe}`. |
-| **ServiziBridgeLab** | API HTTP JSON esposta da `bridge.py` su `/api/red` (`:7683`) e `/api/blue` (`:7684`): `run` (invio comando carta su `tmux`), `clear`, `capture`, `check_login`, `verify_firewall`, `verify_recon`, `verify_sqli`. |
+| **ServiziAiCoach** | API HTTP JSON esposta da `ServizioAiAdvisor` su `/api/ai`: `GET /` (stato Ollama + HexStrike) e `POST /` con `action ∈ {advise, chat, choose_move, hexstrike_intel, hexstrike_probe}`. |
+| **ServiziBridgeLab** | API HTTP JSON esposta da `bridge.py` su `/api/red` (`:7683`) e `/api/blue` (`:7684`): `run` (invio comando carta su `tmux`), `clear`, `capture`, `check_login`, `verify_firewall`, `verify_soc_hunt`, `verify_http_audit`, `verify_recon`, `verify_sqli`, `verify_cmdi`, `verify_lfi`. |
 | **ServiziHexStrikeMCP** | Interfaccia REST locale (`127.0.0.1:8888`, mai su Funnel) usata solo da `ai_advisor.py`: `/health`, `/api/intelligence/analyze-target`, `/api/intelligence/create-attack-chain`, `/api/tools/nmap`, `/api/tools/nikto`, `/api/cache/clear`. |
 | **ServiziOnlineP2P** | Protocollo messaggi PeerJS tra host e guest: `hello`, `state` (solo `GameVista` + `legal`), `action`, `ping`. |
 
@@ -666,7 +697,8 @@ erDiagram
 Nel servizio `cyber-range/ai_advisor.py`, i prompt di sistema sono stati progettati con **vincoli strutturali rigorosi** per un modello locale compatto (`qwen2.5:3b` su 4 core ARM64):
 
 - **Prompt Red Team:** impone il ruolo di coach tattico Cyber Kill Chain, vincola la scelta alle sole lettere delle opzioni fornite (`A` allineata a Kill Chain 1, `B` a Kill Chain 2), vieta esplicitamente di consigliare attacchi su categorie già blindate dalle difese Blue scoperte (`difeseNoteRed`), impone l'italiano corretto e un formato fisso a 4 righe (`PRINCIPALE`, `ALTERNATIVA`, `CONTROMOSSA`, `PERCORSO`).
-- **Prompt Blue Team (SOC Architect):** impone il ruolo di Senior SOC & Blue Team Architect, richiede interventi di remediation tecnica reali (`iptables`/`ban-red`, WAF, query parametrizzate, MFA, segmentazione, analisi `soc-http`/`soc-net`) e vieta di consigliare `"Termina turno"`.
+- **Prompt Blue Team (SOC Architect):** impone il ruolo di Senior SOC & Blue Team Architect, richiede interventi di remediation tecnica reali (`iptables -I INPUT`, WAF, query parametrizzate, MFA, segmentazione, analisi con `getent`, `ss`, `tshark`, `tcpdump`, `curl`) e vieta di consigliare `"Termina turno"`.
+- **Prompt Chat Multi-Turno (`chat`):** permette domande libere in italiano sullo stato live della partita e sulle 96 carte nel pieno rispetto del Black-Box (per il Red non espone mai difese coperte, budget o mano Blue).
 - **Prompt Avversario LLM (`choose_move`):** budget ridotto (`num_predict: 48`, temperatura bassa) per scegliere una singola mossa legale in ~10s con fallback automatico all'euristica.
 
 **Analisi critica e mitigazioni implementate:**
@@ -680,7 +712,7 @@ Con `qwen2.5:3b` (4 thread ARM64), il benchmark riproducibile (`docs/benchmark-l
 ### 3.2 Qualità dei requisiti e verifica automatica
 
 Ogni requisito funzionale e non funzionale è collegato a una verifica automatica ripetibile:
-- **Suite Vitest (7 file, 37 test verdi):** `rules.test.ts` (regole, `1 fase/turno`, invarianza black box), `mitre.test.ts` (copertura 60 Red + 36 Blue), `condizioni.test.ts`, `terminal.test.ts`, `report.test.ts`, `telemetry.test.ts` (telemetria, closed-loop CTF, HexStrike fase-aware, rete blindata) e `balance.test.ts` (4.500 partite simulate).
+- **Suite Vitest (8 file, 41 test verdi):** `rules.test.ts` (regole, `1 fase/turno`, Kill Chain sequenziale `1→7`, invarianza black box), `mitre.test.ts` (copertura 60 Red + 36 Blue), `condizioni.test.ts`, `terminal.test.ts`, `report.test.ts`, `telemetry.test.ts` (telemetria, closed-loop CTF, HexStrike fase-aware, rete blindata), `ctf.test.ts` (generazione/parsing PNG `tEXt`, CRC32 IEEE 802.3, cifratura ROT13) e `balance.test.ts` (4.500 partite simulate).
 - **Verifica sicurezza infrastrutturale (`cyber-range/tests/verify-isolation.sh`):** 5 invarianti verificati dal vivo (**5/5 PASS, 0 FAIL**).
 
 ---

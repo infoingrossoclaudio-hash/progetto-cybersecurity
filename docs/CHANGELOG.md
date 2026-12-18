@@ -2,6 +2,25 @@
 
 Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia per chi gioca; i dettagli tecnici sono nei documenti collegati.
 
+## 2026-12-17 — 2026-12-18
+
+### CTF Arena: 3 sfide standalone multi-studente nel browser (`CtfArena.tsx`, `SimulatedKaliTerminal.tsx`, `ctfPngBuilder.ts`)
+- **Nuova voce `CTF ARENA` nel Menu Principale (`MainMenu.tsx`, `App.tsx`, `CtfArena.tsx`):** hub in stile `MainMenu` con accesso a **3 sfide brevi (~5 min) standalone**, progettate per l'utilizzo simultaneo da parte di un'intera classe (30+ studenti in parallelo, 100% browser-native senza sessioni condivise) e raggiungibili tramite link diretti dedicati (`?ctf=1`, `?ctf=2`, `?ctf=3`) con formato flag uniforme `ctf{...}` e layout `100dvh` senza scroll pagina anche su Windows con scaling DPI 125%–150%.
+  - **CTF 01 · Network Recon (`?ctf=1`):** terminale **Kali Linux ZSH simulato** (`SimulatedKaliTerminal.tsx`) identico al terminale reale (`ip a`, `ifconfig`, `hostname -I`, `nmap`, `curl -sI`, `whatweb`, `nikto`, pipe, cronologia ↑/↓, `Ctrl+L`, `Ctrl+C`), zero comandi suggeriti, per scoprire l'IP del bersaglio sulla sottorete interna e la versione di Apache.
+  - **CTF 02 · SQL Injection & Forensics (`?ctf=2`):** portale di autenticazione SQL del database `santa_venera_prod` (superabile sia con credenziali di default sia tramite bypass SQLi classico) con tabelle cliniche e 5 allegati `.png` generati client-side con chunk PNG `tEXt` conformi allo standard e CRC32 IEEE 802.3 (`ctfPngBuilder.ts`, testato in `tests/ctf.test.ts`); ogni immagine incorpora un commento cifrato con un metodo diverso (**Base64**, **Hex ASCII**, **ROT13**, **Atbash**, **Morse**) senza indizi espliciti.
+  - **CTF 03 · SOC Incident Response & OSINT (`?ctf=3`):** registro pulito degli accessi mattutini della clinica (privo di badge o alert colorati, filtrabile per account e testo) per correlare un accesso anomalo (*impossible travel*) e risalire tramite indagine esterna alla data richiesta in formato `ctf{gg_mese_aaaa}`.
+
+### Ottimizzazione completa Mobile / Smartphone (`index.html`, `GameBoard.tsx`, `theme.css`)
+- **Interfaccia touch responsive (`<= 860px` e `<= 560px`):** aggiunti `viewport-fit=cover` e `theme-color`, barra switcher sticky solo mobile (`PLANCIA & CARTE` | `KALI & BROWSER` | `IA · QWEN · LOG`), preservazione offscreen del pannello destro così la sessione live `ttyd` non si disconnette al cambio tab, mano di carte con scorrimento orizzontale `scroll-snap`, modali in stile *bottom-sheet* e blocco dell'auto-zoom iOS Safari (`font-size: 16px` sugli input).
+
+### Fascia istituzionale fissa su tutte le schermate (`InstitutionalFooter.tsx`, `src/assets/logos/`)
+- **Barra bianca istituzionale (`App.tsx`, `InstitutionalFooter.tsx`, `theme.css`):** aggiunta in fondo a ogni schermata la barra bianca con i loghi ufficiali **Università degli Studi di Bari Aldo Moro** e **SERLAB** a sinistra e il logo **DeliverTeam** accanto ai nomi dei componenti del gruppo a destra.
+
+### Comandi SOC reali Blue Team, Selettore 3 livelli SQL & Modale Recap turno
+- **Rimozione wrapper semplificati Blue Team (`cyber-range/bridge.py`, `CyberTerminal.tsx`, `motd-blue.sh`, `ai_advisor.py`):** eliminati `soc-status`, `soc-http`, `soc-net`, `ban-red` e `unban-red` dal codice, dalla UI e dal container live `breach-blue`; sostituiti ovunque con comandi Linux/SOC reali (`getent`, `iptables`, `ss`, `tshark`, `tcpdump`, `curl`).
+- **Laboratorio SQL a 3 livelli nell'Area Referti (`FakeClinicBrowser.tsx`):** selettore didattico (*Base*, *Error-Based*, *Concatenate & Hardening con Prepared Statements*) per confrontare query vulnerabili e difese reali lato codice.
+- **Recap di inizio turno (`TurnRecapModal.tsx`, `GameBoard.tsx`):** modale riepilogativo all'inizio del turno con stato pazienti, variazione fatturato, avanzamento Kill Chain `1–7` ed eventi visibili nel rispetto del Black-Box (con toggle auto-apertura e pulsante `RECAP` nell'HUD).
+
 ## 2026-12-06
 
 ### Kill Chain completa obbligatoria (1→7) per vincere & Carte "in parole semplici"
