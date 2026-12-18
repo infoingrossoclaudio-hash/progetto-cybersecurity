@@ -10,14 +10,14 @@
 
 ## Indice
 
-1. [Product Backlog](#1-product-backlog)
+1. [Specifica dei Requisiti](#1-specifica-dei-requisiti)
    - 1.1 Introduzione
    - 1.2 Contesto di business
    - 1.3 Stakeholder
-   - 1.4 Item funzionali (`IF-1` – `IF-30`)
-   - 1.5 Item non funzionali
-2. [Sprint Report](#2-sprint-report)
-   - 2.1 Sprint Backlog
+   - 1.4 Requisiti funzionali (`IF-1` – `IF-30`)
+   - 1.5 Requisiti non funzionali
+2. [Architettura e Progettazione](#2-architettura-e-progettazione)
+   - 2.1 Matrice Requisiti – Moduli
    - 2.2 Product Requirement Specification (Casi d'uso)
    - 2.3 System Architecture (Componenti e Interfacce)
    - 2.4 Detailed Product Design (Classi e Diagrammi di Sequenza)
@@ -31,7 +31,7 @@
 
 ---
 
-## 1. Product Backlog
+## 1. Specifica dei Requisiti
 
 ### 1.1 Introduzione
 
@@ -196,42 +196,42 @@ Il sistema opera in un contesto didattico con:
 
 ---
 
-## 2. Sprint Report
+## 2. Architettura e Progettazione
 
-### 2.1 Sprint Backlog
+### 2.1 Matrice Requisiti – Moduli
 
-| Codice Item | Numero Sprint | Note |
+| Codice | Modulo di Sistema | Note |
 |---|---|---|
-| IF-1 | Sprint n.1 | Setup partita, seed, profilo clinica e selettore IA |
-| IF-2 | Sprint n.1 | Meccaniche Blue: slot coperti, supporti, patch, audit |
-| IF-3 | Sprint n.1 | Carte Ricognizione `K1` e rivelazione superficie |
-| IF-4 | Sprint n.4 | Vincolo `1 fase Kill Chain/turno` (`faseGiocataQuestoRound`) |
-| IF-5 | Sprint n.1 | Finestra reattiva `RISPOSTA_BLUE` |
-| IF-6 | Sprint n.1 | Motore puro `applica()` e risoluzione attacchi |
-| IF-7 | Sprint n.4 | Hardening black box totale in `vista.ts`, `planner.ts`, `reducer.ts` |
-| IF-8 | Sprint n.4 | Espansione da 55 a 60 carte Red (`K5-06..08`, `K6-04..05`) + MITRE |
-| IF-9 | Sprint n.4 | Unificazione Percorsi A/B tra `GameBoard`, `AiAdvisorPanel` e `planner.ts` |
-| IF-10 | Sprint n.3 | AI Coach `Qwen 2.5 3B`, filtro attacchi bloccati e prompt SOC |
-| IF-11 | Sprint n.3 | Integrazione `HexStrike AI 6.0.0` + adattamento per fase `K1–K7` |
-| IF-12 | Sprint n.3 | Attaccante reale HexStrike in `Blue vs IA` + rilevamento `ban-red` |
-| IF-13 | Sprint n.2 | Terminali live `ttyd` + bridge HTTP + blocco pre-login |
-| IF-14 | Sprint n.4 | Browser Firefox ESR con DevTools F12, TLS, Dorks e Portale 2.0 |
-| IF-15 | Sprint n.4 | Sfida closed-loop Blue (`verify_firewall` su `iptables`) |
-| IF-16 | Sprint n.4 | Sfida closed-loop Red (`verify_recon` su banner HTTP DVWA) |
-| IF-17 | Sprint n.4 | Sfida CTF Red (`verify_sqli` su MariaDB DVWA reale) |
-| IF-18 | Sprint n.2 | Multiplayer 1v1 P2P con `PeerJS` e viste filtrate |
-| IF-19 | Sprint n.2 | Mappa clinica SVG e cross-highlighting carte/difese |
-| IF-20 | Sprint n.4 | Layout `100vh`, Schermo Intero e accessibilità |
-| IF-21 | Sprint n.2 | Generatore report PDF deterministico (`jsPDF`) |
-| IF-22 | Sprint n.3 | Export telemetria JSON anonimizzata (`telemetryExport.ts`) |
-| IF-23 | Sprint n.2 | Postazione Kali/SOC simulata offline (`src/ui/kali/`) |
-| IF-24 | Sprint n.3 | `verify-isolation.sh` (5/5 PASS) e `bench_llm.py` |
-| IF-25 | Sprint n.5 | Chatbot multi-turno Qwen (`action: "chat"`) + 7 sfide Lab Reale + browser multi-scheda |
-| IF-26 | Sprint n.5 | Kill Chain sequenziale obbligatoria `1→7`, Lente Carta in parole semplici, `TurnRecapModal` |
-| IF-27 | Sprint n.5 | Comandi reali Linux/SOC su `breach-blue` (rimossi wrapper) + Lab SQL a 3 livelli |
-| IF-28 | Sprint n.5 | Sezione **CTF Arena** (`CtfArena.tsx`, `SimulatedKaliTerminal.tsx`, `ctfPngBuilder.ts`, link `?ctf=1|2|3`) |
-| IF-29 | Sprint n.5 | Ottimizzazione responsive Mobile/Smartphone + layout `100dvh` Windows DPI |
-| IF-30 | Sprint n.5 | Fascia istituzionale fissa (`InstitutionalFooter.tsx`) con loghi UniBa, SERLAB e DeliverTeam |
+| IF-1 | Motore & Regole | Setup partita, seed, profilo clinica e selettore IA |
+| IF-2 | Motore & Regole | Meccaniche Blue: slot coperti, supporti, patch, audit |
+| IF-3 | Motore & Regole | Carte Ricognizione `K1` e rivelazione superficie |
+| IF-4 | Motore & Regole | Vincolo `1 fase Kill Chain/turno` (`faseGiocataQuestoRound`) |
+| IF-5 | Motore & Regole | Finestra reattiva `RISPOSTA_BLUE` |
+| IF-6 | Motore & Regole | Motore puro `applica()` e risoluzione attacchi |
+| IF-7 | Motore & Regole | Hardening black box totale in `vista.ts`, `planner.ts`, `reducer.ts` |
+| IF-8 | Motore & Regole | Catalogo esteso 60 carte Red (`K5-06..08`, `K6-04..05`) + MITRE |
+| IF-9 | AI Coach & Planner | Unificazione Percorsi A/B tra `GameBoard`, `AiAdvisorPanel` e `planner.ts` |
+| IF-10 | AI Coach & Planner | AI Coach `Qwen 2.5 3B`, filtro attacchi bloccati e prompt SOC |
+| IF-11 | AI Coach & HexStrike | Integrazione `HexStrike AI 6.0.0` + adattamento per fase `K1–K7` |
+| IF-12 | Cyber Range Docker | Attaccante reale HexStrike in `Blue vs IA` + blocco `iptables` |
+| IF-13 | Cyber Range Docker | Terminali live `ttyd` + bridge HTTP + blocco pre-login |
+| IF-14 | Browser & Simulazione | Browser Firefox ESR multi-scheda con DevTools F12, TLS, Dorks e Portale 2.0 |
+| IF-15 | Cyber Range Docker | Sfida closed-loop Blue (`verify_firewall` su `iptables`) |
+| IF-16 | Cyber Range Docker | Sfida closed-loop Red (`verify_recon` su banner HTTP DVWA) |
+| IF-17 | Cyber Range Docker | Sfida CTF Red (`verify_sqli` su MariaDB DVWA reale) |
+| IF-18 | Rete Online P2P | Multiplayer 1v1 P2P con `PeerJS` e viste filtrate |
+| IF-19 | Interfaccia & UX | Mappa clinica SVG e cross-highlighting carte/difese |
+| IF-20 | Interfaccia & UX | Layout `100dvh`, Schermo Intero e accessibilità WCAG AA |
+| IF-21 | Export & Valutazione | Generatore report PDF deterministico (`jsPDF`) |
+| IF-22 | Export & Valutazione | Export telemetria JSON anonimizzata (`telemetryExport.ts`) |
+| IF-23 | Browser & Simulazione | Postazione Kali/SOC simulata offline (`src/ui/kali/`) |
+| IF-24 | Cyber Range Docker | `verify-isolation.sh` (5/5 PASS) e `bench_llm.py` |
+| IF-25 | AI Coach & Cyber Range | Chatbot multi-turno Qwen (`action: "chat"`) + 7 sfide Lab Reale |
+| IF-26 | Motore & UX | Kill Chain sequenziale obbligatoria `1→7`, Lente Carta in parole semplici, `TurnRecapModal` |
+| IF-27 | Cyber Range & Browser | Comandi reali Linux/SOC su `breach-blue` (rimossi wrapper) + Lab SQL a 3 livelli |
+| IF-28 | CTF Arena | Sezione **CTF Arena** (`CtfArena.tsx`, `SimulatedKaliTerminal.tsx`, `ctfPngBuilder.ts`, link `?ctf=1|2|3`) |
+| IF-29 | Interfaccia & UX | Ottimizzazione responsive Mobile/Smartphone + layout `100dvh` Windows DPI |
+| IF-30 | Interfaccia & UX | Fascia istituzionale fissa (`InstitutionalFooter.tsx`) con loghi UniBa, SERLAB e DeliverTeam |
 
 ### 2.2 Product Requirement Specification
 

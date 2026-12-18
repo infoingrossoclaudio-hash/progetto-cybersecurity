@@ -35,7 +35,7 @@ Storia delle modifiche di BREACH, dalla più recente. Ogni voce dice cosa cambia
 - **Browser Firefox ESR multi-scheda (`CyberTerminal.tsx`, `FakeClinicBrowser.tsx`, `theme.css`):** il pulsante `+` ora apre vere schede separate con cronologia (`←`/`→`/`↻`) e stato indipendenti per scheda, chiusura con `✕` o click centrale e apertura preferiti in nuova scheda con `Cmd/Ctrl+Click`.
 
 ### BREACH Documentazione (`docs/documentazione.md` + PDF locale)
-- Aggiunta in [documentazione.md](documentazione.md) la documentazione completa di BREACH (Università degli Studi di Bari): **Product Backlog** (introduzione, contesto di business, stakeholder, item funzionali `IF-1..IF-30`, item non funzionali), **Sprint Report** (Sprint Backlog, Casi d'uso con diagramma e tabelle, Architettura Componenti e Interfacce, Detailed Design con Classi e Diagrammi di Sequenza, Data Modeling ER), **Prompt Engineering** (`Qwen 2.5 3B` + benchmark e verifica automatica) e **Glossario**.
+- Aggiunta in [documentazione.md](documentazione.md) la documentazione completa di BREACH (Sicurezza Informatica a.a. 2026/2027 — Università degli Studi di Bari): **Specifica dei Requisiti** (`IF-1..IF-30` e requisiti non funzionali), **Architettura e Progettazione** (Matrice Requisiti–Moduli, Casi d'uso, Componenti e Interfacce, Classi e Diagrammi di Sequenza, Data Modeling ER), **Prompt Engineering** (`Qwen 2.5 3B` + benchmark e verifica automatica) e **Glossario**.
 - Escluso il PDF locale con i dati del frontespizio da Git tramite `.gitignore` per tutela privacy.
 
 ### Browser Firefox ESR iper-realistico con DevTools F12, Certificati TLS, Google Dorks & Portale Clinica 2.0
