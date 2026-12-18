@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sha256Hex, unpackPayload, verifyStretchedHash } from '../src/ui/ctfCrypto';
 import {
   caesarShift,
   crc32,
@@ -26,11 +27,11 @@ describe('CTF PNG Metadata Builder & Crypto', () => {
     expect(crc32(data)).toBe(0xcbf43926);
   });
 
-  it('injects and reads PNG tEXt metadata chunks with ROT13 flag and valid IEND trailer', () => {
+  it('injects and reads PNG tEXt metadata chunks with ROT13 payload and valid IEND trailer', () => {
     expect(isValidPng(MINIMAL_PNG)).toBe(true);
-    const flag = 'i_javisti_di_paolo_vi';
-    const encoded = caesarShift(flag, 13);
-    expect(encoded).toBe('v_wnivfgv_qv_cnbyb_iv');
+    const sample = 'clinica_santa_venera';
+    const encoded = caesarShift(sample, 13);
+    expect(encoded).toBe('pyvavpn_fnagn_iraren');
 
     const out = injectPngTextChunks(MINIMAL_PNG, [
       { keyword: 'Department', text: 'Radiologia' },
@@ -49,8 +50,23 @@ describe('CTF PNG Metadata Builder & Crypto', () => {
       { keyword: 'Comment', text: encoded },
     ]);
 
-    // Roundtrip ROT13 -> original flag
+    // Roundtrip ROT13 -> original string
     const decoded = caesarShift(chunks[1].text, 13);
-    expect(decoded).toBe(flag);
+    expect(decoded).toBe(sample);
+  });
+
+  it('computes FIPS 180-4 SHA-256 and verifies stretched digests and packed payloads', () => {
+    // NIST SHA-256 test vector for "abc"
+    expect(sha256Hex('abc')).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+
+    // Stretched salted digest check (1000 rounds)
+    const testDigest = 'c24b1f1133190622355e168ff7b7e25000e0b297674539fbb11540d709588952';
+    expect(verifyStretchedHash('unit_salt', 'demo_secret_value', testDigest)).toBe(true);
+    expect(verifyStretchedHash('unit_salt', 'wrong_value', testDigest)).toBe(false);
+
+    // Runtime XOR payload unpacker
+    expect(unpackPayload([34, 52, 52, 51, 9], 0x4a)).toBe('hello');
   });
 });

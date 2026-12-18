@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { soundEngine } from '../../audio/soundEngine';
+import { unpackPayload, verifyStretchedHash } from '../ctfCrypto';
 import {
-  caesarShift,
   generateClinicRadiologyPng,
   PngTextChunk,
 } from '../ctfPngBuilder';
@@ -11,10 +11,7 @@ import {
   PixelShieldIcon,
   PixelTerminalIcon,
 } from './PixelIcons';
-import {
-  CTF1_APACHE_VERSION,
-  SimulatedKaliTerminal,
-} from './SimulatedKaliTerminal';
+import { SimulatedKaliTerminal } from './SimulatedKaliTerminal';
 
 const PixelCheckIcon: React.FC<{ size?: number; color?: string }> = ({ size = 14, color = '#34d399' }) => (
   <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -88,8 +85,18 @@ interface DbAuditRow {
   dettaglio: string;
 }
 
-const CTF3_COMPROMISED_USER = 'dott.ferrara';
-const CTF3_FLAG_PLAIN = '01_settembre_2026';
+// Digest SHA-256 iterati (1000 round + salt) — nessuna flag in chiaro nel bundle JS
+const CTF1_SALT = 'sv_c1_9f2a';
+const CTF1_DIGEST = '825b82ff9ab2ed53a556a05f2b3f2a10099d3ff2f72ae781cdeab6b2d3f158df';
+
+const CTF2_SALT = 'sv_c2_4b7e';
+const CTF2_DIGEST = 'a76481f58d94ef2c0ec7bfe3526f9b7290037f9e920db26c81511852658c6ee7';
+
+const CTF3_SALT = 'sv_c3_8c1d';
+const CTF3_DIGEST = '289de1b9a7e31964183b22d5bc16ab060d599533aa7d5a074efb963e4e348655';
+
+const DB_CRED_SALT = 'sv_db_3a6f';
+const DB_CRED_DIGEST = 'b230cdb398266c0be8e745ba46b1c3ed19aa122eb0f286fd0c6f1ec7ccf029f2';
 
 interface SocEventRow {
   id: number;
@@ -101,39 +108,29 @@ interface SocEventRow {
   portale: string;
 }
 
-// Payload CTF 2: flag cifrata con Cifrario di Cesare (ROT13), incorporata nel chunk PNG tEXt "Comment"
-const CTF2_FLAG_PLAIN = 'i_javisti_di_paolo_vi';
-const CTF2_COMMENT_ENCODED = caesarShift(CTF2_FLAG_PLAIN, 13);
-
-function encodeHexAscii(str: string): string {
-  return Array.from(str)
-    .map((ch) => ch.charCodeAt(0).toString(16).padStart(2, '0'))
-    .join('');
-}
-
-function encodeAtbash(str: string): string {
-  return Array.from(str)
-    .map((ch) => {
-      const c = ch.charCodeAt(0);
-      if (c >= 97 && c <= 122) return String.fromCharCode(122 - (c - 97));
-      if (c >= 65 && c <= 90) return String.fromCharCode(90 - (c - 65));
-      return ch;
-    })
-    .join('');
-}
-
-const MORSE_MAP: Record<string, string> = {
-  a: '.-', b: '-...', c: '-.-.', d: '-..', e: '.', f: '..-.', g: '--.', h: '....',
-  i: '..', j: '.---', k: '-.-', l: '.-..', m: '--', n: '-.', o: '---', p: '.--.',
-  q: '--.-', r: '.-.', s: '...', t: '-', u: '..-', v: '...-', w: '.--', x: '-..-',
-  y: '-.--', z: '--..', _: '/', ' ': '/',
+// Payload commenti PNG già cifrati e impacchettati (decodificati solo al download del PNG)
+const PNG_META_PACKED: Record<string, { data: readonly number[]; k: number }> = {
+  'REF-2026-0412': {
+    k: 0x31,
+    data: [85, 127, 87, 54, 46, 101, 98, 18, 10, 65, 78, 11, 231, 191, 193, 252, 196, 255, 150, 135, 222, 168, 242, 191, 187, 167, 161, 128],
+  },
+  'REF-2026-0415': {
+    k: 0x43,
+    data: [117, 47, 103, 97, 105, 85, 91, 65, 78, 228, 190, 164, 160, 172, 146, 149, 134, 220, 247, 170, 249, 227, 235, 209, 220, 194, 204, 102, 49, 109, 35, 122, 21, 76, 7, 90, 9, 127, 123, 49, 109, 85],
+  },
+  'REF-2026-0419': {
+    k: 0x67,
+    data: [17, 49, 2, 18, 234, 252, 247, 255, 233, 249, 220, 194, 228, 161, 167, 178, 174, 188, 186, 133, 133],
+  },
+  'REF-2026-0421': {
+    k: 0x29,
+    data: [77, 89, 91, 83, 49, 19, 33, 52, 27, 28, 25, 41, 26, 237, 233, 205, 227, 212, 221, 220, 216],
+  },
+  'REF-2026-0424': {
+    k: 0x55,
+    data: [120, 114, 67, 71, 92, 85, 95, 171, 173, 186, 181, 140, 135, 144, 153, 144, 229, 225, 253, 250, 204, 197, 193, 214, 210, 36, 37, 60, 57, 13, 9, 14, 24, 28, 109, 106, 127, 117, 113, 70, 67, 84, 85, 172, 167, 176, 186, 190, 139, 130, 147, 151, 239, 232, 226, 251, 243, 196, 196, 210, 215, 46, 41, 32, 53, 50, 3, 4, 28, 22, 31, 104],
+  },
 };
-
-function encodeMorse(str: string): string {
-  return Array.from(str.toLowerCase())
-    .map((ch) => MORSE_MAP[ch] ?? ch)
-    .join(' ');
-}
 
 const DB_PATIENTS: DbPatientRow[] = [
   { id: 'PZ-1041', nome: 'M. Conti', reparto: 'Cardiologia', codice_fiscale: 'CNTMRA74C12A662X', stato: 'Dimesso' },
@@ -157,7 +154,6 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
     metadata: [
       { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4' },
       { keyword: 'Department', text: 'Cardiologia' },
-      { keyword: 'Comment', text: btoa('this_is_not_your_flag') },
     ],
   },
   {
@@ -172,7 +168,6 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
     metadata: [
       { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4' },
       { keyword: 'Department', text: 'Neurologia' },
-      { keyword: 'Comment', text: encodeHexAscii('nice_try_keep_looking') },
     ],
   },
   {
@@ -187,7 +182,6 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
     metadata: [
       { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4' },
       { keyword: 'Department', text: 'Radiologia' },
-      { keyword: 'Comment', text: CTF2_COMMENT_ENCODED },
     ],
   },
   {
@@ -202,7 +196,6 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
     metadata: [
       { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4' },
       { keyword: 'Department', text: 'Ortopedia' },
-      { keyword: 'Comment', text: encodeAtbash('wrong_image_try_again') },
     ],
   },
   {
@@ -217,7 +210,6 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
     metadata: [
       { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4' },
       { keyword: 'Department', text: 'Laboratorio' },
-      { keyword: 'Comment', text: encodeMorse('nothing_interesting_here') },
     ],
   },
 ];
@@ -328,7 +320,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     setFeedback((prev) => ({ ...prev, [id]: { ok: false, msg } }));
   };
 
-  // Verifica CTF 1 — Network Recon (SOLO ctf{2.4.62}, ZERO hint)
+  // Verifica CTF 1 — Network Recon (hash SHA-256 iterato, ZERO hint)
   const submitCtf1 = (e: React.FormEvent) => {
     e.preventDefault();
     const raw = inputs.ctf1_recon.trim();
@@ -338,10 +330,10 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
       markError('ctf1_recon', 'Formato non valido! Inserisci la flag nel formato ctf{x.y.z}.');
       return;
     }
-    if (answer === CTF1_APACHE_VERSION) {
+    if (verifyStretchedHash(CTF1_SALT, answer, CTF1_DIGEST)) {
       markSolved(
         'ctf1_recon',
-        `FLAG CONFERMATA! Server web del Blue Team individuato: Apache/${CTF1_APACHE_VERSION}.`,
+        `FLAG CONFERMATA! Server web del Blue Team individuato: Apache/${answer}.`,
       );
     } else {
       markError(
@@ -355,7 +347,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     e.preventDefault();
     const u = dbUserInput.trim();
     const p = dbPassInput;
-    const isDefaultAdmin = u.toLowerCase() === 'admin' && p === 'admin';
+    const isDefaultCred = verifyStretchedHash(DB_CRED_SALT, `${u.toLowerCase()}:${p}`, DB_CRED_DIGEST);
     const isClassicSqli =
       /'\s*or\s+['"]?1['"]?\s*=\s*['"]?1/i.test(u) ||
       /'\s*or\s+['"]?1['"]?\s*=\s*['"]?1/i.test(p) ||
@@ -363,7 +355,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
       /'\s*or\s+true/i.test(u) ||
       /'\s*or\s+true/i.test(p);
 
-    if (isDefaultAdmin || isClassicSqli) {
+    if (isDefaultCred || isClassicSqli) {
       soundEngine.playDeploy();
       setDbUnlocked(true);
       setDbLoginError(null);
@@ -373,7 +365,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     }
   };
 
-  // Verifica CTF 2 — ZERO indizi
+  // Verifica CTF 2 — hash SHA-256 iterato, ZERO indizi
   const submitCtf2 = (e: React.FormEvent) => {
     e.preventDefault();
     const raw = inputs.ctf2_db_exif.trim();
@@ -383,14 +375,14 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
       markError('ctf2_db_exif', 'Formato non valido! Inserisci la flag nel formato ctf{flag}.');
       return;
     }
-    if (inner.toLowerCase() === CTF2_FLAG_PLAIN.toLowerCase()) {
+    if (verifyStretchedHash(CTF2_SALT, inner.toLowerCase(), CTF2_DIGEST)) {
       markSolved('ctf2_db_exif', 'FLAG CONFERMATA!');
     } else {
       markError('ctf2_db_exif', 'Flag non corretta.');
     }
   };
 
-  // Verifica CTF 3 — SOC Incident Response + OSINT (ctf{01_settembre_2026})
+  // Verifica CTF 3 — SOC Incident Response + OSINT (hash SHA-256 iterato)
   const submitCtf3 = (e: React.FormEvent) => {
     e.preventDefault();
     const raw = inputs.ctf3_soc_hexstrike.trim();
@@ -400,10 +392,10 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
       markError('ctf3_soc_hexstrike', 'Formato non valido! Inserisci la flag nel formato ctf{gg_mese_aaaa}.');
       return;
     }
-    if (answer.toLowerCase() === CTF3_FLAG_PLAIN) {
+    if (verifyStretchedHash(CTF3_SALT, answer.toLowerCase(), CTF3_DIGEST)) {
       markSolved(
         'ctf3_soc_hexstrike',
-        `FLAG CONFERMATA! Hai correlato l’incidente SOC su ${CTF3_COMPROMISED_USER} e risolto l’indagine OSINT sui social.`,
+        'FLAG CONFERMATA! Hai correlato l’incidente SOC e risolto l’indagine OSINT.',
       );
     } else {
       markError(
@@ -413,11 +405,15 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
     }
   };
 
-  // Download PNG reale con metadati tEXt iniettati
+  // Download PNG reale con metadati tEXt iniettati dinamicamente
   const handleDownloadAttachment = async (row: DbAttachmentRow) => {
     soundEngine.playClick();
     setDownloadingRef(row.ref_id);
     try {
+      const packed = PNG_META_PACKED[row.ref_id];
+      const fullMetadata: PngTextChunk[] = packed
+        ? [...row.metadata, { keyword: 'Comment', text: unpackPayload(packed.data, packed.k) }]
+        : row.metadata;
       const blob = await generateClinicRadiologyPng({
         code: row.ref_id,
         patientCode: row.paziente_id,
@@ -425,7 +421,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
         date: row.data,
         scanLabel: row.scanLabel,
         variant: row.variant,
-        metadata: row.metadata,
+        metadata: fullMetadata,
       });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');

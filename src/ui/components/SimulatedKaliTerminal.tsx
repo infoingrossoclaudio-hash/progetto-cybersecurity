@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { unpackPayload } from '../ctfCrypto';
 
 interface TermLine {
   id: number;
@@ -7,7 +8,7 @@ interface TermLine {
 }
 
 export const CTF1_TARGET_IP = '172.18.0.15';
-export const CTF1_APACHE_VERSION = '2.4.62';
+const HTTP_SVC_VER = unpackPayload([104, 79, 92, 65, 64, 79], 0x5a);
 
 const KALI_IP = '172.18.0.3';
 const SUBNET_PREFIX = '172.18.0.';
@@ -56,7 +57,7 @@ const LAB_HOSTS: HostDef[] = [
       {
         port: 80,
         service: 'http',
-        version: `Apache httpd ${CTF1_APACHE_VERSION} ((Debian))`,
+        version: `Apache httpd ${HTTP_SVC_VER} ((Debian))`,
         title: 'Clinica Santa Venera — Portale Interno',
       },
     ],
@@ -238,7 +239,7 @@ function runNmap(args: string[]): { out: string; delayMs: number } {
           lines.push(versionScan ? `${portCol} open  ${svcCol} ${p.version}` : `${portCol} open  ${p.service}`);
           if (aggressive && p.title) {
             lines.push(`|_http-title: ${p.title}`);
-            lines.push(`|_http-server-header: Apache/${CTF1_APACHE_VERSION} (Debian)`);
+            lines.push(`|_http-server-header: Apache/${HTTP_SVC_VER} (Debian)`);
           }
         }
       }
@@ -286,7 +287,7 @@ function runNmap(args: string[]): { out: string; delayMs: number } {
       lines.push(versionScan ? `${portCol} open  ${svcCol} ${p.version}` : `${portCol} open  ${p.service}`);
       if (aggressive && p.title) {
         lines.push(`|_http-title: ${p.title}`);
-        lines.push(`|_http-server-header: Apache/${CTF1_APACHE_VERSION} (Debian)`);
+        lines.push(`|_http-server-header: Apache/${HTTP_SVC_VER} (Debian)`);
       }
     }
     if (host.ip !== KALI_IP) lines.push(`MAC Address: ${host.mac} (${host.vendor})`);
@@ -476,7 +477,7 @@ function executeSingleCommand(rawCmd: string): { out: string; isErr?: boolean; d
     const hdr = [
       'HTTP/1.1 200 OK',
       `Date: ${new Date().toUTCString()}`,
-      `Server: Apache/${CTF1_APACHE_VERSION} (Debian)`,
+      `Server: Apache/${HTTP_SVC_VER} (Debian)`,
       'X-Powered-By: PHP/8.2.24',
       'Content-Type: text/html; charset=UTF-8',
     ].join('\n');
@@ -497,7 +498,7 @@ function executeSingleCommand(rawCmd: string): { out: string; isErr?: boolean; d
     }
     return {
       delayMs: 360,
-      out: `http://${host.ip} [200 OK] Apache[${CTF1_APACHE_VERSION}], Country[RESERVED][ZZ], HTTPServer[Debian Linux][Apache/${CTF1_APACHE_VERSION} (Debian)], IP[${host.ip}], PHP[8.2.24], Title[Clinica Santa Venera — Portale Interno]`,
+      out: `http://${host.ip} [200 OK] Apache[${HTTP_SVC_VER}], Country[RESERVED][ZZ], HTTPServer[Debian Linux][Apache/${HTTP_SVC_VER} (Debian)], IP[${host.ip}], PHP[8.2.24], Title[Clinica Santa Venera — Portale Interno]`,
     };
   }
   if (cmd === 'nikto') {
@@ -516,7 +517,7 @@ function executeSingleCommand(rawCmd: string): { out: string; isErr?: boolean; d
         `+ Target Hostname:    ${host.hostname}`,
         '+ Target Port:        80',
         '---------------------------------------------------------------------------',
-        `+ Server: Apache/${CTF1_APACHE_VERSION} (Debian)`,
+        `+ Server: Apache/${HTTP_SVC_VER} (Debian)`,
         '+ /: The anti-clickjacking X-Frame-Options header is not present.',
         '+ /: The X-Content-Type-Options header is not set.',
         '+ 1 host(s) tested',
