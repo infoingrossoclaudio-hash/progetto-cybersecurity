@@ -121,13 +121,13 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
     reparto: 'Cardiologia',
     file_name: 'ecg_reparto_cardio.png',
     data: '2026-12-16 09:14',
-    note_operatore: 'Tracciato standard archiviato correttamente.',
+    note_operatore: '',
     variant: 'cardio',
     scanLabel: 'ECG 12 DERIVAZIONI',
     metadata: [
       { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4' },
       { keyword: 'Department', text: 'Cardiologia' },
-      { keyword: 'Comment', text: 'Esame di routine verificato - metadati puliti' },
+      { keyword: 'Comment', text: caesarShift('this_is_not_your_flag', 13) },
     ],
   },
   {
@@ -136,13 +136,13 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
     reparto: 'Neurologia',
     file_name: 'tac_cranica_415.png',
     data: '2026-12-16 11:02',
-    note_operatore: 'Copia conforme per cartella clinica.',
+    note_operatore: '',
     variant: 'cranial',
     scanLabel: 'TC CRANIO ASSIALE',
     metadata: [
       { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4' },
       { keyword: 'Department', text: 'Neurologia' },
-      { keyword: 'Comment', text: 'Nessuna anomalia rilevata - archivio standard' },
+      { keyword: 'Comment', text: caesarShift('nice_try_keep_looking', 13) },
     ],
   },
   {
@@ -151,13 +151,12 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
     reparto: 'Radiologia',
     file_name: 'radiografia_torace_419.png',
     data: '2026-12-16 14:48',
-    note_operatore: 'WARN: export di emergenza non ripulito dai metadati interni prima del backup!',
+    note_operatore: '',
     variant: 'thorax',
     scanLabel: 'RX TORACE PA/LL',
     metadata: [
-      { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4-debug' },
+      { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4' },
       { keyword: 'Department', text: 'Radiologia' },
-      { keyword: 'Author', text: 'op_backup_rad03' },
       { keyword: 'Comment', text: CTF2_COMMENT_ENCODED },
     ],
   },
@@ -167,13 +166,13 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
     reparto: 'Ortopedia',
     file_name: 'lastra_femore_421.png',
     data: '2026-12-16 16:20',
-    note_operatore: 'Controllo post-operatorio completato.',
+    note_operatore: '',
     variant: 'ortho',
     scanLabel: 'RX ARTO INFERIORE',
     metadata: [
       { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4' },
       { keyword: 'Department', text: 'Ortopedia' },
-      { keyword: 'Comment', text: 'Controllo regolare - nessuna nota riservata' },
+      { keyword: 'Comment', text: caesarShift('wrong_image_try_again', 13) },
     ],
   },
   {
@@ -182,23 +181,23 @@ const DB_ATTACHMENTS: DbAttachmentRow[] = [
     reparto: 'Laboratorio',
     file_name: 'badge_tecnico_lab.png',
     data: '2026-12-16 17:05',
-    note_operatore: 'Foto tesserino interno scaduto.',
+    note_operatore: '',
     variant: 'badge',
     scanLabel: 'BADGE ACCESSO LAB',
     metadata: [
-      { keyword: 'Software', text: 'SantaVenera-IDCard 1.1' },
+      { keyword: 'Software', text: 'SantaVenera-DICOM-Exporter 2.4' },
       { keyword: 'Department', text: 'Laboratorio' },
-      { keyword: 'Comment', text: 'Tesserino revocato il 2026-12-01' },
+      { keyword: 'Comment', text: caesarShift('nothing_interesting_here', 13) },
     ],
   },
 ];
 
 const DB_AUDIT: DbAuditRow[] = [
   { ts: '2026-12-16 08:00:12', attore: 'cron_backup', evento: 'SNAPSHOT_OK', dettaglio: 'Dump giornaliero santa_venera_prod completato (18.4 MB).' },
-  { ts: '2026-12-16 10:15:44', attore: 'dott_bianchi', evento: 'SELECT_REFERTI', dettaglio: 'Consultazione 4 referti reparto Cardiologia.' },
-  { ts: '2026-12-16 14:47:59', attore: 'op_backup_rad03', evento: 'EXPORT_POLICY', dettaglio: 'Policy metadati PNG attiva: il campo Comment viene offuscato con Cifrario di Cesare (ROT13) prima del salvataggio.' },
-  { ts: '2026-12-16 14:48:11', attore: 'op_backup_rad03', evento: 'UPLOAD_ALLEGATO', dettaglio: 'Caricato REF-2026-0419 (radiografia_torace_419.png) senza sanitize EXIF/tEXt.' },
-  { ts: '2026-12-16 18:12:03', attore: 'svc_monitor', evento: 'PERMISSION_WARN', dettaglio: 'Rilevata copia di santa_venera_prod.sql in directory leggibile da utenti non privilegiati.' },
+  { ts: '2026-12-16 10:15:44', attore: 'dott_bianchi', evento: 'SELECT_REFERTI', dettaglio: 'Consultazione archivio referti reparto Cardiologia.' },
+  { ts: '2026-12-16 13:30:05', attore: 'svc_db', evento: 'INDEX_REBUILD', dettaglio: 'Ottimizzazione indici tabella pazienti e referti_allegati.' },
+  { ts: '2026-12-16 16:40:22', attore: 'dott_rossi', evento: 'SESSION_EXPIRED', dettaglio: 'Timeout sessione utente dopo inattività prolungata.' },
+  { ts: '2026-12-16 18:12:03', attore: 'cron_backup', evento: 'BACKUP_SYNC', dettaglio: 'Replica incrementale verso nodo archivio completata.' },
 ];
 
 const SOC_INCIDENT_EVENTS: SocEventRow[] = [
@@ -324,43 +323,40 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
 
   const handleDbLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (dbUserInput.trim().toLowerCase() === 'admin' && dbPassInput === 'admin') {
+    const u = dbUserInput.trim();
+    const p = dbPassInput;
+    const isDefaultAdmin = u.toLowerCase() === 'admin' && p === 'admin';
+    const isClassicSqli =
+      /'\s*or\s+['"]?1['"]?\s*=\s*['"]?1/i.test(u) ||
+      /'\s*or\s+['"]?1['"]?\s*=\s*['"]?1/i.test(p) ||
+      /^admin'\s*(--|#)/i.test(u) ||
+      /'\s*or\s+true/i.test(u) ||
+      /'\s*or\s+true/i.test(p);
+
+    if (isDefaultAdmin || isClassicSqli) {
       soundEngine.playDeploy();
       setDbUnlocked(true);
       setDbLoginError(null);
     } else {
       soundEngine.playBlocked();
-      setDbLoginError('Accesso negato: credenziali database non valide. A volte è più facile di ciò che sembra...');
+      setDbLoginError('Accesso negato: credenziali non valide.');
     }
   };
 
-  // Verifica CTF 2 — Database Violato & Metadati PNG (ROT13)
+  // Verifica CTF 2 — ZERO indizi
   const submitCtf2 = (e: React.FormEvent) => {
     e.preventDefault();
     const raw = inputs.ctf2_db_exif.trim();
     if (!raw) return;
     const inner = extractCtfFlag(raw);
     if (!inner) {
-      markError('ctf2_db_exif', 'Formato non valido! Inserisci la flag decifrata nel formato ctf{flag}.');
+      markError('ctf2_db_exif', 'Formato non valido! Inserisci la flag nel formato ctf{flag}.');
       return;
     }
-    const normalized = inner.toLowerCase();
-    const expected = CTF2_FLAG_PLAIN.toLowerCase();
-    if (normalized === expected) {
-      markSolved(
-        'ctf2_db_exif',
-        `FLAG CATTURATA! Hai individuato la foto nel dump DB, letto il commento nei metadati PNG e decifrato il ROT13.`,
-      );
-    } else if (normalized === CTF2_COMMENT_ENCODED.toLowerCase()) {
-      markError(
-        'ctf2_db_exif',
-        'Hai trovato la stringa giusta nei metadati della foto, ma è ancora cifrata (ROT13)! Decifrala e inseriscila come ctf{...}.',
-      );
+    if (inner.toLowerCase() === CTF2_FLAG_PLAIN.toLowerCase()) {
+      markSolved('ctf2_db_exif', 'FLAG CONFERMATA!');
     } else {
-      markError(
-        'ctf2_db_exif',
-        'Flag non corretta. Scarica la foto anomala sul tuo PC, leggi il commento nei metadati PNG, decifralo e inseriscilo come ctf{...}.',
-      );
+      markError('ctf2_db_exif', 'Flag non corretta.');
     }
   };
 
@@ -473,7 +469,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
 
   const hubItems: Array<{ id: CtfId; label: string; sub: string; slug: string }> = [
     { id: 'ctf1_recon', label: 'CTF 01 · NETWORK RECON', sub: 'Terminale Kali · Trova IP e Apache', slug: '?ctf=1' },
-    { id: 'ctf2_db_exif', label: 'CTF 02 · ACCESSO DB & METADATI', sub: 'Database · Foto PNG & ROT13', slug: '?ctf=2' },
+    { id: 'ctf2_db_exif', label: 'CTF 02 · SQL INJECTION', sub: 'Portale SQL Clinica · Accesso DB', slug: '?ctf=2' },
     { id: 'ctf3_soc_hexstrike', label: 'CTF 03 · SOC INCIDENT RESPONSE', sub: 'Blue Team · Registro accessi & indagine', slug: '?ctf=3' },
   ];
 
@@ -573,7 +569,7 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
           <strong className="plague-brand-badge">BREACH // SFIDA CTF</strong>
           <span className="badge badge-blue">
             {activeCtf === 'ctf1_recon' && 'NETWORK RECON'}
-            {activeCtf === 'ctf2_db_exif' && 'ACCESSO DB & METADATI'}
+            {activeCtf === 'ctf2_db_exif' && 'SQL INJECTION'}
             {activeCtf === 'ctf3_soc_hexstrike' && 'SOC INCIDENT RESPONSE'}
           </span>
         </div>
@@ -667,29 +663,27 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
           </section>
         )}
 
-        {/* ======================== CTF 2: ACCESSO DB & METADATI ======================== */}
+        {/* ======================== CTF 2: SQL INJECTION ======================== */}
         {activeCtf === 'ctf2_db_exif' && (
           <section className="ctf-stage">
             <div className="ctf-brief-card ctf-brief-amber">
               <div className="ctf-brief-head">
                 <div>
-                  <span className="badge badge-amber">CTF 02 · DATABASE & FORENSICS</span>
-                  <h2>Entra nel database della clinica ed estrai il segreto nascosto nella foto</h2>
+                  <span className="badge badge-amber">CTF 02 · SQL INJECTION</span>
+                  <h2>Supera l’autenticazione SQL del database della clinica</h2>
                 </div>
               </div>
               <p className="ctf-brief-text">
-                <strong>Scenario:</strong> hai trovato la console di amministrazione del database della Clinica Santa Venera
-                (<code>santa_venera_prod</code>) esposta sulla rete interna. <em>A volte è più facile di ciò che sembra...</em>{' '}
-                Una volta dentro, esplora le tabelle, individua l’allegato sospetto, <strong>scarica la foto <code>.png</code> sul tuo PC</strong>,
-                leggi il commento nei <strong>metadati nascosti</strong> e decifralo. Inserisci il risultato nel formato{' '}
-                <code>ctf{'{flag}'}</code>.
+                Hai trovato la console SQL del database della Clinica Santa Venera (<code>santa_venera_prod</code>).
+                Supera il login — <em>a volte è più facile di ciò che sembra...</em> — esplora il database e trova la flag.
+                Inseriscila nel formato <code>ctf{'{flag}'}</code>.
               </p>
 
               <form className="ctf-flag-form" onSubmit={submitCtf2}>
                 <input
                   type="text"
                   className="ctf-flag-input"
-                  placeholder="Inserisci la flag decifrata nel formato ctf{...}..."
+                  placeholder="Inserisci la flag nel formato ctf{...}..."
                   value={inputs.ctf2_db_exif}
                   onChange={(e) => setInputs((p) => ({ ...p, ctf2_db_exif: e.target.value }))}
                 />
@@ -716,14 +710,20 @@ export const CtfArena: React.FC<CtfArenaProps> = ({ initialCtf = null, onExit })
                   <div className="ctf-db-login-head">
                     <PixelLockIcon size={20} color="#fbbf24" />
                     <div>
-                      <strong>SANTA VENERA · DB ADMIN CONSOLE</strong>
+                      <strong>SANTA VENERA · SQL ADMIN CONSOLE</strong>
                       <span>MariaDB 11 · database <code>santa_venera_prod</code></span>
                     </div>
                   </div>
 
                   <p className="ctf-db-login-sub">
-                    Autenticazione richiesta per consultare le tabelle cliniche e scaricare gli allegati.
+                    Autenticazione SQL richiesta per accedere alle tabelle del database clinico.
                   </p>
+
+                  <div className="ctf-sql-preview">
+                    <code>
+                      SELECT * FROM admin_users WHERE username = &apos;{dbUserInput || '...'}&apos; AND password = &apos;{dbPassInput ? '••••••' : '...'}&apos;;
+                    </code>
+                  </div>
 
                   <label className="ctf-db-field">
                     <span>UTENTE DATABASE</span>

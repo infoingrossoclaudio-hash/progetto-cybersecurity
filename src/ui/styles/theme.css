@@ -6645,6 +6645,18 @@ body,
   color: #cbd5e1;
 }
 
+.ctf-sql-preview {
+  padding: 8px 10px;
+  background: #090e17;
+  border: 1px solid #2b3a4f;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #93c5fd;
+  word-break: break-all;
+  line-height: 1.4;
+}
+
 .ctf-db-field {
   display: flex;
   flex-direction: column;
