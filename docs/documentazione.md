@@ -99,7 +99,7 @@ Il sistema software **BREACH** sviluppato dal **DeliverTeam** è una piattaforma
 *Come* giocatore Red Team, *Voglio* consultare il pannello `HexStrike AI` ed eseguire una `SONDA REALE` sul bersaglio isolato ricevendo carte consigliate adattate alla fase corrente (`K1`–`K7`) e una guida didattica sull'output, *Così da* integrare l'analisi live del target nella strategia di gioco.
 
 #### 1.3.12 IF-12
-*Come* giocatore Blue Team in modalità `vs IA`, *Voglio* che le mosse Red dell'IA attivino sonde reali di HexStrike contro `bersaglio` e che il mio blocco firewall (`ban-red`) fermi concretamente il traffico, *Così da* osservare sui sensori SOC l'effetto diretto delle contromisure.
+*Come* giocatore Blue Team in modalità `vs IA`, *Voglio* che le mosse Red dell'IA attivino sonde reali di HexStrike contro `bersaglio` e che il mio blocco firewall (`iptables -I INPUT -s <IP> -j DROP`) fermi concretamente il traffico, *Così da* osservare sui sensori SOC l'effetto diretto delle contromisure.
 
 #### 1.3.13 IF-13
 *Come* giocatore, *Voglio* interagire con un terminale Linux reale (`Kali` per Red, `SOC` per Blue) via `ttyd` con sblocco carte dopo il login sul terminale (o sblocco manuale offline), *Così da* associare ogni carta a comandi reali di rete e sistema.
@@ -223,127 +223,190 @@ Il sistema software **BREACH** sviluppato dal **DeliverTeam** è una piattaforma
 
 ```mermaid
 flowchart LR
-  Red(("Giocatore Red Team"))
-  Blue(("Giocatore Blue Team"))
-  Doc(("Docente / Ricercatore"))
-  AI(("AI Coach & HexStrike"))
+  Player(("Giocatore"))
+  Red(("Red Team"))
+  Blue(("Blue Team"))
+  CtfUser(("Studente CTF Arena"))
+  Doc(("Docente / Valutatore"))
+  AI(("«system» AI Coach / HexStrike"))
 
-  subgraph BREACH["Sistema BREACH"]
-    UC1(["UC-1 Avvia e Configura Partita"])
-    UC2(["UC-2 Schiera Difese e Patch (Blue)"])
-    UC3(["UC-3 Esegui Ricognizione K1 (Red)"])
-    UC4(["UC-4 Acquista Carta K2–K7 (1 fase/turno)"])
-    UC5(["UC-5 Risposta Difensiva Immediata"])
-    UC6(["UC-6 Consulta AI Coach Qwen + Percorsi A/B"])
-    UC7(["UC-7 Esegui Sonda Reale HexStrike"])
-    UC8(["UC-8 Naviga Browser Firefox + DevTools F12"])
-    UC9(["UC-9 Verifica Sfida CTF Closed-Loop"])
-    UC10(["UC-10 Gioca Partita Online P2P"])
-    UC11(["UC-11 Esporta Report PDF e Telemetria JSON"])
+  Red -- "<<generalize>>" --> Player
+  Blue -- "<<generalize>>" --> Player
+
+  subgraph BREACH["Sistema BREACH — Clinica Santa Venera"]
+    UC1(["UC-1 AvviaConfiguraPartita"])
+    UC2(["UC-2 SchieraDifeseEPatch"])
+    UC3(["UC-3 EseguiRicognizioneK1"])
+    UC4(["UC-4 AcquistaCartaKillChain"])
+    UC5(["UC-5 RispostaDifensivaImmediata"])
+    UC6(["UC-6 ConsultaAiCoachEChat"])
+    UC7(["UC-7 EseguiSondaHexStrike"])
+    UC8(["UC-8 NavigaBrowserDevTools"])
+    UC9(["UC-9 VerificaSfidaLabClosedLoop"])
+    UC10(["UC-10 GiocaPartitaOnlineP2P"])
+    UC11(["UC-11 EsportaReportETelemetria"])
+    UC12(["UC-12 RisolviSfidaCtfArena"])
   end
 
-  Red --- UC1
+  Player --- UC1
+  Player --- UC6
+  Player --- UC8
+  Player --- UC9
+  Player --- UC10
+  Player --- UC11
+
   Red --- UC3
   Red --- UC4
-  Red --- UC6
   Red --- UC7
-  Red --- UC8
-  Red --- UC9
-  Red --- UC10
 
-  Blue --- UC1
   Blue --- UC2
   Blue --- UC5
-  Blue --- UC6
-  Blue --- UC8
-  Blue --- UC9
-  Blue --- UC10
 
+  CtfUser --- UC12
   Doc --- UC1
   Doc --- UC11
+  Doc --- UC12
 
   UC6 --- AI
   UC7 --- AI
+
+  UC5 -. "<<extend>>" .-> UC4
+  UC7 -. "<<extend>>" .-> UC6
 ```
 
-#### 2.2.2 Specifiche dei Casi d'uso (principali)
+#### 2.2.2 Specifiche dei Casi d'uso (`UC-1` – `UC-12`)
 
 | Campo | Specifica |
 |---|---|
-| **NOME** | `AvviaConfiguraPartita` (**ID:** `1`) |
-| **BREVE DESCRIZIONE** | Avvio di una nuova simulazione scegliendo modalità, fazione, livello, seed e motore IA avversario. |
-| **ATTORI PRIMARI** | Giocatore (Red o Blue), Docente |
-| **ATTORI SECONDARI** | Sistema |
+| **NOME** | `AvviaConfiguraPartita` (**ID:** `UC-1`) |
+| **BREVE DESCRIZIONE** | Avvio di una nuova simulazione scegliendo modalità, fazione, livello Threat Agent, seed e motore IA avversario. |
+| **ATTORI PRIMARI** | Giocatore (Red o Blue), Docente / Valutatore |
+| **ATTORI SECONDARI** | Nessuno |
 | **PRECONDIZIONI** | Applicazione web caricata sul Menu Iniziale. |
-| **SEQUENZA PRINCIPALE** | 1. L'utente seleziona modalità (`vs IA`, `Hotseat`, `Online`), fazione e livello (`Script kiddie`, `Criminalità organizzata`, `APT`).<br>2. Opzionalmente imposta seed e IA avversaria (`Euristica` o `Qwen + HexStrike LLM`).<br>3. L'utente preme *Avvia Partita*.<br>4. Il sistema invoca `creaStato()`, inizializza superficie, profilo clinica, mazzo Blue, 8 pazienti e apre la plancia al Round 1 (`TURNO_BLUE`). |
+| **SEQUENZA PRINCIPALE** | 1. L'utente seleziona modalità (`vs IA`, `Hotseat`, `Online`), fazione e livello (`Script kiddie`, `Criminalità organizzata`, `APT`).<br>2. Opzionalmente imposta seed deterministico e IA avversaria (`Euristica` o `Qwen + HexStrike LLM`).<br>3. L'utente preme *Avvia Partita*.<br>4. Il sistema invoca `creaStato()`, inizializza superficie, profilo clinica, mazzo Blue, 8 pazienti e apre la plancia al Round 1 (`TURNO_BLUE`) mostrando il `TurnRecapModal`. |
 | **POST CONDIZIONI** | `GameState` deterministico creato; `GameVista` proiettata per il lato attivo. |
-| **SEQUENZA ALTERNATIVA** | `1.1 ModalitaOnline`: se viene selezionata una stanza PeerJS, il guest si connette all'host e riceve solo la propria `GameVista`. |
+| **SEQUENZA ALTERNATIVA** | `1.1 ModalitaOnline`: selezionando *Gioca Online* il flusso passa a `UC-10`. |
 
 | Campo | Specifica |
 |---|---|
-| **NOME** | `SchieraDifeseEPatch` (**ID:** `2`) |
+| **NOME** | `SchieraDifeseEPatch` (**ID:** `UC-2`) |
 | **BREVE DESCRIZIONE** | Il Blue Team gioca difese coperte, supporti, effetti o carte istantanee durante il proprio turno. |
 | **ATTORI PRIMARI** | Giocatore Blue Team |
 | **ATTORI SECONDARI** | Bridge SOC (`breach-blue`) |
 | **PRECONDIZIONI** | `fase === 'TURNO_BLUE'`; carta legale in mano con `cost <= blue.budget`. |
-| **SEQUENZA PRINCIPALE** | 1. Il Blue seleziona una carta dalla mano.<br>2. Se gli slot sono pieni (5/5), sceglie lo slot da sostituire.<br>3. Il sistema esegue `applica(state, BLUE_GIOCA_CARTA)`, scala il budget e colloca la carta coperta (`rivelata: false`) o applica l'istantanea.<br>4. Se la carta è mappata a un comando SOC (`ban-red`, `soc-status`), il bridge invia il comando al terminale live.<br>5. Al termine delle mosse il Blue preme *Fine Turno* passando a `TURNO_RED`. |
+| **SEQUENZA PRINCIPALE** | 1. Il Blue seleziona una carta dalla mano (consultando eventualmente la Lente Carta in parole semplici).<br>2. Se gli slot sono pieni (5/5), sceglie lo slot da sostituire.<br>3. Il sistema esegue `applica(state, BLUE_GIOCA_CARTA)`, scala il budget e colloca la carta coperta (`rivelata: false`) o applica la patch/istantanea.<br>4. Se il Cyber Range live è attivo, il bridge esegue i comandi Linux/SOC reali nel container `breach-blue` (`iptables -I INPUT`, `getent hosts`, `ss -tn`).<br>5. Al termine delle mosse il Blue preme *Fine Turno* passando a `TURNO_RED`. |
 | **POST CONDIZIONI** | Stato aggiornato; le carte coperte e le patch su aree non scansionate restano invisibili al Red (*black box*). |
-| **SEQUENZA ALTERNATIVA** | `2.1 TerminaleNonAutenticato`: se il lab live è attivo e il login terminale non è ancora avvenuto, la plancia blocca il gioco delle carte finché non si accede o si usa lo sblocco offline. |
+| **SEQUENZA ALTERNATIVA** | `2.1 TerminaleNonAutenticato`: se il lab live è attivo e il login terminale non è ancora avvenuto, la plancia blocca il gioco delle carte finché non si accede o si attiva la modalità offline. |
 
 | Campo | Specifica |
 |---|---|
-| **NOME** | `EseguiRicognizioneK1` (**ID:** `3`) |
+| **NOME** | `EseguiRicognizioneK1` (**ID:** `UC-3`) |
 | **BREVE DESCRIZIONE** | Il Red Team usa una carta di Fase 1 (`K1`) per scoprire vulnerabilità nelle aree della clinica e sbloccare la Fase 2. |
 | **ATTORI PRIMARI** | Giocatore Red Team |
 | **ATTORI SECONDARI** | Bridge Kali (`breach-kali`) |
-| **PRECONDIZIONI** | `fase === 'TURNO_RED'`; `faseGiocataQuestoRound` è `null` oppure `1`; risorse sufficienti; strumento non ancora usato nel round. |
-| **SEQUENZA PRINCIPALE** | 1. Il Red seleziona una carta `K1` (es. `K1-02`, `K1-09 Nmap`) e le eventuali aree bersaglio.<br>2. Il sistema esegue `RED_USA_K1`, imposta `faseGiocataQuestoRound = 1`, rivela le aree previste (`vistaDalRed = true`) e aggiunge la carta alla catena.<br>3. Se la carta è in `KALI_CLI_RED_CARDS`, il bridge esegue il comando reale su `breach-kali` contro `bersaglio`.<br>4. Le carte `K2` collegate risultano sbloccate ma giocabili dal round successivo (vincolo 1 fase/turno). |
+| **PRECONDIZIONI** | `fase === 'TURNO_RED'`; `faseGiocataQuestoRound ∈ {null, 1}`; risorse sufficienti; strumento non ancora usato nel round. |
+| **SEQUENZA PRINCIPALE** | 1. Il Red seleziona una carta `K1` (es. `K1-02`, `K1-09 Nmap`) e le eventuali aree bersaglio.<br>2. Il sistema esegue `RED_USA_K1`, imposta `faseGiocataQuestoRound = 1`, rivela le aree previste (`vistaDalRed = true`) e aggiunge la carta alla catena.<br>3. Se la carta è in `KALI_CLI_RED_CARDS`, il bridge esegue il comando reale su `breach-kali` contro `bersaglio`.<br>4. Le carte `K2` collegate risultano sbloccate ma giocabili dal round successivo (vincolo `1 fase/turno`). |
 | **POST CONDIZIONI** | Superficie scoperta aggiornata; turno vincolato alla Fase 1. |
 | **SEQUENZA ALTERNATIVA** | `3.1 WafAttivo`: se il Blue ha schierato il WAF (`BP-04`) e la carta è un `webtool` (`K1-10..12`), la scansione viene bloccata. |
 
 | Campo | Specifica |
 |---|---|
-| **NOME** | `AcquistaCartaKillChain` (**ID:** `4`) |
-| **BREVE DESCRIZIONE** | Il Red Team avanza nelle fasi `K2`–`K7` acquistando una carta sbloccata e risolvendo l'eventuale attacco contro le difese Blue. |
+| **NOME** | `AcquistaCartaKillChain` (**ID:** `UC-4`) |
+| **BREVE DESCRIZIONE** | Il Red Team avanza rigorosamente in sequenza lungo le fasi `K2`–`K7` (`1 → 7`) e risolve gli attacchi contro le difese Blue. |
 | **ATTORI PRIMARI** | Giocatore Red Team |
-| **ATTORI SECONDARI** | Giocatore Blue Team (eventuale `RISPOSTA_BLUE`) |
-| **PRECONDIZIONI** | `fase === 'TURNO_RED'`; carta sbloccata, falla richiesta aperta/nota, `faseGiocataQuestoRound ∈ {null, c.phase}`, `attacchiFatti < maxAttacks`, `cost <= risorse`. |
-| **SEQUENZA PRINCIPALE** | 1. Il Red seleziona la carta `K2`–`K7`.<br>2. Il sistema invoca `RED_COMPRA` e imposta `faseGiocataQuestoRound = c.phase`.<br>3. Per `phase >= 3`, calcola `forzaAttacco` e `forzaDifesa`.<br>4. Se il Blue possiede una Risposta utile in mano, lo stato passa a `RISPOSTA_BLUE`; altrimenti risolve subito l'attacco.<br>5. Se riuscito, la carta entra in catena (e in `K7` applica danni a pazienti/fatturato e verifica la vittoria); se fermato, la difesa Blue viene rivelata (`rivelata = true`) e la carta va in `bruciateQuestoRound`. |
-| **POST CONDIZIONI** | Catena Red, slot rivelati e metriche di partita aggiornati. |
+| **ATTORI SECONDARI** | Giocatore Blue Team (eventuale estensione `UC-5`) |
+| **PRECONDIZIONI** | `fase === 'TURNO_RED'`; carta sbloccata dalla fase precedente `phase - 1`, falla richiesta aperta/nota, `faseGiocataQuestoRound ∈ {null, c.phase}`, `attacchiFatti < maxAttacks`, `cost <= risorse`. |
+| **SEQUENZA PRINCIPALE** | 1. Il Red seleziona una carta acquistabile `K2`–`K7`.<br>2. Il sistema invoca `RED_COMPRA` e imposta `faseGiocataQuestoRound = c.phase`.<br>3. Per `phase >= 3`, calcola `forzaAttacco` e `forzaDifesa`.<br>4. Se il Blue possiede una Risposta utile, il flusso estende in `UC-5` (`RISPOSTA_BLUE`); altrimenti risolve subito lo scontro.<br>5. Se riuscito, la carta entra in catena (in `K7` applica danni a pazienti/fatturato e verifica la vittoria tramite `hasCompletedKillChain`); se fermato, la difesa Blue viene rivelata (`rivelata = true`) e la carta va in `bruciateQuestoRound`. |
+| **POST CONDIZIONI** | Catena Red, slot rivelati, indicatore `KILL CHAIN [1..7]` e stato di vittoria aggiornati. |
 | **SEQUENZA ALTERNATIVA** | `4.1 FaseDiversaGiaGiocata`: `motivoCartaRed` restituisce `{ tipo: 'fase_usata' }` e l'UI mostra l'etichetta `1 fase/turno`. |
 
 | Campo | Specifica |
 |---|---|
-| **NOME** | `ConsultaAiCoachEHexStrike` (**ID:** `6`) |
-| **BREVE DESCRIZIONE** | Consultazione dell'AI Coach (`Qwen 2.5 3B`) e dell'analisi live `HexStrike AI` con percorsi Kill Chain sincronizzati. |
-| **ATTORI PRIMARI** | Giocatore (Red o Blue) |
-| **ATTORI SECONDARI** | Servizio `breach-ai` (Ollama + HexStrike MCP) |
-| **PRECONDIZIONI** | Partita attiva; vista del giocatore corrente disponibile. |
-| **SEQUENZA PRINCIPALE** | 1. Il client calcola `pianificaPercorsi(vista, hexStrikeTools)` condiviso tra `GameBoard` e `AiAdvisorPanel`.<br>2. Per il Red, il client rimuove da `mosseLegali` ogni attacco già destinato al blocco (`attaccoGiaBloccato`) e allega `difeseNoteRed`.<br>3. `ai_advisor.py` interroga `qwen2.5:3b` (e la cache HexStrike su `http://bersaglio`) restituendo Strategia Principale, Alternativa, Contromossa e scelta Percorso A/B in italiano.<br>4. Nel tab `HEXSTRIKE`, `suggerimentiHexStrike()` propone carte coerenti con la fase attuale (`K1` solo a catena vuota, poi `K2–K7`) e permette di lanciare `SONDA REALE`. |
-| **POST CONDIZIONI** | Consigli visualizzati con pulsanti `EVIDENZIA` / `APPLICA` coerenti con la mano. |
-| **SEQUENZA ALTERNATIVA** | `6.1 FallbackLocale`: se `breach-ai` non risponde o va in timeout, `buildLocalFallback()` genera consigli deterministici legali e non bloccati. |
+| **NOME** | `RispostaDifensivaImmediata` (**ID:** `UC-5` — *estende `UC-4`*) |
+| **BREVE DESCRIZIONE** | Il Blue Team interviene in tempo reale con una carta Risposta per bloccare un attacco Red in corso. |
+| **ATTORI PRIMARI** | Giocatore Blue Team |
+| **ATTORI SECONDARI** | Nessuno |
+| **PRECONDIZIONI** | `fase === 'RISPOSTA_BLUE'`; budget sufficiente e almeno una carta Risposta in mano capace di portare `forzaDifesa >= forzaAttacco`. |
+| **SEQUENZA PRINCIPALE** | 1. Il sistema mostra la finestra di risposta con l'attacco in corso e le sole carte Risposta efficaci.<br>2. Il Blue seleziona la carta Risposta (es. `BR-02`, `BR-08`, `BD-13`) oppure sceglie di non rispondere.<br>3. Il sistema esegue `BLUE_RISPOSTA`, ricalcola `forzaDifesa` con il bonus della Risposta, scarta la carta giocata e chiude lo scontro. |
+| **POST CONDIZIONI** | Attacco bloccato (se risposta giocata) o risolto; ritorno a `TURNO_RED` o `FINE_PARTITA`. |
+| **SEQUENZA ALTERNATIVA** | `5.1 NessunaRisposta`: il Blue rinuncia a rispondere per conservare budget/carte; l'attacco viene risolto con la difesa base. |
 
 | Campo | Specifica |
 |---|---|
-| **NOME** | `VerificaSfidaCtfClosedLoop` (**ID:** `9`) |
-| **BREVE DESCRIZIONE** | Validazione live di un obiettivo tecnico sul Cyber Range (`iptables`, recon HTTP, SQLi DVWA) con accredito di un bonus reale in partita. |
+| **NOME** | `ConsultaAiCoachEChat` (**ID:** `UC-6`) |
+| **BREVE DESCRIZIONE** | Consultazione dell'AI Coach (`Qwen 2.5 3B`), della Chat multi-turno e dei percorsi Kill Chain sincronizzati. |
+| **ATTORI PRIMARI** | Giocatore (Red o Blue) |
+| **ATTORI SECONDARI** | Servizio `breach-ai` (Ollama `qwen2.5:3b`) |
+| **PRECONDIZIONI** | Partita attiva; `GameVista` del giocatore corrente disponibile. |
+| **SEQUENZA PRINCIPALE** | 1. Il client calcola `pianificaPercorsi(vista, hexStrikeTools)` condiviso tra `GameBoard` e `AiAdvisorPanel`.<br>2. Per il Red, il client rimuove da `mosseLegali` ogni attacco già destinato al blocco (`attaccoGiaBloccato`) e allega `difeseNoteRed`.<br>3. L'utente preme *Chiedi Strategia* (`action=advise`) oppure invia una domanda libera in **`CHAT QWEN`** (`action=chat`, o clicca *Spiega con Qwen* dalla Lente Carta).<br>4. `ai_advisor.py` interroga `qwen2.5:3b` rispettando il Black-Box e restituisce consigli sanitizzati in italiano corretto. |
+| **POST CONDIZIONI** | Strategie coerenti con Percorsi A/B o risposta didattica multi-turno visualizzate con pulsanti `EVIDENZIA` / `APPLICA`. |
+| **SEQUENZA ALTERNATIVA** | `6.1 FallbackLocale`: se `breach-ai` non risponde o va in timeout, `buildLocalFallback()` genera consigli deterministici legali. |
+
+| Campo | Specifica |
+|---|---|
+| **NOME** | `EseguiSondaHexStrike` (**ID:** `UC-7` — *estende `UC-6`*) |
+| **BREVE DESCRIZIONE** | Esecuzione di una sonda offensiva live sul bersaglio isolato tramite HexStrike AI 6.0.0 con adattamento alla fase Kill Chain corrente. |
+| **ATTORI PRIMARI** | Giocatore Red Team |
+| **ATTORI SECONDARI** | Servizio `breach-ai`, container `breach-hexstrike` (`:8888` privato) |
+| **PRECONDIZIONI** | Fazione Red attiva; tab `HEXSTRIKE` aperto; Cyber Range online. |
+| **SEQUENZA PRINCIPALE** | 1. Il Red seleziona *Sonda Reale* nel pannello HexStrike.<br>2. `ai_advisor.py` invia una richiesta allowlisted a `127.0.0.1:8888` (`nmap`/`nikto` verso `http://bersaglio`).<br>3. Il client riceve output e tool reali, aggiorna `hexStrikeTools` e calcola tramite `suggerimentiHexStrike()` carte coerenti con la fase attuale (`K1` solo a catena vuota, poi `K2`–`K7`). |
+| **POST CONDIZIONI** | Percorsi A/B riallineati all'output reale; evento registrato in telemetria (`hexStrikeProbes`). |
+| **SEQUENZA ALTERNATIVA** | `7.1 SondaBloccataDaFirewall`: se il Blue ha inserito `iptables DROP` su `hexstrike`, la sonda va in timeout (`blockedByFirewall: true`) e il bonus HexStrike viene azzerato. |
+
+| Campo | Specifica |
+|---|---|
+| **NOME** | `NavigaBrowserDevTools` (**ID:** `UC-8`) |
+| **BREVE DESCRIZIONE** | Navigazione nel browser Firefox ESR multi-scheda, laboratorio SQL a 3 livelli, certificati TLS e pannello `</> DevTools`. |
+| **ATTORI PRIMARI** | Giocatore (Red o Blue) |
+| **ATTORI SECONDARI** | Nessuno |
+| **PRECONDIZIONI** | Finestra Browser aperta nella postazione desktop (o nel pannello mobile `KALI & BROWSER`). |
+| **SEQUENZA PRINCIPALE** | 1. Il giocatore apre una o più schede (`+`) con cronologia indipendente e digita un URL o una Google Dork.<br>2. Naviga le rotte del portale (`/`, `/referti` con selettore 3 livelli SQL *Base* / *Error-Based* / *Hardening*, `/admin`, `/wp-login.php`, `/api/v1/status`, `/backup`, `login.santavenera-portal.org`).<br>3. Clicca il lucchetto TLS per verificare il certificato e apre `</> DevTools` (*Elements*, *Network*, *Cookies*, *Console*). |
+| **POST CONDIZIONI** | Indizi OSINT/web e codice difensivo SQL ispezionati in ambiente completamente isolato. |
+| **SEQUENZA ALTERNATIVA** | `8.1 HostEsterno`: un dominio fuori dal laboratorio mostra `DNS_PROBE_FINISHED_NXDOMAIN (internal: true)`. |
+
+| Campo | Specifica |
+|---|---|
+| **NOME** | `VerificaSfidaLabClosedLoop` (**ID:** `UC-9`) |
+| **BREVE DESCRIZIONE** | Validazione dal vivo di una delle 7 sfide tecniche sul Cyber Range (4 Red, 3 Blue) con accredito di bonus reali in partita. |
 | **ATTORI PRIMARI** | Giocatore (Red o Blue) |
 | **ATTORI SECONDARI** | `cyber-range/bridge.py`, container `breach-target` + `breach-db` |
 | **PRECONDIZIONI** | Cyber Range raggiungibile; sfida non ancora completata nella partita corrente. |
-| **SEQUENZA PRINCIPALE** | 1. Il giocatore apre il cassetto `SFIDE` nel terminale ed esegue l'operazione tecnica reale (es. `ban-red`, `nmap -sV`, SQLi su DVWA `security=low`).<br>2. Inserisce l'eventuale flag/valore estratto (es. utente non-admin estratto dal DB) e preme *Verifica*.<br>3. `bridge.py` interroga lo stato reale del container (`iptables -S INPUT`, header `Server` vivo o query su MariaDB DVWA).<br>4. In caso di successo, il client invia `LAB_CHALLENGE_VERIFIED` al motore, accreditando il bonus permanente e registrando l'evento in telemetria/PDF. |
-| **POST CONDIZIONI** | Sfida registrata in `labChallengesCompleted` (idempotente) e bonus applicato. |
-| **SEQUENZA ALTERNATIVA** | `9.1 VerificaFallita`: il bridge restituisce un messaggio diagnostico con suggerimento operativo senza assegnare bonus. |
+| **SEQUENZA PRINCIPALE** | 1. Il giocatore esegue l'operazione tecnica reale nel terminale (Red: `nmap -sV`, SQLi, Command Injection o LFI su DVWA; Blue: `iptables -I INPUT ... -j DROP`, Threat Hunting IP con `getent`/`tshark`, Audit HTTP con `curl -sI`).<br>2. Apre il cassetto `SFIDE`, inserisce l'eventuale valore rilevato e preme *Verifica*.<br>3. `bridge.py` interroga lo stato vivo del container (`verify_recon`, `verify_sqli`, `verify_cmdi`, `verify_lfi`, `verify_firewall`, `verify_soc_hunt`, `verify_http_audit`).<br>4. Se verificata, il client invia `LAB_CHALLENGE_VERIFIED` al motore, accreditando il bonus permanente. |
+| **POST CONDIZIONI** | Sfida registrata in `labChallengesCompleted` (idempotente) e tracciata in report PDF e telemetria JSON. |
+| **SEQUENZA ALTERNATIVA** | `9.1 VerificaFallita`: il bridge restituisce un messaggio diagnostico senza assegnare bonus. |
 
 | Campo | Specifica |
 |---|---|
-| **NOME** | `NavigaBrowserDevTools` (**ID:** `8`) |
-| **BREVE DESCRIZIONE** | Esplorazione del portale *Clinica Santa Venera*, ricerca Google Dorks, ispezione certificati TLS e analisi tramite pannello `</> DevTools`. |
-| **ATTORI PRIMARI** | Giocatore (Red o Blue) |
-| **ATTORI SECONDARI** | `FakeClinicBrowser`, `CyberTerminal` |
-| **PRECONDIZIONI** | Finestra Browser aperta nella postazione desktop. |
-| **SEQUENZA PRINCIPALE** | 1. Il giocatore inserisce un URL o una Google Dork nell'omnibox (o apre `+` Nuova Scheda).<br>2. Naviga le rotte del portale (`/`, `/referti`, `/admin`, `/wp-login.php`, `/api/v1/status`, `/backup`, `login.santavenera-portal.org`).<br>3. Clicca il lucchetto TLS per verificare il certificato e apre `</> DevTools` per ispezionare sorgente HTML, richieste/header HTTP in *Network*, cookie `PHPSESSID`/`oauth_token` e *Console*. |
-| **POST CONDIZIONI** | Indizi OSINT/web raccolti senza traffico verso Internet esterno. |
-| **SEQUENZA ALTERNATIVA** | `8.1 HostEsterno`: un dominio fuori dal laboratorio mostra la pagina realistica `DNS_PROBE_FINISHED_NXDOMAIN (internal: true)`. |
+| **NOME** | `GiocaPartitaOnlineP2P` (**ID:** `UC-10`) |
+| **BREVE DESCRIZIONE** | Partita 1v1 remota tra due studenti tramite stanza WebRTC (`PeerJS`) con autorità di stato sull'host e viste filtrate. |
+| **ATTORI PRIMARI** | Giocatore Host, Giocatore Guest |
+| **ATTORI SECONDARI** | Broker di signaling `PeerJS` |
+| **PRECONDIZIONI** | Connessione Internet attiva per il signaling iniziale WebRTC. |
+| **SEQUENZA PRINCIPALE** | 1. L'Host apre *Gioca Online*, crea una stanza generando un codice univoco e sceglie fazione e difficoltà.<br>2. Il Guest inserisce il codice stanza e si connette via DataChannel.<br>3. Ad ogni azione, solo l'Host applica `applica(state, action)` e invia al Guest esclusivamente la sua `GameVista` filtrata e le sue `azioniLegali`. |
+| **POST CONDIZIONI** | Partita sincronizzata in tempo reale preservando il Black-Box tra i due dispositivi. |
+| **SEQUENZA ALTERNATIVA** | `10.1 DisconnessioneAvversario`: la perdita del canale P2P notifica il giocatore tramite modale dedicato. |
+
+| Campo | Specifica |
+|---|---|
+| **NOME** | `EsportaReportETelemetria` (**ID:** `UC-11`) |
+| **BREVE DESCRIZIONE** | Esportazione a fine partita del report PDF deterministico e della telemetria sperimentale JSON anonimizzata. |
+| **ATTORI PRIMARI** | Docente / Valutatore, Giocatore |
+| **ATTORI SECONDARI** | Nessuno |
+| **PRECONDIZIONI** | `fase === 'FINE_PARTITA'`. |
+| **SEQUENZA PRINCIPALE** | 1. Nella schermata finale (`VictoryOverlay`) l'utente seleziona *Report PDF* oppure *Esporta Dati (JSON)*.<br>2. `report.ts` riesegue deterministicamente la partita da `(seed, actionsHistory)` generando il PDF completo con riepilogo e matrice MITRE ATT&CK.<br>3. `telemetryExport.ts` aggrega metriche anonime (tempi mossa, aderenza AI Coach, sonde HexStrike bloccate, sfide lab verificate) e avvia il download JSON. |
+| **POST CONDIZIONI** | File PDF e/o JSON salvati localmente senza alcuna trasmissione di PII a server esterni. |
+| **SEQUENZA ALTERNATIVA** | Nessuna. |
+
+| Campo | Specifica |
+|---|---|
+| **NOME** | `RisolviSfidaCtfArena` (**ID:** `UC-12`) |
+| **BREVE DESCRIZIONE** | Esecuzione di una delle 3 sfide CTF standalone browser-native multi-studente (`?ctf=1`, `?ctf=2`, `?ctf=3`). |
+| **ATTORI PRIMARI** | Studente CTF Arena, Docente / Valutatore |
+| **ATTORI SECONDARI** | Nessuno (100% client-side) |
+| **PRECONDIZIONI** | Accesso da voce `CTF ARENA` nel Menu Principale oppure tramite link diretto `?ctf=1|2|3`. |
+| **SEQUENZA PRINCIPALE** | 1. Lo studente apre la sfida assegnata (CTF 1: terminale Kali Linux ZSH simulato per ricognizione subnet e versione Apache; CTF 2: autenticazione SQL database + analisi file `.png` con metadati `tEXt` cifrati con 5 metodi diversi; CTF 3: analisi registro accessi SOC + indagine esterna).<br>2. Individua la soluzione e la invia nel formato obbligatorio `ctf{...}`.<br>3. Il componente `CtfArena` valida il formato e il valore della flag mostrando l'esito immediato. |
+| **POST CONDIZIONI** | Esito validato localmente senza interferenze tra sessioni simultanee in aula. |
+| **SEQUENZA ALTERNATIVA** | `12.1 FormatoNonValido`: l'invio senza involucro `ctf{...}` viene respinto con segnalazione di formato. |
 
 ### 2.3 System Architecture
 
@@ -352,11 +415,12 @@ flowchart LR
 ```mermaid
 flowchart TB
   subgraph Client["Client Web SPA (React 19 + TypeScript + Vite)"]
-    UI["<<component>>\nInterfacciaWeb\n(GameBoard, MainMenu, VictoryOverlay)"]
+    UI["<<component>>\nInterfacciaWeb\n(GameBoard, MainMenu, TurnRecapModal, Footer)"]
+    CTF["<<component>>\nCtfArena\n(CtfArena, SimulatedKaliTerminal, ctfPngBuilder)"]
     BR["<<component>>\nBrowserSimulato\n(FakeClinicBrowser, DevTools, AppScreens)"]
     ENG["<<component>>\nMotoreGioco\n(reducer, rules, vista, rng, data, mitre)"]
     PLN["<<component>>\nPianificatoreKillChain\n(planner.ts, ai/index.ts)"]
-    P2P["<<component>>\nModuloOnline\n(PeerJS Host/Guest)"]
+    P2P["<<component>>\nModuloOnline\n(src/net/online.ts PeerJS)"]
     EXP["<<component>>\nModuloExport\n(report.ts PDF, telemetryExport.ts JSON)"]
   end
 
@@ -377,12 +441,13 @@ flowchart TB
   UI --> ENG
   UI --> PLN
   UI --> BR
+  UI --> CTF
   UI --> P2P
   UI --> EXP
   ENG --> JSON
   PLN --> ENG
   UI -- "HTTPS /api/ai" --> AIS
-  UI -- "HTTPS /api/red, /api/blue, ttyd" --> KALI
+  UI -- "HTTPS /api/red, ttyd" --> KALI
   UI -- "HTTPS /blue/, /api/blue" --> BLUE
   AIS -- "127.0.0.1:8888" --> HEX
   KALI --> TGT
@@ -401,7 +466,7 @@ flowchart TB
 | **BrowserSimulato** | Browser Firefox ESR multi-scheda con portale ospedaliero, certificato TLS ispezionabile, `</> DevTools` live (Elements/Network/Cookies/Console), Google Dorks, Laboratorio SQL a 3 livelli, WordPress, JSON API e clone phishing. | `src/ui/components/FakeClinicBrowser.tsx`, `AppScreens.tsx`, `src/ui/kali/*` |
 | **ServizioAiAdvisor** | Servizio HTTP Python (`breach-ai`) che orchestra Ollama (`qwen2.5:3b`) per `advise`, `chat` multi-turno e `choose_move` e funge da bridge allowlisted verso HexStrike AI (`hexstrike_intel`, `hexstrike_probe`). | `cyber-range/ai_advisor.py`, `cyber-range/bench_llm.py` |
 | **CyberRangeDocker** | Stack di 8 container Docker su rete isolata `internal: true`: `breach-kali`, `breach-target` (DVWA), `breach-db` (MariaDB 11), `breach-blue` (SOC condiviso con target), `breach-hexstrike` e proxy `socat`. | `cyber-range/docker-compose.yml`, `docker-compose.hexstrike.yml`, `bridge.py`, `Dockerfile.*` |
-| **ModuloOnline** | Sincronizzazione 1v1 P2P tramite PeerJS con autorità di stato sull'host e trasmissione delle sole `GameVista` filtrate per fazione. | `src/online/peer.ts`, `OnlineGuestGame.tsx` |
+| **ModuloOnline** | Sincronizzazione 1v1 P2P tramite PeerJS con autorità di stato sull'host e trasmissione delle sole `GameVista` filtrate per fazione. | `src/net/online.ts`, `OnlineLobby.tsx`, `OnlineGuestGame.tsx` |
 | **ModuloExport** | Generazione report didattico PDF da replay deterministico e telemetria JSON anonimizzata per valutazione sperimentale. | `src/ui/report.ts`, `src/ui/telemetryExport.ts` |
 
 #### 2.3.3 Specifica delle interfacce
@@ -515,13 +580,13 @@ classDiagram
 
 | Nome | Descrizione | Attributi principali | Metodi / Operazioni |
 |---|---|---|---|
-| **GameState** | Stato completo e immutabile della simulazione. | `seed`, `rngState`, `round`, `fase`, `threatAgent`, `superficie`, `red`, `blue`, `pazienti`, `fatturato`, `puntiCartelle`, `condizioni`, `registro`, `labChallengesCompleted` | `creaStato()`, `applica()`, `azioniLegali()`, `checkVictory()` |
+| **GameState** | Stato completo e immutabile della simulazione. | `seed`, `rngState`, `round`, `fase`, `threatAgent`, `superficie`, `red`, `blue`, `pazienti`, `fatturato`, `puntiCartelle`, `condizioni`, `registro`, `labChallengesCompleted` | `creaStato()`, `applica()`, `azioniLegali()`, `hasCompletedKillChain()`, `checkVictory()` |
 | **RedState** | Stato del Red Team durante il round e la partita. | `risorse`, `catena`, `bruciateQuestoRound`, `strumentiUsatiQuestoRound`, `faseGiocataQuestoRound`, `xforceAttivo`, `attacchiFattiQuestoRound` | Gestito da `reducer.ts` (`RED_USA_K1`, `RED_COMPRA`, `inizioRound`) |
 | **BlueState** | Stato del Blue Team (nascosto al Red salvo slot rivelati). | `budget`, `mano`, `mazzo`, `scarti`, `slot` (max 5), `irPlanAttivo`, `vedeOpzioniRed` | Gestito da `reducer.ts` (`BLUE_GIOCA_CARTA`, `BLUE_RISPOSTA`, `pesca`) |
 | **GameVista** | Proiezione sicura dello stato per singolo giocatore (*black box*). | `viewer`, `superficie` (filtrata), `red`, `blue` (filtrata), `registro` (filtrato), `condizioni` (filtrate) | `vista(state, player)` |
 | **Percorso** | Sequenza legale di carte dalla posizione attuale fino a un obiettivo `K7`. | `passi`, `obiettivo`, `puntiObiettivo`, `costoRestante`, `roundStimati`, `rischio`, `categorie`, `punteggio`, `guidatoDaHexStrike` | `pianificaPercorsi()`, `difesaNota()`, `attaccoGiaBloccato()`, `suggerimentiHexStrike()` |
-| **AiAdvisorService** | Servizio backend Python per orchestrazione Ollama + HexStrike AI. | `MODEL`, `OLLAMA_URL`, `HEXSTRIKE_URL`, `_HEX_INTEL_CACHE` | `call_ollama()`, `build_prompt()`, `parse_three_lines()`, `fetch_hexstrike_intel()`, `run_hexstrike_probe()` |
-| **LabBridge** | Bridge locale nei container Kali e Blue per esecuzione comandi e verifiche CTF. | `TEAM`, `SESSION`, `PORT`, `TOKEN` | `resolve_command()`, `send_to_tmux()`, `verify_firewall()`, `verify_recon()`, `verify_sqli()`, `check_login()` |
+| **AiAdvisorService** | Servizio backend Python per orchestrazione Ollama + HexStrike AI. | `MODEL`, `OLLAMA_URL`, `HEXSTRIKE_URL`, `_HEX_INTEL_CACHE` | `call_ollama()`, `build_prompt()`, `build_chat_prompt()`, `parse_three_lines()`, `fetch_hexstrike_intel()`, `run_hexstrike_probe()` |
+| **LabBridge** | Bridge locale nei container Kali e Blue per esecuzione comandi e verifiche 7 sfide Lab. | `TEAM`, `SESSION`, `PORT`, `TOKEN` | `resolve_command()`, `send_to_tmux()`, `check_login()`, `verify_firewall()`, `verify_soc_hunt()`, `verify_http_audit()`, `verify_recon()`, `verify_sqli()`, `verify_cmdi()`, `verify_lfi()` |
 
 #### 2.4.3 Diagrammi di Sequenza
 
@@ -599,6 +664,27 @@ sequenceDiagram
   end
 ```
 
+**Sequenza 4 — Sfida CTF Arena standalone multi-studente (`UC-12`, es. CTF 2)**
+
+```mermaid
+sequenceDiagram
+  actor Stu as Studente CTF
+  participant App as App.tsx
+  participant Ctf as CtfArena
+  participant Png as ctfPngBuilder
+
+  Stu->>App: Apre link diretto (?ctf=2)
+  App->>Ctf: mount(initialCtf = 'ctf2_db_exif')
+  Stu->>Ctf: Invia login SQL (admin/admin o SQLi)
+  Ctf-->>Stu: sblocca tabelle database santa_venera_prod
+  Stu->>Ctf: Clicca "SCARICA .PNG" su un allegato
+  Ctf->>Png: generateClinicRadiologyPng(spec + Comment cifrato)
+  Png-->>Stu: download file .png con chunk tEXt e CRC32 valido
+  Stu->>Ctf: Invia flag ctf{...}
+  Ctf->>Ctf: extractCtfFlag() + validazione locale
+  Ctf-->>Stu: esito (FLAG CONFERMATA / Flag non corretta)
+```
+
 ### 2.5 Data Modeling and Design
 
 #### 2.5.1 Modello logico dei Dati e del Database
@@ -606,6 +692,12 @@ sequenceDiagram
 ```mermaid
 erDiagram
   RED_CARDS ||--o{ RED_CARD_UNLOCKS : sblocca
+  VULNERABILITIES ||--o{ RED_CARDS : richiesta_da
+  VULNERABILITIES ||--o{ AREA_SURFACE : assegnata_a
+  PATIENTS ||--o{ PATIENT_STATE : istanziato_in
+  GAME_STATE ||--|{ AREA_SURFACE : possiede_6
+  GAME_STATE ||--|{ PATIENT_STATE : monitora_8
+  GAME_STATE ||--o| MATCH_TELEMETRY : esporta
   RED_CARDS {
     string id PK
     int phase
@@ -613,7 +705,7 @@ erDiagram
     int cost
     int score
     string categoria
-    string requires_vuln
+    string requires_vuln FK
     string effect_code
   }
   BLUE_CARDS {
@@ -624,6 +716,7 @@ erDiagram
     int cost
     int score
     string categoria
+    string closes FK
   }
   VULNERABILITIES {
     string sim_id PK
@@ -637,10 +730,23 @@ erDiagram
     int value
     int trust
   }
-  GAME_STATE ||--o{ AREA_SURFACE : possiede_6
-  GAME_STATE ||--o{ PATIENT_STATE : monitora_8
+  AREA_SURFACE {
+    string area PK
+    uint32 game_seed FK
+    string vuln_id FK
+    bool chiusa
+    bool vistaDalRed
+    bool vistaDalBlue
+  }
+  PATIENT_STATE {
+    int patient_id PK,FK
+    uint32 game_seed FK
+    int trust
+    bool violato
+    bool uscito
+  }
   GAME_STATE {
-    uint32 seed
+    uint32 seed PK
     uint32 rngState
     int round
     string fase
@@ -656,7 +762,8 @@ erDiagram
     string password
   }
   MATCH_TELEMETRY {
-    string schemaVersion
+    string schemaVersion PK
+    uint32 game_seed FK
     int totalRounds
     string winner
     float adherenceRate
