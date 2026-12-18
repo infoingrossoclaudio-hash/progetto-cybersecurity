@@ -12,10 +12,9 @@
 
 1. [Specifica dei Requisiti](#1-specifica-dei-requisiti)
    - 1.1 Introduzione
-   - 1.2 Contesto di business
-   - 1.3 Stakeholder
-   - 1.4 Requisiti funzionali (`IF-1` – `IF-30`)
-   - 1.5 Requisiti non funzionali
+   - 1.2 Stakeholder
+   - 1.3 Requisiti funzionali (`IF-1` – `IF-30`)
+   - 1.4 Requisiti non funzionali
 2. [Architettura e Progettazione](#2-architettura-e-progettazione)
    - 2.1 Matrice Requisiti – Moduli
    - 2.2 Product Requirement Specification (Casi d'uso)
@@ -37,28 +36,13 @@
 
 Il sistema software **BREACH** sviluppato dal **DeliverTeam** è una piattaforma didattica ibrida di simulazione **Red Team vs Blue Team** ambientata nello scenario ospedaliero della *Clinica Santa Venera*. Esso integra un gioco di carte tattico a turni (basato sulle 7 fasi sequenziali obbligatorie della Cyber Kill Chain e mappato su MITRE ATT&CK Enterprise), un **Cyber Range Docker isolato** accessibile da browser (`Kali Linux`, target vulnerabile `DVWA` con MariaDB, console SOC `Blue Team` con comandi Linux reali e agente offensivo `HexStrike AI 6.0.0`), un **AI Coach & Chatbot multi-turno locale** basato su LLM (`Qwen 2.5 3B` via Ollama), un **browser Firefox ESR multi-scheda simulato** con DevTools F12 e laboratorio SQL a 3 livelli, oltre a una **CTF Arena** con 3 sfide brevi standalone eseguibili simultaneamente nel browser da un'intera classe. L'interfaccia è ottimizzata anche per dispositivi mobili e affiancata dalla fascia istituzionale UniBa / SERLAB / DeliverTeam.
 
-### 1.2 Contesto di business
-
-Un dipartimento universitario di Informatica (SERLAB — Università degli Studi di Bari) desidera affiancare alle lezioni teoriche di Sicurezza Informatica un ambiente pratico, riproducibile e sicuro che integri:
-
-- Simulazione strategica della **Cyber Kill Chain** (fasi `K1`–`K7`) e delle contromisure difensive (Prevenzione, Rilevamento, Risposta);
-- Laboratorio reale (**Cyber Range**) con comandi Linux/Kali, scansioni `nmap`/`nikto`, firewall `iptables` e challenge CTF su `DVWA` senza alcun rischio verso Internet;
-- Assistenza strategica intelligente (**AI Coach** e **HexStrike AI**) che spieghi le mosse in italiano corretto senza violare le regole di gioco né l'isolamento black box;
-- Strumenti di valutazione e tracciamento didattico (report PDF di fine partita e telemetria JSON anonimizzata).
-
-Il sistema opera in un contesto didattico con:
-- **Giocatore Red Team** (attaccante);
-- **Giocatore Blue Team** (difensore / analista SOC);
-- **Docente / Valutatore**;
-- **Amministratore del Cyber Range**.
-
-### 1.3 Stakeholder
+### 1.2 Stakeholder
 
 **Studente / Giocatore Red Team**
-- Pianificare catene d'attacco realistiche rispettando le 7 fasi della Cyber Kill Chain e il ritmo di 1 fase per turno;
+- Pianificare catene d'attacco realistiche rispettando le 7 fasi sequenziali della Cyber Kill Chain e il ritmo di 1 fase per turno;
 - Condurre ricognizioni (sia tramite carte sia su terminale Kali/browser con DevTools e Google Dorks) partendo da una reale condizione di *black box* sulle difese del Blue;
-- Ricevere supporto strategico da AI Coach (`Qwen 2.5 3B`) e `HexStrike AI` coerente con la fase corrente e privo di attacchi già bloccati;
-- Completare sfide pratiche stile CTF (recon HTTP, SQL Injection reale su DVWA) per ottenere vantaggi in partita.
+- Ricevere supporto strategico da AI Coach (`Qwen 2.5 3B`), Chatbot multi-turno e `HexStrike AI` coerente con la fase corrente e privo di attacchi già bloccati;
+- Completare sfide pratiche sul Cyber Range (recon HTTP, SQL Injection, Command Injection, LFI su DVWA) per ottenere vantaggi in partita.
 
 **Studente / Giocatore Blue Team**
 - Proteggere pazienti e fatturato della clinica schierando difese coperte, supporti, patch e carte di Risposta;
@@ -70,7 +54,7 @@ Il sistema opera in un contesto didattico con:
 - Affrontare 3 sfide brevi (~5 min) autonome via link diretto (`?ctf=1`, `?ctf=2`, `?ctf=3`) in parallelo con il resto della classe senza collisioni di sessione;
 - Sperimentare ricognizione di rete su terminale Kali simulato, autenticazione SQL / analisi metadati PNG con 5 cifrature diverse e analisi accessi SOC / OSINT.
 
-**Docente / Valutatore SERLAB**
+**Docente / Valutatore**
 - Configurare scenari riproducibili tramite seed deterministico e livelli di difficoltà tarati (`Script kiddie`, `Criminalità organizzata`, `APT`);
 - Verificare la copertura del framework **MITRE ATT&CK** raggiunta durante l'esercitazione;
 - Esportare report PDF e telemetria JSON anonimizzata per analisi didattiche e sperimentali.
@@ -79,118 +63,118 @@ Il sistema opera in un contesto didattico con:
 - Garantire isolamento totale della rete laboratorio (`internal: true`) verso Internet e mancata esposizione pubblica dell'API MCP di HexStrike (`:8888`);
 - Verificare rapidamente gli invarianti di sicurezza e le prestazioni del modello LLM sulla VM ARM64.
 
-### 1.4 Item funzionali
+### 1.3 Requisiti funzionali
 
-#### 1.4.1 IF-1
+#### 1.3.1 IF-1
 *Come* giocatore, *Voglio* configurare una nuova partita scegliendo modalità (`vs IA`, `Hotseat`, `Online`), fazione (`Red`/`Blue`), livello del Threat Agent, eventuale seed e modalità IA avversaria (`Euristica` o `Qwen + HexStrike LLM`), *Così da* adattare la simulazione allo scenario didattico desiderato.
 
-#### 1.4.2 IF-2
+#### 1.3.2 IF-2
 *Come* giocatore Blue Team, *Voglio* giocare carte di difesa, supporto, effetto o istantanee dal mio mazzo rispettando il budget di turno e il limite di 5 slot, *Così da* proteggere le categorie esposte e chiudere le vulnerabilità scoperte.
 
-#### 1.4.3 IF-3
+#### 1.3.3 IF-3
 *Come* giocatore Red Team, *Voglio* eseguire azioni di Ricognizione (`K1`) sulle aree della clinica per scoprire falle e sbloccare la fase successiva, *Così da* individuare il vettore d'ingresso più efficace.
 
-#### 1.4.4 IF-4
+#### 1.3.4 IF-4
 *Come* giocatore Red Team, *Voglio* avanzare lungo la Cyber Kill Chain acquistando carte di fase `K2`–`K7` con il vincolo di massimo una fase della Kill Chain per turno, *Così da* simulare un avanzamento realistico a round senza salti istantanei.
 
-#### 1.4.5 IF-5
+#### 1.3.5 IF-5
 *Come* giocatore Blue Team, *Voglio* intervenire con una carta di Risposta nella finestra `RISPOSTA_BLUE` quando un attacco Red sta per superare le mie difese schierate, *Così da* bloccare attacchi critici in tempo reale.
 
-#### 1.4.6 IF-6
+#### 1.3.6 IF-6
 *Come* sistema, *Voglio* risolvere ogni attacco confrontando forza d'attacco (inclusi modificatori clinica e `X-Force`) con difesa di categoria (slot + supporti + `IR Plan` + Risposta), aggiornando catena Red, fiducia pazienti, fatturato e condizioni di vittoria, *Così da* garantire coerenza deterministica delle regole.
 
-#### 1.4.7 IF-7
+#### 1.3.7 IF-7
 *Come* giocatore Red Team, *Voglio* operare in isolamento *black box* rispetto alle carte coperte, alla mano, al budget, ai log privati e alle patch Blue su aree non ancora scansionate, *Così da* replicare l'asimmetria informativa di un pentest reale.
 
-#### 1.4.8 IF-8
+#### 1.3.8 IF-8
 *Come* giocatore, *Voglio* consultare il mazzo esteso di 60 carte Red (incluse le 5 carte avanzate di Fase 5–6 `K5-06..08`, `K6-04..05`) e 36 carte Blue con dettagli, costi, categorie e mapping MITRE ATT&CK, *Così da* collegare ogni mossa tattica allo standard industriale.
 
-#### 1.4.9 IF-9
+#### 1.3.9 IF-9
 *Come* giocatore, *Voglio* visualizzare i percorsi consigliati della Kill Chain (Percorso A e Percorso B) sincronizzati tra plancia, mano e pannello AI Coach, *Così da* avere suggerimenti coerenti e privi di attacchi già bloccati da difese rivelate.
 
-#### 1.4.10 IF-10
+#### 1.3.10 IF-10
 *Come* giocatore Red o Blue, *Voglio* interrogare l'AI Coach locale (`Qwen 2.5 3B`) con eventuali domande libere ricevendo strategia principale, alternativa, contromossa e scelta percorso in italiano corretto, *Così da* comprendere le ragioni tattiche e tecniche di ogni scelta.
 
-#### 1.4.11 IF-11
+#### 1.3.11 IF-11
 *Come* giocatore Red Team, *Voglio* consultare il pannello `HexStrike AI` ed eseguire una `SONDA REALE` sul bersaglio isolato ricevendo carte consigliate adattate alla fase corrente (`K1`–`K7`) e una guida didattica sull'output, *Così da* integrare l'analisi live del target nella strategia di gioco.
 
-#### 1.4.12 IF-12
+#### 1.3.12 IF-12
 *Come* giocatore Blue Team in modalità `vs IA`, *Voglio* che le mosse Red dell'IA attivino sonde reali di HexStrike contro `bersaglio` e che il mio blocco firewall (`ban-red`) fermi concretamente il traffico, *Così da* osservare sui sensori SOC l'effetto diretto delle contromisure.
 
-#### 1.4.13 IF-13
+#### 1.3.13 IF-13
 *Come* giocatore, *Voglio* interagire con un terminale Linux reale (`Kali` per Red, `SOC` per Blue) via `ttyd` con sblocco carte dopo il login sul terminale (o sblocco manuale offline), *Così da* associare ogni carta a comandi reali di rete e sistema.
 
-#### 1.4.14 IF-14
+#### 1.3.14 IF-14
 *Come* giocatore, *Voglio* navigare il browser integrato stile Firefox ESR con portale della *Clinica Santa Venera*, certificato TLS cliccabile, pannello `</> DevTools` (Elements, Network, Cookies, Console), pagina Google Dorks, `/wp-login.php`, `/api/v1/status` e clone phishing realistico, *Così da* svolgere ricognizione web e analisi vulnerabilità realistiche.
 
-#### 1.4.15 IF-15
+#### 1.3.15 IF-15
 *Come* giocatore Blue Team, *Voglio* verificare nel pannello `SFIDE` l'attivazione reale di una regola `iptables DROP` su `kali`/`hexstrike` per ottenere bonus in partita (`+1 Budget`, area `RETE` rivelata, `+1 Difesa`), *Così da* collegare la difesa di sistema all'andamento della simulazione.
 
-#### 1.4.16 IF-16
+#### 1.3.16 IF-16
 *Come* giocatore Red Team, *Voglio* verificare nel pannello `SFIDE` la versione reale del server HTTP di `bersaglio` (`verify_recon`) per ottenere `+1 Risorsa` e rivelare l'area `WEB`, *Così da* premiare la ricognizione manuale sul terminale Kali.
 
-#### 1.4.17 IF-17
+#### 1.3.17 IF-17
 *Come* giocatore Red Team, *Voglio* completare una challenge stile CTF estraendo via SQL Injection un utente non-admin dal database MariaDB reale di DVWA (`verify_sqli`) per ottenere `+2 Risorse` e `+1 Forza WEB`, *Così da* esercitare lo sfruttamento reale di vulnerabilità web.
 
-#### 1.4.18 IF-18
+#### 1.3.18 IF-18
 *Come* giocatore, *Voglio* giocare una partita online 1v1 con un altro studente tramite codice stanza P2P (`PeerJS`) dove solo l'host detiene lo stato completo e trasmette le viste filtrate, *Così da* sfidarsi a distanza preservando l'informazione nascosta.
 
-#### 1.4.19 IF-19
+#### 1.3.19 IF-19
 *Come* giocatore, *Voglio* visualizzare la mappa interattiva della clinica con cross-highlighting tra carte in mano, aree bersaglio e difese schierate, *Così da* leggere immediatamente relazioni spaziali e coperture.
 
-#### 1.4.20 IF-20
+#### 1.3.20 IF-20
 *Come* giocatore, *Voglio* attivare la modalità Schermo Intero sia dal Menu Iniziale sia dalla plancia di gioco, *Così da* fruire dell'intera interfaccia in `100vh` senza distrazioni.
 
-#### 1.4.21 IF-21
+#### 1.3.21 IF-21
 *Come* docente o studente, *Voglio* esportare a fine partita un report PDF completo (ricostruito deterministicamente da seed e log azioni) con riepilogo eventi, superficie e matrice MITRE ATT&CK, *Così da* documentare e valutare l'esercitazione svolta.
 
-#### 1.4.22 IF-22
+#### 1.3.22 IF-22
 *Come* ricercatore o docente, *Voglio* esportare a fine partita la telemetria anonima in formato JSON (durata, aderenza ai consigli AI, sonde HexStrike bloccate, sfide CTF verificate, copertura MITRE), *Così da* condurre analisi quantitative su studi utente.
 
-#### 1.4.23 IF-23
+#### 1.3.23 IF-23
 *Come* giocatore, *Voglio* poter giocare anche con la postazione simulata offline quando il laboratorio remoto non è raggiungibile, *Così da* garantire continuità didattica in qualsiasi aula o rete.
 
-#### 1.4.24 IF-24
+#### 1.3.24 IF-24
 *Come* amministratore del Cyber Range, *Voglio* eseguire script automatici di verifica dell'isolamento di rete (`verify-isolation.sh`) e di benchmark LLM (`bench_llm.py`), *Così da* certificare sicurezza e prestazioni dell'infrastruttura prima delle sessioni in aula.
 
-#### 1.4.25 IF-25
+#### 1.3.25 IF-25
 *Come* giocatore Red o Blue, *Voglio* conversare con un **Chatbot multi-turno basato su Qwen 2.5 3B** consapevole dello stato di partita (nel rispetto del Black-Box) e completare fino a **7 sfide closed-loop sul Cyber Range** (4 Red: Recon Apache, SQLi, Command Injection, LFI; 3 Blue: Firewall `iptables`, Threat Hunting SOC, Audit HTTP), *Così da* ricevere spiegazioni interattive e collegare attivamente gli esercizi pratici alla partita.
 
-#### 1.4.26 IF-26
+#### 1.3.26 IF-26
 *Come* giocatore principiante, *Voglio* leggere spiegazioni in parole semplici direttamente sulle 96 carte e nella barra live **Lente Carta**, vedere un **Recap di inizio turno** (pazienti, fatturato, Kill Chain `1–7`, eventi) e rispettare il percorso obbligatorio e sequenziale `1 → 7` della Kill Chain per vincere, *Così da* comprendere subito ogni mossa e seguire una progressione realistica.
 
-#### 1.4.27 IF-27
+#### 1.3.27 IF-27
 *Come* studente Blue Team, *Voglio* operare nel terminale SOC esclusivamente con comandi Linux reali (`getent`, `iptables`, `ss`, `tshark`, `tcpdump`, `curl`) senza wrapper semplificati, ed esplorare il **Laboratorio SQL a 3 livelli** (*Base*, *Error-Based*, *Concatenate & Hardening*) nel browser clinico multi-scheda, *Così da* acquisire competenze trasferibili a sistemi reali.
 
-#### 1.4.28 IF-28
+#### 1.3.28 IF-28
 *Come* docente o studente delle scuole superiori, *Voglio* accedere alla sezione **CTF Arena** con **3 sfide brevi standalone** (`?ctf=1` Network Recon su terminale Kali ZSH simulato, `?ctf=2` SQL Injection + 5 foto PNG con chunk `tEXt` CRC32 e 5 cifrature diverse, `?ctf=3` Registro Accessi SOC + OSINT), *Così da* far giocare in contemporanea un'intera classe nel browser senza conflitti di sessione.
 
-#### 1.4.29 IF-29
+#### 1.3.29 IF-29
 *Come* utente su smartphone o tablet, *Voglio* fruire del gioco principale tramite barra switcher sticky mobile (`PLANCIA & CARTE` | `KALI & BROWSER` | `IA · QWEN · LOG`), scorrimento carte touch e prevenzione dell'auto-zoom iOS senza disconnettere il terminale `ttyd`, *Così da* poter giocare anche da dispositivo mobile.
 
-#### 1.4.30 IF-30
+#### 1.3.30 IF-30
 *Come* docente o visitatore istituzionale, *Voglio* vedere in ogni schermata la fascia istituzionale fissa con i loghi **Università degli Studi di Bari**, **SERLAB** e **DeliverTeam** accanto ai nomi dei membri del gruppo, *Così da* identificare chiaramente la paternità accademica del progetto.
 
-### 1.5 Item non funzionali
+### 1.4 Requisiti non funzionali
 
-#### 1.5.1 Item Informativi
+#### 1.4.1 Requisiti Informativi
 - **Black Box rigorosa:** la proiezione `vista(state, 'Red')` deve celare completamente `blue.mano`, `blue.budget`, `irPlanAttivo`, `vedeOpzioniRed`, gli ID degli slot Blue non rivelati, `superficie[a].chiusa` per aree non scansionate dal Red e i log privati del Blue.
 - **Privacy dei dati:** la telemetria JSON esportata non deve contenere dati personali identificativi (PII), indirizzi IP pubblici o credenziali.
 - **Tracciabilità MITRE ATT&CK:** ogni carta Red (60/60) e Blue (36/36) deve possedere una mappatura ATT&CK verificata da test automatici.
 
-#### 1.5.2 Item di interfaccia
+#### 1.4.2 Requisiti di interfaccia
 - **Layout `100dvh` multi-piattaforma:** menu iniziale, plancia principale e schermate CTF devono rientrare in un singolo viewport desktop (`1366×768`, Windows con scaling DPI 125%–150%, `1440×900` macOS) senza scroll esterno indesiderato, mantenendo sempre visibile la fascia istituzionale.
 - **Supporto Mobile / Smartphone (`<= 860px` / `<= 560px`):** switcher sticky a 3 viste, preservazione offscreen degli iframe live `ttyd`, `scroll-snap` sulle carte e prevenzione auto-zoom iOS (`font-size: 16px` sugli input).
 - **Contrasto e accessibilità:** conformità WCAG AA per testi su tema scuro, supporto daltonismo/icone semantiche, pulsante Schermo Intero con fallback Safari `webkitRequestFullscreen`.
 - **Lingua italiana:** l'intera interfaccia e tutti gli output dell'AI Coach devono essere in italiano corretto (con sanitizzazione automatica di eventuali residui linguistici dell'LLM).
 
-#### 1.5.3 Item Qualitativi
+#### 1.4.3 Requisiti Qualitativi
 - **Determinismo:** a parità di seed (`Mulberry32`) e sequenza di `GameAction`, il motore puro `applica(state, action)` deve produrre stati bit-a-bit identici.
 - **Bilanciamento statistico:** su 4.500 partite simulate (1.500 per livello) con Kill Chain sequenziale obbligatoria `1 → 7`, i tassi di vittoria del Red mantengono l'ordine stretto `Script kiddie < Criminalità organizzata < APT` entro `±6` punti dai target `30% / 43% / 56%` (misurati: `32,7% / 39,5% / 51,3%`).
 - **Scalabilità didattica CTF Arena:** tutte e 3 le sfide CTF operano al 100% lato client (terminale Kali simulato, generazione PNG con chunk `tEXt` e CRC32, bacheca accessi SOC), supportando decine di studenti simultanei senza carico sul server né interferenze tra sessioni.
 - **Affidabilità LLM & Fallback:** `qwen2.5:3b` raggiunge l'`87,5%` di aderenza al formato strutturato su Oracle ARM64, con fallback locale deterministico trasparente in caso di timeout o rete assente.
 
-#### 1.5.4 Altri Item
+#### 1.4.4 Altri Requisiti
 - **Sicurezza Cyber Range:** rete Docker `lab` configurata `internal: true` (nessun accesso Internet da `breach-kali` o `breach-hexstrike`); API MCP HexStrike (`:8888`) vincolata esclusivamente a `127.0.0.1` / Tailscale privato (`tailscale serve`), mai esposta su Funnel pubblico (verificato `5/5 PASS` da `verify-isolation.sh`).
 - **Riproducibilità:** commit SHA di HexStrike AI fissato in `Dockerfile.hexstrike` (`HEXSTRIKE_REF`) e versioni documentate in `cyber-range/ARTIFACT-VERSIONS.md`.
 
